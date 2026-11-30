@@ -23,13 +23,20 @@
 4. 주간 스케줄 화면을 바꿨으면 웹(Firebase 에뮬레이터)과 데스크톱 방식(file:) 둘 다 확인한다.
 5. 인쇄·레이아웃을 바꿨으면 PDF 로 뽑아 A4 가로 한 장, 선 굵기를 확인한다.
 6. 데이터 저장 방식을 바꿨으면 에뮬레이터에서 기존 데이터가 지워지지 않는지, migrate 가 되는지 확인한다.
-   - Firebase 규칙(`firebase/database.rules.json`)을 바꿨으면 `bash tools/test-rules.sh` 통과 + 막혀야 할 것/돼야 할 것 시험을 `firebase/rules.test.mjs` 에 추가한다.
-   - 로그인·회원 화면을 바꿨으면 `tools/test/e2e-auth.cjs`, Band 를 바꿨으면 `tools/test/e2e-band.cjs`, Site 를 바꿨으면 `tools/test/e2e-site.cjs` 화면 시험을 돌린다. 알림(`worker/push.js`)을 바꿨으면 `tools/test/push.test.mjs`.
+   - 바꾼 곳별 시험은 아래 "바꾼 곳별 시험" 을 따른다.
 7. 푸시 후 GitHub Actions(pages / release)가 성공했는지 `gh run list` 로 확인하고, 실패하면 바로 고친다.
 - 검토에서 문제가 나오면 고친 뒤 처음부터 다시 검토한다. 통과하지 못한 채 올리지 않는다.
 
+## 바꾼 곳별 시험 (배포 전 검토 6번에서 이어짐)
+바꾼 곳이 아래에 있으면 그 시험을 돌리고, 통과했다는 한 줄을 보고에 적는다.
+- 규칙 `firebase/database.rules.json` → `bash tools/test-rules.sh` 통과 + 막혀야 할 것/돼야 할 것 시험을 `firebase/rules.test.mjs` 에 추가
+- 로그인·회원 → `tools/test/e2e-auth.cjs`
+- Band → `tools/test/e2e-band.cjs`
+- Site → `tools/test/e2e-site.cjs`
+- 알림 `worker/push.js` → `tools/test/push.test.mjs`
+
 ## 버전·릴리즈 노트
-- 앱 버전(`package.json` 의 `version`)을 올리는 경우: 주간 스케줄 화면(`public/app.*`, `public/index.html`, `public/ops.js`, `public/holidays.js`, `public/default-data.js`), `server.js`, `desktop/` 등 데스크톱 앱에도 들어가는 변경. 끝자리를 1 올린다 (1.0.42 → 1.0.43).
+- 앱 버전(`package.json` 의 `version`)을 올리는 경우: 주간 스케줄 화면(`public/app.*`, `public/index.html`, `public/ops.js`, `public/holidays.js`, `public/default-data.js`), `server.js`, `desktop/` 등 데스크톱 앱에도 들어가는 변경. 끝자리를 1 올린다.
 - 웹사이트만 바뀌면 버전은 그대로 두고 릴리즈 노트에 `## 웹 — 날짜` 로 적는다.
 - `RELEASE-NOTES.md` 는 최신이 위, 쉬운 말로 한두 줄, 회사 정보는 쓰지 않는다.
 - 사용자에게 알릴 때도 릴리즈 노트와 같은 말로: 무엇이 바뀌었나 + 버전 + "업데이트 후 Ctrl+F5".
@@ -41,7 +48,7 @@
   - 문장은 짧게, 한 번에 하나씩. 순서가 있으면 1, 2, 3 번호를 붙인다.
   - 코드·파일 이름·명령어는 꼭 필요할 때만 보여 주고, 그게 무엇인지 한 줄로 설명한다.
   - 눌러야 할 화면은 링크를 붙이고, 어떤 버튼을 누르는지 이름 그대로 적는다.
-- 사용자가 원하는 설명 방식: **결과만 짧게 + 스크린샷**. (무엇이 바뀌었는지 + 버전 + "업데이트 후 Ctrl+F5")
+- 보고는 **결과만 짧게(쉬운 말로) + 스크린샷**. 담을 내용은 위 "버전·릴리즈 노트"의 마지막 줄과 같다.
 - 질문할 일이 있으면 객관식으로 묻는다.
 - 사용자의 직함·역할을 짐작해서 부르지 않는다.
 
@@ -63,8 +70,6 @@
 ## 화면·인쇄 규칙
 - 화면 모양은 회사 엑셀 양식을 따른다. 인쇄는 **A4 가로 한 장**에 들어가야 한다.
 - 인쇄 검은 선은 안쪽 회색 선보다 얇으면 안 된다.
-- 인쇄·레이아웃을 바꾸면 PDF로 뽑아 한 장에 들어가는지, 선이 보이는지 확인한다.
-- 화면을 바꾸면 스크린샷으로 보여 준다.
 
 ## 작업 방식·배포
 - 작은 수정은 PR 없이 **main 에 바로 커밋·푸시**한다. 다른 작업이 PR 로 합쳐지기도 하니 푸시 전에 `git pull --rebase origin main`.
@@ -76,4 +81,4 @@
 - 주간 스케줄 화면은 웹(Firebase)과 데스크톱 앱(file:)에서 같이 쓰인다. 한쪽만 깨지지 않게 둘 다 생각한다.
 - makensis 는 `-INPUTCHARSET UTF8` 를 빼지 않는다 (바로가기 이름 깨짐).
 - 설치 파일을 사람에게 직접 줄 때는 **zip** 으로 (.exe 다운로드는 막힌다).
-- 화면은 vanilla JS + HTML/CSS (빌드 도구 없음). 리눅스에서 데스크톱 빌드할 때 wine 은 필요 없다.
+- 리눅스에서 데스크톱 빌드할 때 wine 은 필요 없다.
