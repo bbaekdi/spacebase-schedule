@@ -138,7 +138,7 @@
         return true;
       }
       case 'memoItem': { // 공무업무·주간업무 리스트의 항목 하나 (날짜 시작~끝 + 내용). item 이 null 이면 지움
-        if (!['work', 'week'].includes(op.list) || !/^[A-Za-z0-9_-]{1,24}$/.test(String(op.id))) return false;
+        if (!['work', 'week', 'etc'].includes(op.list) || !/^[A-Za-z0-9_-]{1,24}$/.test(String(op.id))) return false;
         db.memo = db.memo || {}; db.memo.items = db.memo.items || {}; db.memo.items[op.list] = db.memo.items[op.list] || {};
         if (op.item == null) { delete db.memo.items[op.list][op.id]; return true; }
         const it = op.item, o = Number(it.o);
@@ -153,6 +153,16 @@
           if (/^[A-Za-z0-9_-]{1,24}$/.test(id)) out[l][id] = { t: str(it.t, 200), s: '', e: '', o: Number(it.o) || 0 };
         }
         db.memo.items = out; db.memo.itemsFrom = 'v1';
+        return true;
+      }
+      case 'memoMigrateEtc': { // 기타 메모 글 → 항목 (한 번만)
+        db.memo = db.memo || {};
+        if (db.memo.etcFrom === 'v1') return false;
+        const out = {};
+        for (const [id, it] of Object.entries(op.items || {}).slice(0, 200)) {
+          if (/^[A-Za-z0-9_-]{1,24}$/.test(id)) out[id] = { t: str(it.t, 200), s: '', e: '', o: Number(it.o) || 0 };
+        }
+        db.memo.items = db.memo.items || {}; db.memo.items.etc = out; db.memo.etcFrom = 'v1';
         return true;
       }
       case 'team': {

@@ -17,7 +17,8 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   // 예전 방식: 메모 글 (한 줄에 번호가 여러 개 있는 줄 포함)
   const LEFT = '■ 공무업무(상시 진행)\n 1. 전체 공정별 업체견적서 취합 및 정리\n 2. 견적서 공정별 품목 취합';
   const RIGHT = '■ 주간업무 리스트\n 1. 첫째 업무 (11/26~ ) 2. 둘째 업무 (12/3 목)\n 3. 셋째 업무 작성 (경량,금속) 4. 넷째 업무 (11/26 ~12/01)\n 5. 다섯째 (12/2 화 1차 제출) 6.여섯째 업무 검토 7. 일곱째 (~11/31일)';
-  await put(M, { left: LEFT, right: RIGHT, notice: '', etc: '' });
+  const ETC = '1. 클로드 코드 숙지 (전직원)   2. AI교육 지원 예정\n3. 동영상 시청 및 공부   4. 개인면담 진행';
+  await put(M, { left: LEFT, right: RIGHT, notice: '', etc: ETC });
   await p.goto(B + 'index.html'); await p.waitForFunction(() => /실시간 연결됨/.test(document.body.innerText), null, { timeout: 20000 });
   await p.waitForFunction(() => document.querySelectorAll('#mlWeek .mi').length > 0, null, { timeout: 10000 }).catch(() => {});
   const w = await p.locator('#mlWork .mi-t').evaluateAll((a) => a.map((x) => x.value)), k = await p.locator('#mlWeek .mi-t').evaluateAll((a) => a.map((x) => x.value));
@@ -25,6 +26,11 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   for (let i = 0; i < 40; i++) { const m = (await get(M)) || {}; if (m.itemsFrom === 'v1') break; await p.waitForTimeout(100); }
   const saved = (await get(M)) || {};
   log(saved.itemsFrom === 'v1' && Object.keys((saved.items || {}).week || {}).length === 7 && saved.left === LEFT && saved.right === RIGHT && !(await p.locator('#memoLeft, #memoRight').count()), '항목이 저장되고 원래 글(left·right)은 그대로 남음, 화면의 옛 글 칸은 없어짐');
+  log((await p.locator('#mlWork .mi-d').count()) === 0 && (await p.locator('#mlWeek .mi-d').count()) === 7, '공무업무에는 날짜 칸이 없고 주간업무 리스트에만 있음');
+  const et = await p.locator('#mlEtc .mi-t').evaluateAll((a) => a.map((x) => x.value));
+  log(et.length === 4 && et[0] === '클로드 코드 숙지 (전직원)' && et[3] === '개인면담 진행', '기타 메모 예전 글이 항목 4개로 변환됨 (번호 자동)');
+  for (let i = 0; i < 40; i++) { const m = (await get(M)) || {}; if (m.etcFrom === 'v1') break; await p.waitForTimeout(100); }
+  log((((await get(M)) || {}).etc) === ETC, '기타 메모 원래 글은 그대로 남음');
   const d0 = await p.locator('#mlWeek .mi-d').evaluateAll((a) => a.map((x) => x.textContent));
   log(d0.every((x) => x === '날짜'), '변환된 항목의 날짜 칸은 비어 있음 ("날짜" 버튼)');
   // 번호·3개씩 세로 한 줄
@@ -72,11 +78,30 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log(pr.x === 'none' && pr.add === 'none' && pr.d === '11/26~12/1', '인쇄: ✕·"＋ 항목 추가"는 안 나오고 날짜가 글로 나옴 (' + pr.d + ')');
   await p.pdf({ path: SH + '/memo.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
   await p.evaluate(() => window.__unfitPrint && window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
-  // 기타 메모 (비어 있어도 인쇄) — 앞 시험 그대로
-  await p.evaluate(() => { document.querySelector('#memoEtc').value = ''; });
+  // 기타 메모: 항목, Enter·Backspace, 비어 있어도 인쇄
+  await p.click('#mlEtc .ml-add'); await p.keyboard.type('다섯째 기타'); await p.keyboard.press('Enter'); await p.keyboard.type('여섯째 기타'); await p.keyboard.press('Enter'); await p.keyboard.press('Backspace'); await p.waitForTimeout(400);
+  let ei = Object.values((((await get(M)) || {}).items || {}).etc || {});
+  log(ei.length === 6 && ei.some((x) => x.t === '여섯째 기타') && (await p.locator('#mlEtc .mi-n').allInnerTexts()).join() === '1.,2.,3.,4.,5.,6.', '기타 메모: 번호 자동, Enter 로 다음 항목, 빈 항목에서 Backspace 로 지움');
+  const eg = await p.evaluate(() => [...document.querySelectorAll('#mlEtc .mi')].map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; }));
+  log(eg[0][0] === eg[2][0] && eg[3][1] === eg[0][1] && eg[3][0] > eg[0][0], '기타 메모도 3개씩 세로 한 줄로 묶임');
+  // 날짜 글자 길이가 달라도 내용이 한 줄로 정렬됨
+  await p.locator('#mlWeek .mi').nth(1).locator('.mi-d').click(); await p.fill('#miS', '2026-12-03'); await p.fill('#miE', '2026-12-03'); await p.keyboard.press('Escape');
+  await p.locator('#mlWeek .mi').nth(2).locator('.mi-d').click(); await p.fill('#miS', '2026-11-26'); await p.fill('#miE', '2026-12-10'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  const al = await p.evaluate(() => [...document.querySelectorAll('#mlWeek .mi')].slice(0, 3).map((e) => Math.round(e.querySelector('.mi-t').getBoundingClientRect().left)));
+  log(al[0] === al[1] && al[1] === al[2], '날짜 글자 길이(없음 / 12/3 / 11/26~12/10)가 달라도 내용 시작 위치가 한 열로 맞음 (' + al.join(',') + ')');
+  await p.screenshot({ path: SH + '/memo3-align.png' });
+  await p.click('#memoNotice'); await p.emulateMedia({ media: 'print' }); await p.evaluate(() => window.__fitPrint()); await p.waitForTimeout(500);
+  const al2 = await p.evaluate(() => [...document.querySelectorAll('#mlWeek .mi')].slice(0, 3).map((e) => Math.round(e.querySelector('.mi-t').getBoundingClientRect().left)));
+  log(al2[0] === al2[1] && al2[1] === al2[2], '인쇄에서도 내용 시작 위치가 한 열로 맞음 (' + al2.join(',') + ')');
+  await p.pdf({ path: SH + '/memo.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+  await p.evaluate(() => window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
+  // 모두 지워 비워도 기타 메모 틀은 인쇄
+  await p.evaluate(async () => { await new Promise((r) => r()); });
+  for (const id of Object.keys((((await get(M)) || {}).items || {}).etc || {})) await put(M + '/items/etc/' + id, null);
+  await p.waitForTimeout(500);
   await p.emulateMedia({ media: 'print' }); await p.evaluate(() => window.__fitPrint()); await p.waitForTimeout(400);
-  const et = await p.evaluate(() => { const e = document.querySelector('.etc-memo'), t = document.querySelector('#memoEtc'); return { disp: getComputedStyle(e).display, h: Math.round(t.getBoundingClientRect().height), ph: getComputedStyle(t, '::placeholder').color }; });
-  log(et.disp !== 'none' && et.h > 30 && /rgba\(0, 0, 0, 0\)|transparent/.test(et.ph), '인쇄: 기타 메모가 비어 있어도 틀이 나오고 안내 글자는 안 나옴');
+  const pe = await p.evaluate(() => { const e = document.querySelector('.etc-memo'), b = document.querySelector('#mlEtc'); return { disp: getComputedStyle(e).display, h: Math.round(b.getBoundingClientRect().height), add: getComputedStyle(document.querySelector('#mlEtc .ml-add')).display }; });
+  log(pe.disp !== 'none' && pe.h > 30 && pe.add === 'none', '인쇄: 기타 메모가 비어 있어도 제목과 빈 칸 틀이 나옴 (높이 ' + pe.h + 'px)');
   await p.evaluate(() => window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
   log(errs.length === 0, '페이지 오류: ' + (errs.join(' | ') || '없음'));
   await br.close(); console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과'); process.exit(fails ? 1 : 0);
