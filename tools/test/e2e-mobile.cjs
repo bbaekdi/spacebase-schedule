@@ -50,6 +50,8 @@ const put = (p, v) => fetch(DB + p + '.json' + NS, { method: 'PUT', headers: { A
   await touch('touchstart', [[150, 400, 1], [250, 400, 2]]);
   await touch('touchmove', [[100, 400, 1], [300, 400, 2]]);
   const t1 = await tf(); await touch('touchend', [[100, 400, 1], [300, 400, 2]]);
+  { const r = await p.evaluate(() => { const i = document.querySelector('#lbImg').getBoundingClientRect(), b = document.querySelector('.bd-lbimg'), o = getComputedStyle(b).overflow; return { w: i.width, vw: window.innerWidth, o }; });
+    log(r.w > r.vw && r.o === 'visible', '사진 자체가 커짐: 확대한 사진 폭 ' + Math.round(r.w) + 'px > 화면 폭 ' + r.vw + 'px (사진 상자 안에 갇히지 않음)'); }
   log(/scale\(2/.test(t1), '사진: 두 손가락을 벌리면 확대됨 (' + t1 + ')');
   await touch('touchstart', [[200, 400, 1]]); await touch('touchmove', [[240, 430, 1]]); const t2 = await tf(); await touch('touchend', [[240, 430, 1]]);
   log(/translate\(40px, 30px\)/.test(t2), '사진: 확대한 뒤 한 손가락으로 움직임');
