@@ -943,8 +943,8 @@
   $('#bell').onclick = async () => {
     const b = $('#bell');
     try {
-      if (b.dataset.on === 'on') { if (!confirm('이 기기에서 새 글 알림을 끌까요?')) return; await SBPush.disable(db, me.uid); }
-      else { b.disabled = true; await SBPush.enable(db, me.uid); alert('이제 이 기기에서 Band 새 글 알림을 받아요.'); }
+      if (b.dataset.on === 'on') { if (!confirm('이 기기에서 알림(새 글·새 일정)을 끌까요?')) return; await SBPush.disable(db, me.uid); }
+      else { b.disabled = true; await SBPush.enable(db, me.uid); alert('이제 이 기기에서 새 글·새 일정 알림을 받아요.'); }
     } catch (e) { if (e.code === 'ios-install') SBPush.iosGuide(); else alert(e.message); }
     finally { b.disabled = false; drawBell(); }
   };

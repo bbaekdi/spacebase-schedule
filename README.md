@@ -64,7 +64,7 @@ tools/sync-band.js   예비 밴드 동기화 (band-calendar.yml)
 firebase/            Firebase 규칙(database.rules.json) + 규칙 시험(rules.test.mjs). firebase-rules.yml 이 실제 Firebase 에 올림
 tools/vapid.mjs      알림 열쇠(VAPID)를 Secret FIREBASE_SERVICE_ACCOUNT 에서 만듦 (band-worker.yml 은 비밀 열쇠, pages.yml 은 공개 열쇠 SB_VAPID_PUBLIC)
 tools/test-rules.sh  규칙 시험 (연습용 Firebase), tools/fb-setup.mjs 규칙 올리기·회원 설정 (Actions 전용)
-tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-anon.cjs(익명게시판 화면)
+tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-anon.cjs(익명게시판 화면)
 tools/check.sh       배포 전 검토 (JS 문법, 비밀 값 의심 문자열, 버전↔릴리즈 노트)
 RELEASE-NOTES.md     바뀐 내용 기록 (최신이 위)
 build/               installer.nsi, release.sh, seticon.mjs
@@ -100,6 +100,7 @@ Doc/                 기획서·계획 일정표 (Todo / Doing / Done, 기획서
 - BAND2_URL/BAND3_URL 은 `pages.yml` 이 빌드할 때 `_site/band-config.js` 에 `window.SB_BAND2_URL` 등으로 덧붙인다.
 
 ### 캘린더 (`public/calendar.html`)
+- 일정 추가는 항상 이 사이트 안에서 저장(`spaces/<해시>/calendar/items`, 회원 누구나 보기·고치기·지우기). 밴드로 넘기던 안내 창·자동 입력은 없앰(밴드 일정은 읽어서 보여 주기만). 새 일정을 만들면 브라우저가 `/push/notify` 에 `{cal:{id,title,when}}` 를 보내 알림을 켠 회원(push/subs)에게만 알림(같은 일정은 한 번, 본인 기기 제외, push/sent/cal-<id>). 시험: push.test.mjs, e2e-calendar.cjs.
 - 월/주/목록 보기, "+N개" 펼치기, 밴드/구글 보기 켜고 끄기(`ws_cal_show`), TO DO LIST, "내 구글 캘린더" 창.
 - 밴드 일정: 화면을 열 때마다 브라우저가 `worker/band-relay.js` 의 `/ics` 에서 최신 iCal 을 받아 `spaces/<해시>/band` 에도 저장. 예비로 `band-calendar.yml` 이 `tools/sync-band.js` 실행(약 1시간 간격).
 - 개인 구글 캘린더 + 할 일(Tasks): `worker/google.js` (OAuth, 범위 openid email profile calendar.readonly tasks). refresh token 은 암호화해 **브라우저 localStorage 에만** (`sb_google:<이름>`). 캘린더 선택 `sb_gsel:<이름>`, 할 일 목록 `sb_tlist:<이름>`. 본인 화면에만 보임(초록색). `SB_GOOGLE_LOGIN = true` 로 켬. Google Cloud 프로젝트는 게시(production) 상태.

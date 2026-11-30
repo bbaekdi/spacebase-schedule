@@ -105,10 +105,11 @@
       <div class="seg" id="viewSeg"><button data-v="month" class="on">월</button><button data-v="list">목록</button></div>
       <span class="spacer"></span>
       <input type="search" id="search" placeholder="일정 검색">
+      <button class="btn hidden" id="bellBtn" type="button" data-on="off">🔕 새 일정 알림 켜기</button>
       <button class="btn" id="gcalBtn">내 구글 캘린더</button>
       <button class="btn primary" id="addBtn">＋ 일정 추가</button>
     </div>
-    <div class="legend"><span><i class="dot"></i>밴드 캘린더</span><span><i class="dot web"></i>직접 추가한 일정 (모두에게 공유)</span><span id="gcalLegend" class="hidden"><i class="dot gc"></i>내 구글 캘린더 (나만 보여요)</span><span id="bandHint" class="hidden">· 일정은 밴드에 등록돼요. 보통 몇 분 안에 여기에도 보여요. <a id="extLink" href="band-extension.html">밴드 자동 입력 설치</a></span></div>
+    <div class="legend"><span><i class="dot"></i>밴드에서 가져온 예전 일정</span><span><i class="dot web"></i>이 사이트에서 추가한 일정 (모두에게 공유)</span><span id="gcalLegend" class="hidden"><i class="dot gc"></i>내 구글 캘린더 (나만 보여요)</span></div>
     <div id="warn" class="warn hidden" style="margin-bottom:14px"></div>
 
     <div class="layout">
@@ -146,8 +147,6 @@
         </div>
         <label>장소<input name="location" maxlength="200" autocomplete="off"></label>
         <label>메모<textarea name="description" maxlength="2000"></textarea></label>
-        <label class="check" id="toBandRow"><input type="checkbox" name="toBand" checked> 밴드 캘린더에도 등록하기</label>
-        <div class="note hidden" id="bandModeNote">"밴드에 입력하기"를 누르면 밴드가 새 창으로 열리고 '일정 만들기' 창에 내용이 자동으로 채워져요. 밴드에서 확인 후 <b>완료</b>를 눌러 주세요.</div>
         <div class="dlg-err" id="editErr"></div>
       </div>
       <div class="dlg-foot">
@@ -198,23 +197,6 @@
     <div class="dlg-foot"></div>
   </dialog>
 
-  <dialog id="bandDlg">
-    <div class="dlg-head"><h3>밴드에도 등록해 주세요</h3><button type="button" class="x" data-close>✕</button></div>
-    <div class="dlg-body">
-      <div class="detail">
-        <div id="bandCopied" class="meta"></div>
-        <div>1. 아래 <b>밴드 열기</b>를 누르세요.<br>2. 밴드 일정 화면에서 <b>일정 만들기</b>를 누르세요.<br>3. 제목 칸에 붙여넣기(Ctrl+V, 휴대폰은 길게 눌러 붙여넣기) 하고 날짜를 맞춘 뒤 저장하세요.</div>
-        <div class="meta">밴드에 저장되면 15분 안에 이 사이트에도 밴드 일정으로 바뀌어 보여요. (같은 날 같은 제목이면 하나만 보여요)</div>
-        <textarea id="bandText" readonly style="min-height:90px"></textarea>
-      </div>
-    </div>
-    <div class="dlg-foot">
-      <button type="button" class="btn" id="bandCopy">다시 복사</button>
-      <span class="spacer"></span>
-      <button type="button" class="btn" data-close>나중에</button>
-      <a class="btn primary" id="bandOpen" target="_blank" rel="noopener">밴드 열기</a>
-    </div>
-  </dialog>
 
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-database-compat.js"></script>
@@ -228,7 +210,7 @@
 <script src="pwa.js"></script>
 <script>
 (function () {
-  const { esc, ymd, hm, dayLabel, addDays, daysOf, whenText, data: ready, showEvent, closeEvent, bandMissingText } = WS;
+  const { esc, ymd, hm, dayLabel, addDays, daysOf, whenText, data: ready, showEvent, closeEvent } = WS;
   const $ = (s) => document.querySelector(s);
   const today = ymd(new Date());
   let view = (() => { try { return localStorage.getItem('ws_cal_view') || 'month'; } catch { return 'month'; } })();
@@ -279,13 +261,8 @@
     $('#monthView').classList.toggle('hidden', view !== 'month');
     $('#listView').classList.toggle('hidden', view !== 'list');
     if (status) {
-      const viaBand = !!bandAddUrl();
-      $('#addBtn').textContent = viaBand ? (hasExt() ? '＋ 밴드에 일정 추가' : '＋ 밴드에서 일정 추가') : '＋ 일정 추가';
-      $('#extLink').classList.toggle('hidden', hasExt());
-      $('#bandHint').classList.toggle('hidden', !viaBand);
       const w = $('#warn');
-      if (!status.bandConnected) { w.innerHTML = '지금은 직접 추가한 일정만 보여요. ' + esc(bandMissingText(status)) + (status.configError ? `<br>(${esc(status.configError)})` : ''); w.classList.remove('hidden'); }
-      else if (status.error || status.gcalError) { w.textContent = [status.error, status.gcalError].filter(Boolean).join(' / '); w.classList.remove('hidden'); }
+      if (status.error || status.gcalError) { w.textContent = [status.error, status.gcalError].filter(Boolean).join(' / '); w.classList.remove('hidden'); }
       else w.classList.add('hidden');
       $('#gcalLegend').classList.toggle('hidden', !status.gcal);
       $('#showGoogleRow').classList.toggle('hidden', !status.gcal);
@@ -372,18 +349,13 @@
   let editing = null;
   function syncTime() { dlg.querySelectorAll('.time').forEach((x) => x.classList.toggle('hidden', f.allDay.checked)); }
   f.allDay.onchange = syncTime;
-  let bandMode = false; // true: 저장하지 않고 밴드 '일정 만들기' 창에 자동 입력 (확장 프로그램 필요)
-  function openEdit(e, toBandOnly) {
+  function openEdit(e) {
     editing = e || null;
-    bandMode = !!toBandOnly && !e;
-    $('#editHead').textContent = e ? '일정 수정' : bandMode ? '밴드에 일정 만들기' : '일정 추가';
-    $('#editSave').textContent = bandMode ? '밴드에 입력하기' : '저장';
-    $('#bandModeNote').classList.toggle('hidden', !bandMode);
+    $('#editHead').textContent = e ? '일정 수정' : '일정 추가';
+    $('#editSave').textContent = '저장';
     $('#delBtn').classList.toggle('hidden', !e);
     $('#editErr').textContent = '';
     f.reset();
-    $('#toBandRow').classList.toggle('hidden', !!e || bandMode);
-    f.toBand.checked = !e;
     if (e) {
       f.title.value = e.title; f.allDay.checked = e.allDay; f.location.value = e.location || ''; f.description.value = e.description || '';
       f.sd.value = ymd(e.start); f.ed.value = e.allDay ? ymd(new Date(new Date(e.end).getTime() - 1)) : ymd(e.end);
@@ -393,22 +365,7 @@
     dlg.showModal();
     setTimeout(() => f.title.focus(), 30);
   }
-  // 밴드 주소가 있으면 "일정 추가"는 밴드 일정 화면을 바로 연다 (밴드에 한 번만 입력 → 15분 안에 여기에도 보임)
-  const bandAddUrl = () => (status && status.bandConnected && status.bandUrl) || '';
-  const hasExt = () => !!document.documentElement.dataset.sbeExt;
-  const bandEventUrl = () => { const id = (String(bandAddUrl()).match(/band\.us\/band\/(\d+)/) || [])[1]; return id ? `https://www.band.us/band/${id}/event` : ''; };
-  $('#addBtn').onclick = () => {
-    const url = bandAddUrl();
-    if (!url) return openEdit(null);
-    if (hasExt() && bandEventUrl()) return openEdit(null, true);
-    window.open(url, '_blank', 'noopener');
-  };
-  // 확장 프로그램으로 밴드 창을 열고 자동 입력 (# 뒤 내용은 밴드 서버로 전송되지 않는다)
-  function sendToBand(x) {
-    const json = JSON.stringify(x);
-    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    window.open(bandEventUrl() + '#sbe=' + b64, '_blank');
-  }
+  $('#addBtn').onclick = () => openEdit(null);
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg || ev.target.hasAttribute('data-close')) dlg.close(); });
   f.sd.onchange = () => { if (!f.ed.value || f.ed.value < f.sd.value) f.ed.value = f.sd.value; };
   f.addEventListener('submit', async (ev) => {
@@ -419,19 +376,12 @@
       start: allDay ? `${f.sd.value}T00:00:00+09:00` : `${f.sd.value}T${f.st.value || '00:00'}:00+09:00`,
       end: allDay ? `${addDays(f.ed.value || f.sd.value, 1)}T00:00:00+09:00` : `${f.ed.value || f.sd.value}T${f.et.value || f.st.value || '00:00'}:00+09:00`,
     };
-    if (bandMode) {
-      if (!f.title.value.trim()) { $('#editErr').textContent = '제목을 입력해 주세요.'; return; }
-      const sd = f.sd.value, ed = f.ed.value || f.sd.value;
-      if (ed < sd || (!allDay && ed === sd && (f.et.value || '') < (f.st.value || ''))) { $('#editErr').textContent = '끝나는 시간이 시작보다 빨라요.'; return; }
-      sendToBand({ title: f.title.value.trim(), description: f.description.value, place: f.location.value.trim(), allDay, startDate: sd, endDate: ed, startTime: f.st.value || '09:00', endTime: f.et.value || f.st.value || '10:00' });
-      dlg.close();
-      return;
-    }
     try {
       const d = await ready;
-      if (editing) await d.update(editing.id, body); else await d.add(body);
+      let nid = null;
+      if (editing) await d.update(editing.id, body); else nid = (await d.add(body)).id;
       dlg.close(); selected = f.sd.value; cursor = monthStart(selected); load();
-      if (!editing && f.toBand.checked) askBand(body);
+      if (!editing) notifyCal(body, nid);
     } catch (e) { $('#editErr').textContent = e.message; }
   });
   $('#delBtn').onclick = async () => {
@@ -439,11 +389,6 @@
     try { await (await ready).remove(editing.id); dlg.close(); load(); }
     catch (e) { $('#editErr').textContent = e.message; }
   };
-
-  // 밴드는 바깥 프로그램이 일정을 직접 써넣는 기능을 열어 두지 않았다.
-  // 그래서 일정 내용을 복사해 두고 밴드 일정 화면을 열어, 사람이 붙여넣게 돕는다.
-  const bandDlg = $('#bandDlg');
-  bandDlg.addEventListener('click', (ev) => { if (ev.target === bandDlg || ev.target.hasAttribute('data-close')) bandDlg.close(); });
 
   // 내 구글 캘린더 (나만 보이는 개인 일정)
   const gDlg = $('#gcalDlg'), gForm = $('#gcalForm');
@@ -491,24 +436,32 @@
   // 구글 연결 후 돌아오면 창을 다시 열어 캘린더 선택을 보여 준다
   ready.then((be) => { let just = false; try { just = sessionStorage.getItem('sb_gjust') === '1'; sessionStorage.removeItem('sb_gjust'); } catch {} if (just && be.google && be.google.account()) { gDlg.showModal(); gRender(); } }).catch(() => {});
   gDlg.addEventListener('click', (ev) => { if (ev.target === gDlg || ev.target.hasAttribute('data-close')) gDlg.close(); });
-  async function copyText(t) {
-    try { await navigator.clipboard.writeText(t); return true; } catch {}
-    try { const ta = $('#bandText'); ta.focus(); ta.select(); return document.execCommand('copy'); } catch { return false; }
+  // ---------- 새 일정 알림 (알림을 켜 둔 사람에게만, worker/push.js) ----------
+  const authed = () => window.SBAuth && SBAuth.enabled() && window.firebase && firebase.auth && firebase.auth().currentUser;
+  async function drawBell() {
+    const b = $('#bellBtn');
+    if (!authed() || !window.SBPush || (!SBPush.supported() && !SBPush.ios)) { b.classList.add('hidden'); return; }
+    const st = await SBPush.status().catch(() => 'off');
+    b.classList.remove('hidden'); b.dataset.on = st; b.textContent = st === 'on' ? '🔔 새 일정 알림 켜짐' : '🔕 새 일정 알림 켜기';
   }
-  function bandTextOf(b) {
-    const sd = ymd(b.start), ed = ymd(new Date(new Date(b.end).getTime() - (b.allDay ? 1 : 0)));
-    const when = b.allDay ? (sd === ed ? dayLabel(sd) + ' 종일' : `${dayLabel(sd)} ~ ${dayLabel(ed)}`) : `${dayLabel(sd)} ${hm(b.start)} ~ ${sd === ymd(b.end) ? '' : dayLabel(ymd(b.end)) + ' '}${hm(b.end)}`;
-    return [b.title.trim(), when, b.location ? '장소: ' + b.location : '', b.description || ''].filter(Boolean).join('\n');
+  $('#bellBtn').onclick = async () => {
+    const b = $('#bellBtn'), db = firebase.database(), uid = firebase.auth().currentUser.uid;
+    try {
+      if (b.dataset.on === 'on') { if (!confirm('이 기기에서 알림(새 글·새 일정)을 끌까요?')) return; await SBPush.disable(db, uid); }
+      else { b.disabled = true; await SBPush.enable(db, uid); alert('이제 이 기기에서 새 글·새 일정 알림을 받아요.'); }
+    } catch (e) { if (e.code === 'ios-install') SBPush.iosGuide(); else alert(e.message); }
+    finally { b.disabled = false; drawBell(); }
+  };
+  async function notifyCal(body, id) {
+    try {
+      const api = String(window.SB_BAND_API || '').replace(/\/$/, ''); if (!api || !id || !authed()) return;
+      const sd = ymd(body.start), ed = ymd(new Date(new Date(body.end).getTime() - (body.allDay ? 1 : 0)));
+      const when = (sd === ed ? dayLabel(sd) : dayLabel(sd) + ' ~ ' + dayLabel(ed)) + (body.allDay ? '' : ' ' + hm(body.start));
+      const t = await firebase.auth().currentUser.getIdToken();
+      fetch(api + '/push/notify', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ cal: { id, title: String(body.title || '').trim().slice(0, 80), when: when.slice(0, 40) } }) }).catch(() => {});
+    } catch {}
   }
-  async function askBand(b) {
-    const text = bandTextOf(b);
-    $('#bandText').value = text;
-    $('#bandOpen').href = (status && status.bandUrl) || 'https://www.band.us';
-    bandDlg.showModal();
-    const ok = await copyText(b.title.trim());
-    $('#bandCopied').textContent = ok ? `제목 "${b.title.trim()}" 을(를) 복사해 두었어요.` : '아래 내용을 직접 복사해 주세요.';
-  }
-  $('#bandCopy').onclick = async () => { const ok = await copyText($('#bandText').value); $('#bandCopied').textContent = ok ? '전체 내용을 복사했어요.' : '아래 내용을 직접 복사해 주세요.'; };
+  ready.then(() => drawBell()).catch(() => {});
 
   load().then(() => { if (location.hash === '#add') { history.replaceState(null, '', location.pathname); $('#addBtn').click(); } });
   setInterval(load, 5 * 60 * 1000);

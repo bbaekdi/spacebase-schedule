@@ -90,6 +90,15 @@ log(r.status === 200 && got.length === 1 && got[0].url === 'https://push.test/ok
 r = await call('an1'); j = await r.json(); log(j.already === true, '익명 글도 두 번은 안 보냄');
 r = await call('an2'); log(r.status === 409, '오래된 익명 글(25분 넘음)은 안 보냄');
 env.TEST_UID = 'uidZ'; r = await call('an1'); log(r.status === 403, '익명 글도 회원이 아니면 못 보냄');
+// 새 일정 알림: 알림을 켜 둔 사람에게만, 같은 일정은 한 번만, 회원만
+const callCal = (cal) => push(new Request('https://x/push/notify', { method: 'POST', body: JSON.stringify({ cal }) }), env, new URL('https://x/push/notify'), (b, st = 200) => new Response(b, { status: st }));
+env.TEST_UID = 'uidA'; const gotBefore = got.length;
+r = await callCal({ id: 'ev1', title: '  월간 회의  ', when: '12/5(금) 14:00' }); j = await r.json();
+log(r.status === 200 && j.sent === 1 && got.length === gotBefore + 1, '새 일정 알림: 알림을 켜 둔 사람(uidB)에게만 보냄, 보낸 사람 본인은 뺌');
+r = await callCal({ id: 'ev1', title: '월간 회의' }); j = await r.json(); log(j.already === true && got.length === gotBefore + 1, '같은 일정은 두 번 안 보냄');
+r = await callCal({ id: 'ev2', title: '   ' }); log(r.status === 400, '제목이 비면 거절');
+r = await callCal({ id: '../x', title: '가' }); log(r.status === 400, '이상한 일정 번호는 막음');
+env.TEST_UID = 'uidZ'; r = await callCal({ id: 'ev3', title: '가' }); log(r.status === 403, '회원 아니면 새 일정 알림도 못 보냄'); env.TEST_UID = 'uidA';
 const env2 = { ...env, TEST_DB: 'https://evil.example' }; delete env2.TEST_UID;
 r = await push(new Request('https://x/push/notify', { method: 'POST', body: '{"post":"p1"}' }), env2, new URL('https://x/push/notify'), (b, st = 200) => new Response(b, { status: st }));
 log(r.status === 401, '실제 중계에서는 로그인 토큰 없으면 막음 (시험용 설정이 있어도)');

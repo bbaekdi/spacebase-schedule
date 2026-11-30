@@ -110,8 +110,9 @@ export async function push(req, env, url, reply) {
   const testing = /^http:\/\/127\.0\.0\.1:/.test(env.TEST_DB || '');
   try { uid = testing && env.TEST_UID ? env.TEST_UID : await verifyIdToken((req.headers.get('Authorization') || '').replace(/^Bearer /, '')); }
   catch { return reply('로그인이 필요합니다.', 401); }
-  let postId;
-  try { postId = String((await req.json()).post || ''); } catch { return reply('bad request', 400); }
+  let postId, cal = null;
+  try { const b = await req.json(); postId = String(b.post || ''); cal = b.cal && typeof b.cal === 'object' ? b.cal : null; } catch { return reply('bad request', 400); }
+  if (cal) return notifyCalendar(env, uid, cal, reply);
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(postId)) return reply('bad request', 400);
   const [member, post, sent] = await Promise.all([db(env, 'ws/members/' + uid), db(env, 'board/posts/' + postId), db(env, 'push/sent/' + postId)]);
   if (!member) return reply('회원이 아닙니다.', 403);
@@ -134,9 +135,32 @@ export async function push(req, env, url, reply) {
     if (u === uid || !(members || {})[u]) continue; // 글쓴이 본인, 내보낸 사람 빼고
     for (const [id, s] of Object.entries(list || {})) jobs.push(sendOne(env, s, payload).then((st) => ({ u, id, st }), () => ({ u, id, st: 0 })));
   }
+  return finish(env, jobs, reply);
+}
+
+// 보낸 결과 정리: 더 이상 없는 기기(404/410)는 지움
+async function finish(env, jobs, reply) {
   const res = await Promise.all(jobs);
-  // 더 이상 없는 기기(404/410)는 지움
   const gone = res.filter((x) => x.st === 404 || x.st === 410);
   await Promise.all(gone.map((x) => db(env, `push/subs/${x.u}/${x.id}`, 'DELETE').catch(() => {})));
   return reply(JSON.stringify({ sent: res.filter((x) => x.st >= 200 && x.st < 300).length, failed: res.length - gone.length - res.filter((x) => x.st >= 200 && x.st < 300).length, removed: gone.length }), 200, 'application/json');
+}
+
+// 새 일정 알림: 일정은 회사 캘린더(비밀 경로)에 있어서 중계가 직접 읽지 못한다 → 회원이 보낸 제목·날짜를 그대로 쓰되 길이를 제한하고, 같은 일정은 한 번만 보냄.
+// 알림을 켜 둔 사람(push/subs)에게만 가고, 보낸 사람 본인 기기는 뺀다.
+async function notifyCalendar(env, uid, cal, reply) {
+  const id = String(cal.id || ''), title = String(cal.title || '').replace(/\s+/g, ' ').trim().slice(0, 80), when = String(cal.when || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || !title) return reply('bad request', 400);
+  const [member, sent] = await Promise.all([db(env, 'ws/members/' + uid), db(env, 'push/sent/cal-' + id)]);
+  if (!member) return reply('회원이 아닙니다.', 403);
+  if (sent) return reply(JSON.stringify({ sent: 0, already: true }), 200, 'application/json');
+  await db(env, 'push/sent/cal-' + id, 'PUT', Date.now());
+  const payload = JSON.stringify({ title: `${member.name || '회원'} · 새 일정`, body: (when ? when + ' ' : '') + title, url: 'calendar.html', tag: 'cal-' + id });
+  const [subs, members] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members')]);
+  const jobs = [];
+  for (const [u, list] of Object.entries(subs || {})) {
+    if (u === uid || !(members || {})[u]) continue;
+    for (const [sid, sb] of Object.entries(list || {})) jobs.push(sendOne(env, sb, payload).then((st) => ({ u, id: sid, st }), () => ({ u, id: sid, st: 0 })));
+  }
+  return finish(env, jobs, reply);
 }
