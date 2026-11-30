@@ -64,7 +64,7 @@ tools/sync-band.js   예비 밴드 동기화 (band-calendar.yml)
 firebase/            Firebase 규칙(database.rules.json) + 규칙 시험(rules.test.mjs). firebase-rules.yml 이 실제 Firebase 에 올림
 tools/vapid.mjs      알림 열쇠(VAPID)를 Secret FIREBASE_SERVICE_ACCOUNT 에서 만듦 (band-worker.yml 은 비밀 열쇠, pages.yml 은 공개 열쇠 SB_VAPID_PUBLIC)
 tools/test-rules.sh  규칙 시험 (연습용 Firebase), tools/fb-setup.mjs 규칙 올리기·회원 설정 (Actions 전용)
-tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-anon.cjs(익명게시판 화면)
+tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-mobile.cjs(휴대폰: 아래 메뉴·확대 막기·사진 확대), e2e-anon.cjs(익명게시판 화면)
 tools/check.sh       배포 전 검토 (JS 문법, 비밀 값 의심 문자열, 버전↔릴리즈 노트)
 RELEASE-NOTES.md     바뀐 내용 기록 (최신이 위)
 build/               installer.nsi, release.sh, seticon.mjs

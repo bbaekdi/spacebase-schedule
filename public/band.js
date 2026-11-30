@@ -155,7 +155,7 @@
   function lbShow() {
     const id = lb.ids[lb.i], img = $('#lbImg'), msg = $('#lbMsg');
     $('#lbCnt').textContent = `${lb.i + 1} / ${lb.ids.length}`;
-    img.removeAttribute('src'); msg.textContent = '불러오는 중…';
+    zReset(); img.removeAttribute('src'); msg.textContent = '불러오는 중…';
     photoUrl(id).then((u) => { if (lb.ids[lb.i] === id) { img.src = u; msg.textContent = ''; } }).catch(() => { if (lb.ids[lb.i] === id) msg.textContent = '사진을 불러오지 못했어요'; });
     [lb.i - 1, lb.i + 1].forEach((j) => { if (lb.ids[j]) photoUrl(lb.ids[j]).catch(() => {}); });
   }
@@ -165,7 +165,36 @@
     const b = e.target.closest('[data-lb]'); if (b) lbGo(+b.dataset.lb);
   });
   dLB.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') lbGo(-1); if (e.key === 'ArrowRight') lbGo(1); });
-  { let x0 = null; dLB.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true }); dLB.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) lbGo(dx < 0 ? 1 : -1); }); }
+  // 사진 크게 보기: 두 손가락으로 확대·축소, 확대한 뒤에는 한 손가락으로 움직이기, 두 번 누르면 확대/원래대로. 확대 안 했을 때 옆으로 밀면 앞뒤 사진.
+  // (사이트 다른 화면은 확대·축소가 막혀 있고, 사진만 됨)
+  const Z = { s: 1, x: 0, y: 0 };
+  const lbImgEl = () => $('#lbImg');
+  const zApply = () => { lbImgEl().style.transform = Z.s === 1 && !Z.x && !Z.y ? '' : `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`; };
+  const zReset = () => { Z.s = 1; Z.x = 0; Z.y = 0; zApply(); };
+  {
+    let x0 = null, pinch = null, pan = null, lastTap = 0, gesture = false;
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    dLB.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) { pinch = { d: dist(e.touches), s: Z.s }; x0 = null; pan = null; gesture = true; return; }
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        if (Z.s > 1) pan = { x: t.clientX, y: t.clientY, ox: Z.x, oy: Z.y };
+        x0 = Z.s === 1 ? t.clientX : null;
+        if (e.target === lbImgEl()) { const n = Date.now(); if (n - lastTap < 300) { Z.s === 1 ? (Z.s = 2.5, Z.x = 0, Z.y = 0) : zReset(); zApply(); lastTap = 0; x0 = null; } else lastTap = n; }
+      }
+    }, { passive: true });
+    dLB.addEventListener('touchmove', (e) => {
+      if (pinch && e.touches.length === 2) { e.preventDefault(); Z.s = Math.min(5, Math.max(1, pinch.s * dist(e.touches) / pinch.d)); if (Z.s === 1) { Z.x = 0; Z.y = 0; } zApply(); }
+      else if (pan && e.touches.length === 1 && Z.s > 1) { e.preventDefault(); Z.x = pan.ox + e.touches[0].clientX - pan.x; Z.y = pan.oy + e.touches[0].clientY - pan.y; zApply(); }
+    }, { passive: false });
+    dLB.addEventListener('touchend', (e) => {
+      if (e.touches.length === 0 && pinch) { pinch = null; if (Z.s < 1.05) zReset(); setTimeout(() => { gesture = false; }, 50); x0 = null; return; }
+      if (e.touches.length) return;
+      pan = null;
+      if (x0 === null || gesture || Z.s > 1) { x0 = null; return; }
+      const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) lbGo(dx < 0 ? 1 : -1);
+    });
+  }
   // 글을 완전히 지울 때 드라이브의 사진도 휴지통으로 (실패해도 글 지우기는 계속)
   async function dropPhotos(id) {
     if (!API) return;

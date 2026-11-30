@@ -6,6 +6,7 @@
   --font: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 * { box-sizing: border-box; }
+html, body { touch-action: pan-x pan-y; } /* 휴대폰: 화면 확대·축소 막음 (Band 사진 크게 보기만 가능) */
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; }
 button, input, textarea, select { font: inherit; color: inherit; }
 a { color: inherit; }

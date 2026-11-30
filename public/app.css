@@ -13,6 +13,7 @@
   --font: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 * { box-sizing: border-box; }
+html, body { touch-action: pan-x pan-y; } /* 휴대폰: 화면 확대·축소 막음 (Band 사진 크게 보기만 가능) */
 html, body { margin: 0; background: #fff; color: #000; font-family: var(--font); font-size: 13px; }
 button { font-family: inherit; font-size: inherit; }
 .hidden { display: none !important; }
@@ -38,6 +39,18 @@ button { font-family: inherit; font-size: inherit; }
 .wsnav nav a.on { color: #222; border-bottom-color: #f1bf52; }
 @media (max-width: 720px) { .wsnav { padding: 0 12px; gap: 6px; } .wsnav nav a { padding: 0 8px; font-size: 13px; } }
 @media print { .wsnav { display: none !important; } }
+/* 휴대폰: 다른 화면과 똑같이 메뉴는 아래에 (위에는 로고만) */
+.wsbottom { display: none; }
+@media (max-width: 720px) {
+  .wsnav nav { display: none; }
+  .wsbottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; background: #fff; border-top: 1px solid #dedbd0; padding-bottom: env(safe-area-inset-bottom); }
+  .wsbottom a { flex: 1; text-align: center; padding: 9px 0 8px; text-decoration: none; color: #6b6b66; font-size: 12px; font-weight: 700; }
+  .wsbottom a .ic { display: flex; justify-content: center; height: 24px; align-items: center; }
+  .wsbottom a .ic .si { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .wsbottom a.on { color: #222; box-shadow: inset 0 3px 0 #f1bf52; }
+  body.has-wsbottom { padding-bottom: 64px; }
+}
+@media print { .wsbottom { display: none !important; } }
 .brand { font-weight: 800; letter-spacing: .6px; font-size: 15px; }
 .weeknav { display: flex; align-items: center; gap: 4px; }
 .weeknav button, .menu button, .menu a {

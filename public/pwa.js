@@ -92,3 +92,6 @@
   }
   window.SBPush = { supported, ios, standalone, status, enable, disable, install, iosGuide };
 })();
+
+// 아이폰 옛 방식 두 손가락 확대 막기 (Band 사진 크게 보기 안에서만 허용)
+document.addEventListener('gesturestart', (e) => { if (!(e.target.closest && e.target.closest('.bd-lb'))) e.preventDefault(); });
