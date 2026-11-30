@@ -400,7 +400,7 @@
   const clearPicked = () => { picked.forEach((x) => x.url && URL.revokeObjectURL(x.url)); picked = []; drawThumbs(); };
   function drawThumbs() {
     $('#wThumbs').innerHTML = picked.map((x) => `<div class="bd-th ${x.state}" data-k="${x.key}">${x.url ? `<img src="${x.url}" alt="">` : ''}${x.blob ? `<span class="kb">${Math.round(x.blob.size / 1024)}KB</span>` : ''}<button class="rm" type="button" data-rm aria-label="이 사진 빼기">✕</button></div>`).join('');
-    $('#wPhNote').textContent = picked.length ? `사진 ${picked.length}장 (최대 ${MAX_PH}장)` : '한 번에 여러 장 고를 수 있어요. 휴대폰 안에서 줄여서 올려요.';
+    $('#wPhNote').textContent = picked.length ? `사진 ${picked.length}장 (최대 ${MAX_PH}장)` : '';
   }
   async function pickFiles(files) {
     const room = MAX_PH - picked.length;

@@ -56,7 +56,6 @@
   const day = (t) => (t ? new Date(t).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) : '');
   if (!window.SBAuth || !SBAuth.enabled()) {
     root.innerHTML = `<section class="card"><h1>회원 관리</h1>
-      <p class="note">회원 관리는 구글 로그인을 켰을 때 쓸 수 있어요. (지금은 시험 중)</p>
       <p><a class="btn primary" href="members.html?login=google">구글 로그인으로 시험하기</a></p></section>`;
     return;
   }
@@ -65,7 +64,6 @@
 
   if (!me.admin) {
     root.innerHTML = `<section class="card"><h1>회원 관리</h1>
-      <p class="note">관리자만 볼 수 있어요. 관리자 비밀번호가 있으면 아래에 넣어 주세요.</p>
       <form class="row" id="beAdmin"><input type="password" name="pw" placeholder="관리자 비밀번호"><button class="btn primary">관리자 되기</button></form>
       <div class="msg"></div></section>`;
     const f = document.getElementById('beAdmin');
@@ -89,9 +87,7 @@
   };
 
   root.innerHTML = `
-    <section class="card"><h1>회원 관리</h1>
-      <p class="note">관리자가 받아 준 사람만 사이트에 들어올 수 있어요. 들어오는 방법은 두 가지예요:
-      <b>① 초대 링크</b>(1명용, 7일) · <b>② 가입 신청</b>(구글로 로그인하면 아래 "승인 대기"에 나타나요).</p></section>
+    <section class="card"><h1>회원 관리</h1></section>
     <section class="card" id="drv"><h2>사진 보관 (회사 구글 드라이브)</h2>
       <p class="note">Band 에 올린 사진이 저장되는 곳이에요. 관리자가 <b>회사 구글 계정</b>으로 한 번 "허용"하면 그 드라이브에 <b>"Band 사진" 폴더</b>가 만들어지고, 현장별·날짜별로 정리돼요. 이 앱은 자기가 만든 사진 파일만 다루고 드라이브의 다른 파일은 보지 못해요.</p>
       <div class="row"><span id="drvSt" class="note" style="margin:0">확인 중…</span><button class="btn primary" id="drvGo" type="button" disabled>회사 드라이브 연결하기</button></div>
@@ -99,7 +95,6 @@
       <div class="msg" id="drvMsg"></div></section>
     <section class="card"><h2>승인 대기</h2><div id="pend"></div></section>
     <section class="card"><h2>초대 링크 만들기</h2>
-      <p class="note">초대할 사람의 이름을 고르고 링크를 만들어 카톡 등으로 보내 주세요. 링크는 <b>한 사람만, 7일 동안</b> 쓸 수 있어요.</p>
       <div class="row">${nameSelect('', 'invName')}<button class="btn primary" id="mkInv">초대 링크 만들기</button></div>
       <div id="newInv"></div><div class="msg" id="invMsg"></div>
       <h3 style="margin-top:18px;font-size:15px">만든 초대 링크</h3><div id="invs"></div></section>
@@ -121,9 +116,9 @@
           const t = await firebase.auth().currentUser.getIdToken(), r = await fetch(api + '/drive/info', { headers: { Authorization: 'Bearer ' + t } });
           if (!r.ok) return; const j = await r.json(), box = root.querySelector('#drvInfo'), kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.round(n / 1024) + 'KB');
           box.innerHTML = `<div>연결된 구글 계정: <b>${esc(j.email || '확인 못 함')}</b></div>
-            <div>저장 폴더: ${j.rootOk ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(j.root)}" target="_blank" rel="noopener"><b>${esc(j.rootName)}</b> 열기 ↗</a> <span class="sub">(위 계정의 "내 드라이브" 안에 있어요)</span>` : '<b style="color:#c62828">폴더를 찾을 수 없어요. "다시 연결하기"를 눌러 주세요.</b>'}</div>
+            <div>저장 폴더: ${j.rootOk ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(j.root)}" target="_blank" rel="noopener"><b>${esc(j.rootName)}</b> 열기 ↗</a>` : '<b style="color:#c62828">폴더를 찾을 수 없어요. "다시 연결하기"를 눌러 주세요.</b>'}</div>
             <div>올라간 사진: <b>${j.count}장</b>${j.count ? ` · 합계 ${kb(j.total)} · 한 장 평균 ${kb(j.total / j.count)}` : ''}</div>
-            ${j.dups ? `<div style="color:#c62828">⚠ 이름이 같은 폴더가 ${j.dups}개 더 있어요. <button type="button" id="drvTidy">폴더 정리하기</button> <span class="sub">(사진은 지워지지 않고, 먼저 만든 폴더 하나로 모여요)</span></div>` : ''}
+            ${j.dups ? `<div style="color:#c62828">⚠ 이름이 같은 폴더가 ${j.dups}개 더 있어요. <button type="button" id="drvTidy">폴더 정리하기</button></div>` : ''}
             ${j.recent && j.recent.length ? `<div class="sub">최근: ${j.recent.map((x) => esc(x.name) + ' (' + kb(x.size) + ')').join(' · ')}</div>` : ''}`;
           const tb = box.querySelector('#drvTidy');
           if (tb) tb.onclick = async () => {

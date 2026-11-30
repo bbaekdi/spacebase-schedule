@@ -109,7 +109,7 @@
       <button class="btn" id="gcalBtn">내 구글 캘린더</button>
       <button class="btn primary" id="addBtn">＋ 일정 추가</button>
     </div>
-    <div class="legend"><span><i class="dot"></i>밴드에서 가져온 예전 일정</span><span><i class="dot web"></i>이 사이트에서 추가한 일정 (모두에게 공유)</span><span id="gcalLegend" class="hidden"><i class="dot gc"></i>내 구글 캘린더 (나만 보여요)</span></div>
+    <div class="legend"><span><i class="dot"></i>밴드에서 가져온 예전 일정</span><span><i class="dot web"></i>이 사이트에서 추가한 일정</span><span id="gcalLegend" class="hidden"><i class="dot gc"></i>내 구글 캘린더</span></div>
     <div id="warn" class="warn hidden" style="margin-bottom:14px"></div>
 
     <div class="layout">
@@ -136,7 +136,7 @@
       <div class="dlg-head"><h3 id="editHead">일정 추가</h3><button type="button" class="x" data-close>✕</button></div>
       <div class="dlg-body">
         <label>제목<input name="title" maxlength="100" required autocomplete="off"></label>
-        <label class="check"><input type="checkbox" name="allDay"> 종일 (하루 종일이면 체크, 시간이 있으면 끄고 아래에서 시간을 고르세요)</label>
+        <label class="check"><input type="checkbox" name="allDay"> 종일</label>
         <div class="row">
           <label>시작<input name="sd" type="date" required></label>
           <label class="time">시간<select name="st"></select></label>
@@ -162,7 +162,6 @@
     <div class="dlg-head"><h3>내 구글 캘린더</h3><button type="button" class="x" data-close>✕</button></div>
     <div class="dlg-body">
       <div id="gLogin" class="hidden">
-        <p class="note" style="margin:0 0 12px">구글 계정으로 연결하면 내 구글 캘린더 일정이 이 캘린더에 함께 보여요. <b>나에게만</b> 보이고 다른 사람 화면에는 안 나와요.</p>
         <button type="button" class="btn primary gbtn" id="gConnect">G&nbsp; 구글 계정으로 연결</button>
         <p class="note" style="margin:12px 0 0"><a href="#" id="gUseIcal">또는 iCal 주소로 연결</a></p>
       </div>
@@ -175,7 +174,6 @@
         </div>
         <h4 class="gh">보고 싶은 캘린더를 선택하세요.</h4>
         <div class="gcals" id="gCals"><div class="note">불러오는 중…</div></div>
-        <p class="note">체크한 캘린더의 일정이 달력에 표시돼요. 나에게만 보여요. 연결 정보는 지금 쓰는 이 기기(브라우저)에만 저장돼요.</p>
       </div>
       <form id="gcalForm" class="hidden">
         <ol class="gsteps">
@@ -270,7 +268,7 @@
       $('#status').textContent = status.bandConnected
         ? `밴드 일정 ${status.bandCount}개 · 마지막 갱신 ${status.lastSync ? dayLabel(ymd(status.lastSync)) + ' ' + hm(status.lastSync) : '-'} · ${status.live ? '열 때마다 바로 갱신' : status.cloud ? '자동 갱신' : '10분마다 자동 갱신'}`
         : '';
-      if (status.gcal) $('#status').textContent += ` · 내 구글 일정 ${status.gcalCount || 0}개 (나만 보여요)`;
+      if (status.gcal) $('#status').textContent += ` · 내 구글 일정 ${status.gcalCount || 0}개`;
     }
     if (view === 'month') renderMonth(); else renderList();
     renderSide();
