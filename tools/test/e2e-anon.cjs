@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const c = await br.newContext({ viewport: { width: 1280, height: 860 } });
     await c.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sbe_ext_later', String(Date.now())); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
     const me = { uid: null };
-    await c.route('**/anon/delete', async (r) => { // 실제 중계 코드로 답함
+    await c.route('**/anon/*', async (r) => { // 실제 중계 코드로 답함
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       const url = new URL(r.request().url()), env = { TEST_DB: 'http://127.0.0.1:9000', FIREBASE_SERVICE_ACCOUNT: '{"private_key":"test-only"}', TEST_UID: me.uid };
       const res = await anon(new Request(url, { method: 'POST', body: r.request().postData() }), env, url, (b, st = 200) => new Response(b, { status: st }));
@@ -85,6 +85,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await b.click('#write'); await b.waitForSelector('#dlgWrite[open]'); await b.click('#wCats label:has-text("익명게시판")'); await b.fill('#fWrite textarea', '두 번째 익명 글'); await b.click('#wSave');
   await b.waitForSelector('.bd-post:has-text("두 번째 익명 글")');
   const [bid] = (await posts()).find(([, v]) => v.text === '두 번째 익명 글');
+  // ---- 고치기: 쓴 사람(이 기기)만 ----
+  const bBefore = await get('board/posts/' + bid);
+  await b.click('.bd-post:has-text("두 번째 익명 글") .bd-text'); await b.waitForSelector('#dlgPost[open]');
+  log((await b.locator('#pBody [data-a]').allInnerTexts()).join('|') === '수정|삭제 (내가 쓴 글)', '쓴 기기에서는 "수정"과 "삭제 (내가 쓴 글)" 버튼');
+  await b.click('#pBody [data-a=edit]'); await b.waitForSelector('#dlgWrite[open]');
+  log((await b.locator('#wCats label').allInnerTexts()).join() === '익명게시판' && (await b.inputValue('#fWrite textarea')) === '두 번째 익명 글' && await b.locator('#wPhotos').isHidden(), '수정 창: 익명게시판 그대로(다른 게시판으로 못 옮김), 내용이 채워져 있고 사진 칸 없음');
+  await b.fill('#fWrite textarea', '두 번째 익명 글 (고침)'); await b.click('#wSave'); await b.waitForFunction(() => !document.querySelector('#dlgWrite').open);
+  await b.waitForSelector('.bd-post:has-text("(고침)")'); await sleep(300);
+  const bAfter = await get('board/posts/' + bid);
+  log(bAfter.text === '두 번째 익명 글 (고침)' && bAfter.edited === true && !('editedAt' in bAfter) && bAfter.at === bBefore.at && bAfter.dh === bBefore.dh && !('uid' in bAfter) && !('name' in bAfter), '고치면 내용만 바뀜 (고친 시각·쓴 사람 정보는 저장 안 함, "수정됨" 표시만)');
+  log(/수정됨/.test(await b.locator('.bd-post:has-text("(고침)") .bd-meta').innerText()), '글 카드에 "수정됨" 표시');
+  await b.screenshot({ path: SH + '/an4-edited.png' });
   await a.reload().catch(() => {}); await a.waitForSelector('.bd-post'); await a.click('#cats button:has-text("익명게시판")');
   await a.click('.bd-post:has-text("두 번째 익명 글") .bd-text'); await a.waitForSelector('#dlgPost[open]');
   log((await a.locator('#pBody [data-a=del]').innerText()) === '삭제' && (await a.locator('#pBody [data-a=edit]').count()) === 0, '관리자는 남의 익명 글을 삭제만 할 수 있음 (수정 버튼 없음, "내가 쓴 글" 아님)');

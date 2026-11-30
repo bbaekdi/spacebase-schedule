@@ -221,7 +221,7 @@
     const pj = p.cat === 'project';
     return `
       <article class="bd-post" data-id="${esc(p.id)}" tabindex="0">
-        <div class="bd-meta">${isNew(p) ? '<span class="bd-new">새 글</span>' : ''}<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>${asBadge(p)}<b>${p.cat === 'anon' ? '익명' : mark(p.name)}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
+        <div class="bd-meta">${isNew(p) ? '<span class="bd-new">새 글</span>' : ''}<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>${asBadge(p)}<b>${p.cat === 'anon' ? '익명' : mark(p.name)}</b><span>${ago(p.at)}${p.editedAt || p.edited ? ' · 수정됨' : ''}</span></div>
         ${pj ? `<div class="bd-ptitle">${mark(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : ''}
         ${bodyText(p) ? `<div class="bd-text">${mark(bodyText(p))}</div>` : ''}
         ${phGrid(p, false)}
@@ -567,7 +567,7 @@
         if (!editing) h += `<div class="bd-f"><span>담당자 (여러 명 고를 수 있어요)</span>${ownerChips([], 'owner')}</div>`;
       }
     }
-    if (c === 'anon') { h += '<div class="bd-hint bd-anonnote">🕶 <b>익명</b>으로 올라가요. 쓴 사람의 이름·번호를 저장하지 않아서 관리자도 누가 썼는지 몰라요.<br>고칠 수는 없고, <b>이 기기에서만</b> 내 글·댓글을 지울 수 있어요 (브라우저 기록을 지우거나 기기를 바꾸면 못 지워요). 사진은 올릴 수 없어요.</div>'; clearPicked(); }
+    if (c === 'anon') { h += '<div class="bd-hint bd-anonnote">🕶 <b>익명</b>으로 올라가요. 쓴 사람의 이름·번호를 저장하지 않아서 관리자도 누가 썼는지 몰라요.<br><b>이 기기에서만</b> 내 글을 고치고 지울 수 있어요 (브라우저 기록을 지우거나 기기를 바꾸면 못 해요). 댓글은 지우기만 돼요. 사진은 올릴 수 없어요.</div>'; clearPicked(); }
     $('#wExtra').innerHTML = h;
     showPhotoBox(editing);
     fW.text.classList.toggle('hidden', form);
@@ -588,7 +588,8 @@
     $('#wTitle').textContent = p ? '글 수정' : '글쓰기';
     $('#wSave').textContent = p ? '저장' : '올리기';
     const sel = p ? p.cat : cat || (site ? 'photo' : 'notice');
-    const keys = site && !p ? ['photo', 'as'] : CATS.filter((c) => c.key && c.key !== 'attend').map((c) => c.key);
+    // 고칠 때: 익명 글은 익명게시판 그대로(다른 게시판으로 못 옮김), 이름 있는 글은 익명게시판으로 못 옮김
+    const keys = site && !p ? ['photo', 'as'] : CATS.filter((c) => c.key && c.key !== 'attend' && (!p || (p.cat === 'anon' ? c.key === 'anon' : c.key !== 'anon'))).map((c) => c.key);
     $('#wCats').innerHTML = CATS.filter((c) => keys.includes(c.key)).map((c) => `<label><input type="radio" name="cat" value="${c.key}" ${c.key === sel ? 'checked' : ''}><span>${c.label}</span></label>`).join('');
     if (!fW.querySelector('input[name=cat]:checked')) fW.querySelector('input[name=cat]').checked = true;
     fW.text.value = p ? p.text : '';
@@ -704,6 +705,15 @@
     const c = (fW.querySelector('input[name=cat]:checked') || {}).value;
     if (!c) return ($('#wErr').textContent = '게시판을 골라 주세요.');
     const err = (m) => { $('#wErr').textContent = m; };
+    if (c === 'anon' && editing && editing.cat === 'anon') { // 익명 글 고치기: 쓴 기기의 열쇠로만 (서버가 암호를 확인)
+      const t = fW.text.value.trim(), key = anonGet('p:' + editing.id); if (!t) return err('내용을 써 주세요.');
+      if (!key) return err('이 기기에서 쓴 글이 아니라서 고칠 수 없어요.');
+      $('#wSave').disabled = true;
+      try { if (t !== editing.text) await anonEdit({ post: editing.id, key, text: t }); dW.close(); }
+      catch (er) { err('고치지 못했어요: ' + er.message); }
+      finally { $('#wSave').disabled = false; }
+      return;
+    }
     if (c === 'anon' && !editing) { // 익명 글: 쓴 사람 번호·이름 없음, 시각은 5분 단위, 글 번호는 시각이 안 드러나게 무작위
       const t = fW.text.value.trim(); if (!t) return err('내용을 써 주세요.');
       $('#wSave').disabled = true;
@@ -808,8 +818,15 @@
   }
   // 글 아래 버튼: 익명 글은 수정 없이 삭제만 (이 기기에서 쓴 글이거나 관리자)
   function actionsHtml(p) {
-    if (p.cat === 'anon') return anonGet('p:' + p.id) || (me && me.admin) ? `<div class="bd-acts"><button class="btn danger" type="button" data-a="del">삭제${anonGet('p:' + p.id) ? ' (내가 쓴 글)' : ''}</button></div>` : '';
+    if (p.cat === 'anon') { // 수정은 쓴 사람(이 기기의 열쇠)만, 관리자는 삭제만
+      const mine = !!anonGet('p:' + p.id);
+      return mine || (me && me.admin) ? `<div class="bd-acts">${mine ? '<button class="btn" type="button" data-a="edit">수정</button>' : ''}<button class="btn danger" type="button" data-a="del">삭제${mine ? ' (내가 쓴 글)' : ''}</button></div>` : '';
+    }
     return canEdit(p) ? '<div class="bd-acts"><button class="btn" type="button" data-a="edit">수정</button><button class="btn danger" type="button" data-a="del">삭제</button></div>' : '';
+  }
+  async function anonEdit(body) {
+    const r = await fetch(API + '/anon/edit', { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.text()) || '고치지 못했어요');
   }
   async function anonDelete(body) {
     const r = await fetch(API + '/anon/delete', { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -818,7 +835,7 @@
   function drawPost(p) {
     $('#pCat').innerHTML = `<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>`;
     $('#pBody').innerHTML = `
-      <div class="bd-meta"><b>${esc(authorName(p))}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
+      <div class="bd-meta"><b>${esc(authorName(p))}</b><span>${ago(p.at)}${p.editedAt || p.edited ? ' · 수정됨' : ''}</span></div>
       ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : p.siteName ? `<div class="bd-sitebar"><span class="bd-site plain">${ICON_PIN}${esc(p.siteName)}</span></div>` : ''}
       ${p.form ? formView(p) : bodyText(p) ? `<div class="bd-text">${linkPhones(bodyText(p))}</div>` : ''}
       ${phGrid(p, true)}

@@ -125,6 +125,7 @@ await no('일반 글에 익명 댓글', B.ref('board/comments/ph1/ac4').set({ te
 await no('익명 댓글 시각이 1분 단위가 아님', B.ref('board/comments/an1/ac5').set({ text: 'x', at: T1 + 7, dh: DH }));
 await no('일반 회원은 남의 익명 댓글을 못 지움 (본인 확인 방법이 없으므로 서버 중계로만)', B.ref('board/comments/an1/ac1').remove());
 await ok('관리자는 익명 댓글 삭제', A.ref('board/comments/an1/ac1').remove());
+await no('관리자도 익명 글 내용은 못 고침 (쓴 사람만 고칠 수 있음)', A.ref('board/posts/an1/text').set('관리자가 바꿈'));
 await ok('관리자는 익명 글 삭제 표시 (작성자는 모름)', A.ref('board/posts/an1/deleted').set({ by: 'a', name: '관리', at: 1 }));
 await no('일반 회원은 익명 글을 못 지움', B.ref('board/posts/an1').remove());
 await ok('양식 있는 프로젝트', B.ref('board/posts/proj3').set({ cat: 'project', siteName: '테스트 오피스', text: '1. 발주처명 _ 테스트', form: { client: '테스트', type: '오피스', phone: '010-0000-0000' }, uid: 'b', name: '비', at: 20 }));
