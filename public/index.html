@@ -50,10 +50,8 @@
     <section class="memo">
       <div class="memo-title">□MEMO</div>
       <div class="memo-cols">
-        <textarea id="memoLeft" data-memo="left" spellcheck="false" placeholder="■ 공무업무"></textarea>
-        <div id="memoFlowL" class="memo-flow" tabindex="0"></div>
-        <textarea id="memoRight" data-memo="right" spellcheck="false" placeholder="■ 주간업무 리스트"></textarea>
-        <div id="memoFlowR" class="memo-flow" tabindex="0"></div>
+        <div class="mlist" id="mlWork" data-list="work"><div class="ml-title">■ 공무업무(상시 진행)</div><div class="ml-grid"></div><button type="button" class="ml-add">＋ 항목 추가</button></div>
+        <div class="mlist" id="mlWeek" data-list="week"><div class="ml-title">■ 주간업무 리스트</div><div class="ml-grid"></div><button type="button" class="ml-add">＋ 항목 추가</button></div>
       </div>
       <textarea id="memoNotice" class="memo-notice" data-memo="notice" spellcheck="false" placeholder="■ 공지사항"></textarea>
     </section>
@@ -104,6 +102,8 @@
       <a href="./" class="gate-home hidden" id="gateHome">← 워크스페이스 홈으로</a>
     </form>
   </div>
+
+  <div id="miPop" class="mi-pop hidden"><label>시작<input type="date" id="miS"></label><label>끝<input type="date" id="miE"></label><div class="mi-pop-b"><button type="button" id="miClear">날짜 지우기</button><button type="button" id="miClose">닫기</button></div></div>
 
   <script src="vendor/firebase-app-compat.js"></script>
   <script src="vendor/firebase-database-compat.js"></script>

@@ -134,7 +134,7 @@ button.link.danger { color: #c33; }
   width: 100%; border: 0; resize: none; font: inherit; line-height: 1.7; padding: 6px 8px; outline: none; overflow: hidden; background: #fff; color: #000;
 }
 .memo textarea:focus, .etc-memo textarea:focus, .teams textarea:focus { background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
-.memo-cols textarea + .memo-flow + textarea, .memo-cols #memoFlowR, .memo-cols #memoRight { border-left: 1px solid #000; }
+.memo-cols .mlist + .mlist { border-left: 1px solid #000; }
 /* 공무업무·주간업무 리스트·기타 메모: 번호 붙은 항목은 3개씩 세로 한 줄로 묶어 옆으로 이어서 보여 줌 (1·2·3 / 4·5·6 / 7·8·9 …). 칸을 누르면 줄 단위로 고침 */
 .memo-flow { display: none; padding: 6px 8px; line-height: 1.7; background: #fff; color: #000; cursor: text; overflow-wrap: anywhere; min-height: 2.6em; }
 textarea.flowed { display: none; }
@@ -143,6 +143,27 @@ textarea.flowed + .memo-flow { display: block; }
 .memo-flow .gap { display: block; height: .6em; }
 .memo-flow .grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: minmax(0, max-content); column-gap: 2.2em; justify-content: start; }
 .memo-flow .it { min-width: 0; }
+/* 공무업무·주간업무 리스트: 항목 = 번호 + 날짜(시작~끝) + 내용. 3개씩 세로 한 줄로 묶어 옆으로 이어짐 */
+.mlist { padding: 6px 8px; min-width: 0; }
+.ml-title { line-height: 1.7; }
+.ml-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: minmax(0, max-content); column-gap: 1.8em; justify-content: start; }
+.mi { display: flex; align-items: flex-start; gap: 4px; min-width: 0; padding: 1px 0; }
+.mi-n { flex: 0 0 auto; min-width: 1.5em; text-align: right; line-height: 1.7; }
+.mi-d { flex: 0 0 auto; border: 1px solid #cfcab8; border-radius: 5px; background: #f7f6f2; font: inherit; font-size: 12px; line-height: 1.4; padding: 2px 6px; cursor: pointer; white-space: nowrap; margin-top: 2px; color: #000; }
+.mi-d.empty { color: #999; background: #fff; border-style: dashed; }
+.memo .mi-t { width: auto; border: 0; resize: none; font: inherit; line-height: 1.7; padding: 0 4px; outline: none; overflow: hidden; background: transparent; field-sizing: content; min-width: 8em; max-width: 24em; }
+.memo .mi-t:focus { background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
+.mi-x { flex: 0 0 auto; border: 0; background: transparent; color: #999; cursor: pointer; font-size: 12px; opacity: 0; padding: 2px 3px; margin-top: 2px; }
+.mi:hover .mi-x, .mi:focus-within .mi-x { opacity: 1; }
+.mi-x:hover { color: #c22; }
+.ml-add { border: 0; background: transparent; color: #1a56b8; font: inherit; font-size: 12px; cursor: pointer; padding: 4px 0 0; }
+.mi-pop { position: fixed; z-index: 140; background: #fff; border: 1px solid #999; box-shadow: 0 4px 16px rgba(0,0,0,.18); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.mi-pop.hidden { display: none; }
+.mi-pop label { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.mi-pop input { font: inherit; padding: 4px 6px; border: 1px solid #bbb; }
+.mi-pop-b { display: flex; justify-content: space-between; gap: 8px; }
+.mi-pop-b button { border: 0; background: transparent; font: inherit; cursor: pointer; color: #1a56b8; padding: 2px 0; }
+@media (max-width: 720px) { body:not(.printing) .memo-cols { grid-template-columns: minmax(0, 1fr); } body:not(.printing) .memo-cols .mlist + .mlist { border-left: 0; border-top: 1px solid #000; } .ml-grid { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; } .memo .mi-t { max-width: none; } }
 .memo-flow:focus { outline: none; background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
 .etc-memo .memo-flow { border: 1px solid #000; min-height: 90px; }
 .etc-memo textarea { border: 1px solid #000; min-height: 90px; }
@@ -220,6 +241,11 @@ body.printing .sheet-title { padding: 0 0 40px; }
 body.printing .sheet-title .t1 { font-size: 24px; }
 body.printing .sheet-title .t2 { font-size: 14px; }
 body.printing .memo textarea { line-height: 1.6; }
+body.printing .mi-x, body.printing .ml-add, body.printing .mi.blank, body.printing .mi-d.empty { display: none; }
+body.printing .mi-d { border: 0; background: transparent; padding: 0; font-size: inherit; font-weight: 700; margin-top: 0; line-height: 1.7; }
+body.printing .memo .mi-t { line-height: 1.6; padding: 0 4px; }
+body.printing .memo .mi-t::placeholder { color: transparent; }
+body.printing .mlist .mi-n { line-height: 1.6; }
 body.printing .teams textarea { font-size: 11px; line-height: 1.35; }
 
 /* 처음 입력 화면 */
@@ -308,7 +334,7 @@ body.printing .sheet tbody tr.spacer:last-child td { --sb: var(--pl); --cb: #000
 /* 메모 칸 선 */
 body.printing .memo, body.printing .memo-cols { position: relative; }
 body.printing .memo-cols { border-top: 0; }
-body.printing .memo-cols textarea + .memo-flow + textarea, body.printing .memo-cols #memoFlowR, body.printing .memo-cols #memoRight, body.printing .memo textarea.memo-notice { border: 0; }
+body.printing .memo-cols .mlist + .mlist, body.printing .memo textarea.memo-notice { border: 0; }
 body.printing .memo-cols::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo-cols::after { content: ''; position: absolute; top: calc(var(--pl) / 2); bottom: 0; left: var(--lw, 40%); width: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }

@@ -77,6 +77,7 @@
     d.teams = [d.teams[0] || '', d.teams[1] || ''];
     d.cells = d.cells || {};
     d.memo = Object.assign({ left: '', right: '', notice: '', etc: '' }, d.memo || {});
+    d.memo.items = d.memo.items || {};
     d.title = d.title || 'SPACEBASE SCHEDULE';
     return d;
   }
@@ -166,7 +167,15 @@
     // 메모는 칸별로 저장 (한 칸을 고칠 때 다른 사람이 쓴 다른 칸 내용을 덮어쓰지 않게)
     const mb = before.memo || {}, ma = after.memo || {};
     for (const k of new Set([...Object.keys(mb), ...Object.keys(ma)])) {
+      if (k === 'items') continue; // 항목은 아래에서 하나씩
       if ((mb[k] || '') !== (ma[k] || '')) up['memo/' + k] = ma[k] || '';
+    }
+    // 공무업무·주간업무 리스트 항목은 항목 하나씩 저장 (다른 사람이 쓴 항목을 덮어쓰지 않게)
+    for (const l of ['work', 'week']) {
+      const ib = (mb.items || {})[l] || {}, ia = (ma.items || {})[l] || {};
+      for (const id of new Set([...Object.keys(ib), ...Object.keys(ia)])) {
+        if (JSON.stringify(ib[id]) !== JSON.stringify(ia[id])) up['memo/items/' + l + '/' + id] = ia[id] || null;
+      }
     }
     const keys = new Set([...Object.keys(before.cells || {}), ...Object.keys(after.cells || {})]);
     for (const k of keys) {
@@ -284,6 +293,7 @@
       case 'groupShade': { const g = d.groups.find((x) => x.id === op.id); return g ? { k: 'groupShade', id: op.id, value: !!g.shade } : null; }
       case 'moveGroup': { const tmp = clone(d); return Ops.applyOp(tmp, op) ? { k: 'moveGroup', id: op.id, dir: -op.dir } : null; }
       case 'memo': return { k: 'memo', key: op.key, value: (d.memo || {})[op.key] || '' };
+      case 'memoItem': { const cur = (((d.memo || {}).items || {})[op.list] || {})[op.id]; return { k: 'memoItem', list: op.list, id: op.id, item: cur ? clone(cur) : null }; }
       case 'team': return { k: 'team', idx: op.idx, value: (d.teams || [])[op.idx] || '' };
       case 'ranks': return { k: 'ranks', list: clone(d.ranks || []) };
       case 'mteamAdd': return { k: 'mteamDel', id: op.team.id };
@@ -362,7 +372,7 @@
     $('#title').textContent = db.title || 'SPACEBASE SCHEDULE';
   }
   function renderFor(op) {
-    if (['memo'].includes(op.k)) renderMemo();
+    if (['memo', 'memoItem', 'memoMigrate'].includes(op.k)) renderMemo();
     else if (op.k === 'team') renderMemo();
     else if (/^(member|mteam|ranks|initMembers)/.test(op.k)) renderMembers();
     else if (op.k === 'cat' || op.k === 'delCat') { renderLegend(); renderSheet(); }
@@ -1065,22 +1075,17 @@
       rawSend({ k: 'memo', key: 'notice', value: m.left.slice(at).trim() });
       rawSend({ k: 'memo', key: 'left', value: m.left.slice(0, at).replace(/\s+$/, '') });
     }
-    // 예전 데이터: 왼쪽 메모에 같이 있던 "■ 주간업무 리스트" 부분을 오른쪽 칸(공무업무 옆)으로 옮긴다 (오른쪽 칸이 비어 있을 때 한 번만)
-    {
-      const m2 = db.memo || {}, hm = /■\s*주간\s*업무\s*리스트/.exec(m2.left || '');
-      if (hm && !(m2.right || '').trim()) {
-        rawSend({ k: 'memo', key: 'right', value: m2.left.slice(hm.index).trim() });
-        rawSend({ k: 'memo', key: 'left', value: m2.left.slice(0, hm.index).replace(/\s+$/, '') });
-      }
-    }
+    // 예전 데이터: 공무업무·주간업무 리스트 글 → 항목(번호 붙은 마디마다 하나, 날짜 칸은 비움)으로 한 번만 바꾼다. 원래 글(memo/left, memo/right)은 그대로 남겨 둔다
+    if ((db.memo || {}).itemsFrom !== 'v1') rawSend({ k: 'memoMigrate', items: legacyItems(db.memo || {}) });
     // 다른 사람이 고친 내용은 바로 보여 준다. 내가 지금 글자를 고치는 중인 칸만 그대로 둔다
     $$('textarea[data-memo]').forEach((t) => { if (t !== document.activeElement || !t._dirty) t.value = (db.memo || {})[t.dataset.memo] || ''; autoGrow(t); });
     $$('textarea[data-team]').forEach((t) => { if (t !== document.activeElement) t.value = (db.teams || [])[+t.dataset.team] || ''; autoGrow(t); });
     updateFlow();
+    renderLists();
   }
   // 공무업무·주간업무 리스트·기타 메모 보기: 번호 붙은 줄(1. 2. …)은 번호를 자동으로 다시 매겨 3개씩 세로 한 줄로 묶어 옆으로 보여 주고,
   // 그 밖의 줄(■ 제목 등)은 그대로 한 줄씩 보여 준다. 칸을 누르면 줄 단위 입력칸으로 바뀐다.
-  const FLOWS = [['#memoLeft', '#memoFlowL'], ['#memoRight', '#memoFlowR'], ['#memoEtc', '#memoFlowE']];
+  const FLOWS = [['#memoEtc', '#memoFlowE']];
   const NUMRE = /^\s*\d+\s*[.)]\s*/;
   function flowHtml(text) {
     const esc = (x) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -1101,17 +1106,106 @@
       v.innerHTML = flowHtml(t.value);
       t.classList.toggle('flowed', !!t.value.trim() && (force === true || document.activeElement !== t));
     });
-    // 왼쪽(공무업무) 칸 너비를 글 길이에 맞춰 주간업무 리스트가 바짝 붙게
-    const cols = $('.memo-cols'), lt = $('#memoLeft'), lv = $('#memoFlowL');
-    if (cols && lt && lv) {
-      if (lt.classList.contains('flowed')) {
-        lv.style.width = 'max-content'; lv.style.display = 'block';
-        const w = lv.offsetWidth; lv.style.width = ''; lv.style.display = '';
-        cols._lw = Math.min(Math.max(w + 2, 200), Math.floor(cols.clientWidth * 0.6));
+  }
+
+  // ---------- 공무업무·주간업무 리스트 (날짜 시작~끝 + 내용) ----------
+  const ML = [['work', '#mlWork'], ['week', '#mlWeek']];
+  const mdFmt = (iso) => { if (!iso) return ''; const p = iso.split('-'); return (+p[1]) + '/' + (+p[2]); };
+  const periodText = (it) => (it.s && it.e && it.e !== it.s ? mdFmt(it.s) + '~' + mdFmt(it.e) : it.s ? mdFmt(it.s) : it.e ? '~' + mdFmt(it.e) : '');
+  const itemsOf = (list) => Object.entries((((db.memo || {}).items || {})[list]) || {}).map(([id, it]) => Object.assign({ id }, it)).sort((a, b) => (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1));
+  const itemOf = (list, id) => (((db.memo || {}).items || {})[list] || {})[id] || { t: '', s: '', e: '', o: 0 };
+  const putItem = (list, id, item) => send({ k: 'memoItem', list, id, item });
+  const newItemId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  // 예전 글에서 항목 만들기: 줄마다 "1. …" 번호 붙은 마디가 한 항목 (한 줄에 여러 번호가 있어도 나눔), ■ 제목 줄은 건너뜀
+  function legacyItems(m) {
+    let left = m.left || '', right = m.right || '';
+    const hm = /■\s*주간\s*업무\s*리스트/.exec(left);
+    if (hm && !right.trim()) { right = left.slice(hm.index); left = left.slice(0, hm.index); }
+    const parse = (text, prefix) => {
+      const out = {}; let n = 0;
+      for (const line of String(text).split('\n')) {
+        const s = line.trim(); if (!s || /^■/.test(s)) continue;
+        for (const part of s.split(/(?:^|\s)(?=\d{1,2}\s*[.)]\s*(?!\d))/).map((x) => x.trim()).filter(Boolean)) {
+          const t = part.replace(/^\d{1,2}\s*[.)]\s*/, '').trim(); if (!t) continue;
+          n += 1; out[prefix + String(n).padStart(3, '0')] = { t: t.slice(0, 200), o: n };
+        }
       }
-      cols.style.setProperty('--lw', (cols._lw || 300) + 'px');
+      return out;
+    };
+    return { work: parse(left, 'w'), week: parse(right, 'k') };
+  }
+  function makeItem(list, id) {
+    const el = document.createElement('div'); el.className = 'mi'; el.dataset.id = id; el.dataset.list = list;
+    el.innerHTML = '<span class="mi-n"></span><button type="button" class="mi-d" title="날짜 고르기">날짜</button><textarea class="mi-t" rows="1" spellcheck="false" placeholder="내용"></textarea><button type="button" class="mi-x" title="항목 지우기" aria-label="항목 지우기">✕</button>';
+    const ta = el.querySelector('.mi-t');
+    const save = () => { if (!ta._dirty) return; ta._dirty = false; const c = itemOf(list, id), v = ta.value.trim().slice(0, 200); if ((c.t || '') !== v) putItem(list, id, Object.assign({}, c, { t: v })); };
+    ta.addEventListener('input', () => { ta._dirty = true; debounced('mi' + id, save); });
+    ta.addEventListener('blur', save);
+    ta.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); addItem(list, id); }
+      else if (e.key === 'Backspace' && !ta.value) { e.preventDefault(); delItem(list, id, true); }
+    });
+    el.querySelector('.mi-d').addEventListener('click', (e) => openDate(list, id, e.currentTarget));
+    el.querySelector('.mi-x').addEventListener('click', () => delItem(list, id, false));
+    return el;
+  }
+  function renderLists() {
+    ML.forEach(([list, sel]) => {
+      const box = $(sel); if (!box) return;
+      const grid = box.querySelector('.ml-grid'), have = new Map([...grid.children].map((e) => [e.dataset.id, e]));
+      itemsOf(list).forEach((it, i) => {
+        let el = have.get(it.id) || makeItem(list, it.id);
+        have.delete(it.id);
+        if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null);
+        el.querySelector('.mi-n').textContent = (i + 1) + '.';
+        const pt = periodText(it), db_ = el.querySelector('.mi-d');
+        db_.textContent = pt || '날짜'; db_.classList.toggle('empty', !pt);
+        const ta = el.querySelector('.mi-t'); if (document.activeElement !== ta || !ta._dirty) ta.value = it.t || '';
+        el.classList.toggle('blank', !it.t && !pt);
+      });
+      have.forEach((el) => el.remove());
+    });
+    // 왼쪽(공무업무) 칸 너비를 글 길이에 맞춰 주간업무 리스트가 바짝 붙게
+    const cols = $('.memo-cols'), lw = $('#mlWork');
+    if (cols && lw) {
+      lw.style.width = 'max-content';
+      const w = lw.offsetWidth; lw.style.width = '';
+      cols._lw = Math.min(Math.max(w + 2, 200), Math.floor(cols.clientWidth * 0.6));
+      cols.style.setProperty('--lw', cols._lw + 'px');
     }
   }
+  function addItem(list, afterId) {
+    const L = itemsOf(list); let o;
+    if (afterId) { const i = L.findIndex((x) => x.id === afterId), a = i >= 0 ? L[i].o || 0 : 0, nx = L[i + 1]; o = nx ? (a + (nx.o || 0)) / 2 : a + 1; }
+    else o = (L.length ? L[L.length - 1].o || 0 : 0) + 1;
+    const id = newItemId(); putItem(list, id, { t: '', s: '', e: '', o }); renderLists();
+    const t = document.querySelector('.mi[data-id="' + id + '"] .mi-t'); if (t) t.focus();
+  }
+  function delItem(list, id, focusPrev) {
+    const L = itemsOf(list), i = L.findIndex((x) => x.id === id), prev = L[i - 1];
+    putItem(list, id, null); renderLists();
+    if (focusPrev && prev) { const t = document.querySelector('.mi[data-id="' + prev.id + '"] .mi-t'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+  }
+  document.addEventListener('click', (e) => { if (!e.target.closest('.mi-pop') && !e.target.closest('.mi-d')) $('#miPop').classList.add('hidden'); });
+  function openDate(list, id, btn) {
+    const pop = $('#miPop'), c = itemOf(list, id), r = btn.getBoundingClientRect();
+    pop.dataset.list = list; pop.dataset.id = id; $('#miS').value = c.s || ''; $('#miE').value = c.e || '';
+    pop.classList.remove('hidden');
+    pop.style.left = Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = r.bottom + 4 + 'px';
+  }
+  function setDates(s, e) {
+    const pop = $('#miPop'), list = pop.dataset.list, id = pop.dataset.id; if (!list) return;
+    if (s && e && e < s) e = s;
+    const c = itemOf(list, id); if ((c.s || '') === s && (c.e || '') === e) return;
+    putItem(list, id, Object.assign({}, c, { s, e })); renderLists();
+  }
+  $('#miS').addEventListener('change', () => { const s = $('#miS').value; let e = $('#miE').value; if (s && (!e || e < s)) e = s; $('#miE').value = e; setDates(s, e); });
+  $('#miE').addEventListener('change', () => setDates($('#miS').value, $('#miE').value));
+  $('#miClear').addEventListener('click', () => { $('#miS').value = ''; $('#miE').value = ''; setDates('', ''); $('#miPop').classList.add('hidden'); });
+  $('#miClose').addEventListener('click', () => $('#miPop').classList.add('hidden'));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#miPop').classList.add('hidden'); });
+  document.querySelectorAll('.ml-add').forEach((b) => b.addEventListener('click', () => addItem(b.closest('.mlist').dataset.list, null)));
   // 번호 칸에서 Enter: 다음 번호가 자동으로 붙고, 빈 번호 줄에서 Enter 를 한 번 더 누르면 번호가 사라짐 (워드처럼)
   function autoNumber(t) {
     t.addEventListener('keydown', (e) => {
@@ -1126,7 +1220,7 @@
       t.dispatchEvent(new Event('input', { bubbles: true }));
     });
     // 빈 칸을 처음 눌러 글을 쓰기 시작하면 "1. " 부터
-    t.addEventListener('focus', () => { if (!t.value.trim() && t.id !== 'memoLeft' && t.id !== 'memoRight') { t.value = '1. '; t.setSelectionRange(3, 3); t._dirty = true; } });
+    t.addEventListener('focus', () => { if (!t.value.trim()) { t.value = '1. '; t.setSelectionRange(3, 3); t._dirty = true; } });
   }
   // 메모 칸 높이를 내용에 맞춤 (최신 브라우저/프로그램은 CSS field-sizing 으로 자동)
   const FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
@@ -1289,7 +1383,7 @@
     const pageW = 1080, pageH = 740; // A4 가로(여백 제외)를 화면 픽셀로 환산한 값
     document.body.classList.add('printing');
     sel = null; paintSel();
-    updateFlow(true);
+    updateFlow(true); renderLists();
     document.body.style.zoom = 1;
     const page = $('.page');
     page.style.zoom = ''; screenZoom = 1;
@@ -1305,7 +1399,7 @@
     placeThisWeekBox();
   }
   function unfitPrint() {
-    document.body.classList.remove('printing'); document.body.style.zoom = ''; updateFlow();
+    document.body.classList.remove('printing'); document.body.style.zoom = ''; updateFlow(); renderLists();
     const page = $('.page'); page.style.width = ''; page.style.minHeight = '';
     if (db) renderSheet();
     document.querySelectorAll('textarea[data-memo], textarea[data-team]').forEach(autoGrow);
