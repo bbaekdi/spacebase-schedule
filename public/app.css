@@ -134,7 +134,15 @@ button.link.danger { color: #c33; }
   width: 100%; border: 0; resize: none; font: inherit; line-height: 1.7; padding: 6px 8px; outline: none; overflow: hidden; background: #fff; color: #000;
 }
 .memo textarea:focus, .etc-memo textarea:focus, .teams textarea:focus { background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
-.memo-cols textarea + textarea { border-left: 1px solid #000; }
+.memo-cols textarea + textarea, .memo-cols .memo-flow { border-left: 1px solid #000; }
+/* 주간업무 리스트(오른쪽 칸): 1. 2. 3. 항목을 줄마다 내리지 않고 가로로 이어 보여 줌 (고칠 때는 칸을 눌러 줄 단위로) */
+.memo-flow { display: none; padding: 6px 8px; line-height: 1.7; background: #fff; color: #000; cursor: text; word-break: keep-all; overflow-wrap: anywhere; }
+.memo-cols.flow #memoRight { display: none; }
+.memo-cols.flow .memo-flow { display: block; }
+.memo-flow .hd { display: block; }
+.memo-flow .gap { display: block; height: .8em; }
+.memo-flow .it { display: inline-block; margin-right: 1.6em; }
+.memo-flow:focus { outline: none; background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
 .etc-memo textarea { border: 1px solid #000; min-height: 90px; }
 
 /* ---------- 범례 + 담당자 ---------- */
@@ -188,7 +196,7 @@ body.printing .toolbar, body.printing .row-tools, body.printing .add-group { dis
 body.printing .page { padding: 0; }
 body.printing .sheet-wrap { padding-left: 0; overflow: visible; }
 body.printing .memo, body.printing .etc-memo, body.printing .bottom { margin-left: 0; max-width: none; }
-body.printing .etc-memo.empty { display: none; }
+body.printing .etc-memo textarea::placeholder { color: transparent; } /* 비어 있어도 칸 틀은 인쇄, 안내 글자는 안 나옴 */
 body.printing .sheet td.d.sel, body.printing .sheet td.d.sel-multi { box-shadow: none; background-image: none; }
 
 @media (max-width: 700px) {
@@ -298,7 +306,7 @@ body.printing .sheet tbody tr.spacer:last-child td { --sb: var(--pl); --cb: #000
 /* 메모 칸 선 */
 body.printing .memo, body.printing .memo-cols { position: relative; }
 body.printing .memo-cols { border-top: 0; }
-body.printing .memo-cols textarea + textarea, body.printing .memo textarea.memo-notice { border: 0; }
+body.printing .memo-cols textarea + textarea, body.printing .memo-cols .memo-flow, body.printing .memo textarea.memo-notice { border: 0; }
 body.printing .memo-cols::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo-cols::after { content: ''; position: absolute; top: calc(var(--pl) / 2); bottom: 0; left: calc(100% * 1.25 / 2.25); width: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }

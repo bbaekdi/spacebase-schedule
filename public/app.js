@@ -1065,9 +1065,32 @@
       rawSend({ k: 'memo', key: 'notice', value: m.left.slice(at).trim() });
       rawSend({ k: 'memo', key: 'left', value: m.left.slice(0, at).replace(/\s+$/, '') });
     }
+    // 예전 데이터: 왼쪽 메모에 같이 있던 "■ 주간업무 리스트" 부분을 오른쪽 칸(공무업무 옆)으로 옮긴다 (오른쪽 칸이 비어 있을 때 한 번만)
+    {
+      const m2 = db.memo || {}, hm = /■\s*주간\s*업무\s*리스트/.exec(m2.left || '');
+      if (hm && !(m2.right || '').trim()) {
+        rawSend({ k: 'memo', key: 'right', value: m2.left.slice(hm.index).trim() });
+        rawSend({ k: 'memo', key: 'left', value: m2.left.slice(0, hm.index).replace(/\s+$/, '') });
+      }
+    }
     // 다른 사람이 고친 내용은 바로 보여 준다. 내가 지금 글자를 고치는 중인 칸만 그대로 둔다
     $$('textarea[data-memo]').forEach((t) => { if (t !== document.activeElement || !t._dirty) t.value = (db.memo || {})[t.dataset.memo] || ''; autoGrow(t); });
     $$('textarea[data-team]').forEach((t) => { if (t !== document.activeElement) t.value = (db.teams || [])[+t.dataset.team] || ''; autoGrow(t); });
+    updateFlow();
+  }
+  // 주간업무 리스트 가로 보기: 번호 붙은 줄(1. 2. …)은 이어 붙이고, 그 밖의 줄(제목 등)은 그대로 한 줄씩
+  function updateFlow(force) {
+    const t = $('#memoRight'), v = $('#memoFlow'), cols = t && t.closest('.memo-cols'); if (!t || !v) return;
+    const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    let h = '';
+    for (const line of t.value.split('\n')) {
+      const s = line.trim();
+      if (!s) h += '<span class="gap"></span>';
+      else if (/^\d+\s*[.)]/.test(s)) h += '<span class="it">' + esc(s) + '</span>';
+      else h += '<span class="hd">' + esc(s) + '</span>';
+    }
+    v.innerHTML = h;
+    cols.classList.toggle('flow', !!t.value.trim() && (force === true || document.activeElement !== t));
   }
   // 메모 칸 높이를 내용에 맞춤 (최신 브라우저/프로그램은 CSS field-sizing 으로 자동)
   const FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
@@ -1085,6 +1108,12 @@
     t.addEventListener('input', () => { t._dirty = true; autoGrow(t); debounced('m' + t.dataset.memo, save); });
     t.addEventListener('blur', save);
   });
+  { const t = $('#memoRight'), v = $('#memoFlow');
+    if (t && v) {
+      t.addEventListener('blur', () => updateFlow());
+      const edit = () => { t.closest('.memo-cols').classList.remove('flow'); t.focus(); };
+      v.addEventListener('click', edit); v.addEventListener('focus', edit);
+    } }
   $$('textarea[data-team]').forEach((t) => {
     const save = () => { if (((db.teams || [])[+t.dataset.team] || '') !== t.value) send({ k: 'team', idx: +t.dataset.team, value: t.value }); };
     t.addEventListener('input', () => { autoGrow(t); debounced('t' + t.dataset.team, save); });
@@ -1223,7 +1252,7 @@
     const pageW = 1080, pageH = 740; // A4 가로(여백 제외)를 화면 픽셀로 환산한 값
     document.body.classList.add('printing');
     sel = null; paintSel();
-    $('.etc-memo').classList.toggle('empty', !$('#memoEtc').value.trim());
+    updateFlow(true);
     document.body.style.zoom = 1;
     const page = $('.page');
     page.style.zoom = ''; screenZoom = 1;
@@ -1239,7 +1268,7 @@
     placeThisWeekBox();
   }
   function unfitPrint() {
-    document.body.classList.remove('printing'); document.body.style.zoom = '';
+    document.body.classList.remove('printing'); document.body.style.zoom = ''; updateFlow();
     const page = $('.page'); page.style.width = ''; page.style.minHeight = '';
     if (db) renderSheet();
     document.querySelectorAll('textarea[data-memo], textarea[data-team]').forEach(autoGrow);

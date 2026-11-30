@@ -1,6 +1,6 @@
 # SPACEBASE 워크스페이스 (주간 스케줄 + 홈 + 캘린더)
 
-> 2026-11-24 정리. 최신 앱 버전 **1.0.42**. 작업 규칙은 `CLAUDE.md`, 할 일과 계획은 `Doc/` 에 있다.
+> 2026-11-24 정리. 최신 앱 버전 **1.0.43**. 작업 규칙은 `CLAUDE.md`, 할 일과 계획은 `Doc/` 에 있다.
 
 회사(SPACEBASE)가 매주 엑셀로 관리하던 **주간 스케줄표**를 대체하는 사내 프로그램으로 시작해,
 지금은 홈·회사 캘린더·할 일까지 있는 **워크스페이스**(네이버웍스 같은 모양)가 되었다.
@@ -64,7 +64,7 @@ tools/sync-band.js   예비 밴드 동기화 (band-calendar.yml)
 firebase/            Firebase 규칙(database.rules.json) + 규칙 시험(rules.test.mjs). firebase-rules.yml 이 실제 Firebase 에 올림
 tools/vapid.mjs      알림 열쇠(VAPID)를 Secret FIREBASE_SERVICE_ACCOUNT 에서 만듦 (band-worker.yml 은 비밀 열쇠, pages.yml 은 공개 열쇠 SB_VAPID_PUBLIC)
 tools/test-rules.sh  규칙 시험 (연습용 Firebase), tools/fb-setup.mjs 규칙 올리기·회원 설정 (Actions 전용)
-tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-request.cjs(업데이트 요청 화면), e2e-mobile.cjs(휴대폰: 아래 메뉴·확대 막기·사진 확대), e2e-anon.cjs(익명게시판 화면)
+tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-request.cjs(업데이트 요청 화면), e2e-memo.cjs(주간 스케줄 메모 칸·인쇄), e2e-mobile.cjs(휴대폰: 아래 메뉴·확대 막기·사진 확대), e2e-anon.cjs(익명게시판 화면)
 tools/check.sh       배포 전 검토 (JS 문법, 비밀 값 의심 문자열, 버전↔릴리즈 노트)
 RELEASE-NOTES.md     바뀐 내용 기록 (최신이 위)
 build/               installer.nsi, release.sh, seticon.mjs
@@ -135,6 +135,7 @@ BAND_ICAL_URL, SB_CODE, BAND_URL, BAND2_URL, BAND3_URL, CF_API_TOKEN, CF_ACCOUNT
 - 밴드는 바깥에서 일정을 써넣는 API 가 없음 → 확장 프로그램이 '일정 만들기' 창을 채우고 사람이 완료. 휴대폰은 밴드 앱에서 직접. 밴드에 들어온 뒤 같은 날·같은 제목의 사이트 일정은 숨김.
 - 밴드 일정 반영 지연은 대부분 밴드 쪽 iCal 갱신 시간 (중계는 캐시 없음).
 - 밴드 일정은 모두에게 공유, 구글 캘린더·할 일은 **각자 본인에게만** (브라우저에만 저장). 기기마다 한 번씩 연결. iCal 붙여넣기 대신 구글 계정 연결(OAuth).
+- 메모: 주간업무 리스트는 오른쪽 칸(memo/right, 예전 왼쪽 글의 "■ 주간업무 리스트" 이후는 비어 있을 때 한 번 자동 이동), 번호 항목은 가로로 이어 보여 줌(칸을 누르면 줄 단위 입력). 기타 메모는 비어 있어도 틀 인쇄.
 - 인쇄는 **A4 가로** (2026-11-24 사용자 확인). 1.0.40~1.0.42 인쇄 결과 실제 프린터에서 문제없음 확인. 글씨 원래 크기(1.0.41/1.0.42) 유지.
 - 2026-11-24 채팅 개발 → **Claude Code** 로 옮김. 문서 4개를 이 README + CLAUDE.md 로 합치고 `Doc/` 로 할 일 관리 시작.
 
