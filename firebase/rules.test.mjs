@@ -124,6 +124,12 @@ await no('빈 제목', B.ref('board/posts/ti4').set({ cat: 'notice', title: '', 
 await no('사진 글에 제목', B.ref('board/posts/ti5').set({ cat: 'photo', title: '제목', text: 'x', uid: 'b', name: '비', at: 2000 }));
 await ok('제목 50자는 됨', B.ref('board/posts/ti6').set({ cat: 'notice', title: 'ㄱ'.repeat(50), text: 'x', uid: 'b', name: '비', at: 2000 }));
 await ok('사진 글은 제목 없이 계속 됨', B.ref('board/posts/ti7').set({ cat: 'photo', text: 'x', uid: 'b', name: '비', at: 2000 }));
+// 업데이트 요청 게시판: 제목 필수, 처리 상태는 관리자만 바꿈
+await ok('업데이트 요청 글 (제목+내용, 처음 상태 접수)', B.ref('board/posts/rq1').set({ cat: 'request', title: '인쇄가 잘려요', text: '자세한 내용', uid: 'b', name: '비', at: 3000, asState: { status: 'new', by: '비', at: 3000 } }));
+await no('업데이트 요청에 제목이 없음', B.ref('board/posts/rq2').set({ cat: 'request', text: 'x', uid: 'b', name: '비', at: 3000 }));
+await no('남의 이름으로 업데이트 요청', B.ref('board/posts/rq3').set({ cat: 'request', title: '가', text: 'x', uid: 'a', name: '관리', at: 3000 }));
+await ok('관리자가 요청 처리 상태를 "처리 중"으로', A.ref('board/posts/rq1/asState').set({ status: 'doing', by: '관리', at: 3100 }));
+await no('일반 회원(다른 사람)은 요청 상태를 못 바꿈', C.ref('board/posts/rq1/asState').set({ status: 'done', by: '씨', at: 3200 }));
 await no('익명 글을 일반 글로 바꿔 작성자 넣기', B.ref('board/posts/an1').update({ cat: 'notice', uid: 'b', name: '비' }));
 await ok('익명 글 댓글 (작성자 정보 없음)', B.ref('board/comments/an1/ac1').set({ text: '익명 댓글', at: T1, n: 1, dh: DH }));
 await no('익명 글에 이름 있는 댓글', B.ref('board/comments/an1/ac2').set({ uid: 'b', name: '비', text: 'x', at: T1 }));

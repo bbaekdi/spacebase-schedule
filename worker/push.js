@@ -5,7 +5,7 @@
 
 const PROJECT = 'spacebase-schedule';
 const DB = 'https://spacebase-schedule-default-rtdb.asia-southeast1.firebasedatabase.app';
-const CAT = { photo: '현장 사진', as: 'A/S', project: '프로젝트', notice: '공지글', anon: '익명게시판', attend: '출근' };
+const CAT = { photo: '현장 사진', as: 'A/S', project: '프로젝트', notice: '공지글', request: '업데이트 요청', anon: '익명게시판', attend: '출근' };
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const r = atob(s + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
@@ -129,10 +129,11 @@ export async function push(req, env, url, reply) {
     url: 'band.html#post=' + postId,
     tag: postId,
   });
-  const [subs, members] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members')]);
+  const [subs, members, admins] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members'), post.cat === 'request' ? db(env, 'ws/admins') : null]);
   const jobs = [];
   for (const [u, list] of Object.entries(subs || {})) {
     if (u === uid || !(members || {})[u]) continue; // 글쓴이 본인, 내보낸 사람 빼고
+    if (post.cat === 'request' && !(admins || {})[u]) continue; // 업데이트 요청은 관리자에게만
     for (const [id, s] of Object.entries(list || {})) jobs.push(sendOne(env, s, payload).then((st) => ({ u, id, st }), () => ({ u, id, st: 0 })));
   }
   return finish(env, jobs, reply);

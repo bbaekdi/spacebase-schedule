@@ -36,7 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---- 게시판 이름 ----
   const tabs = await a.locator('#cats button').allInnerTexts();
-  log(tabs.join('|') === '전체|현장 사진|A/S|프로젝트|공지글|익명게시판', `게시판: ${tabs.join(' / ')} ("공지·자유글"이 공지글과 익명게시판으로 나뉨)`);
+  log(tabs.join('|') === '전체|현장 사진|A/S|프로젝트|공지글|업데이트 요청|익명게시판', `게시판: ${tabs.join(' / ')} ("공지·자유글"이 공지글과 익명게시판으로 나뉨)`);
 
   // ---- 익명 글쓰기 ----
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("익명게시판")');

@@ -17,6 +17,7 @@
 .bd-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); }
 .bd-chip.photo { background: #e6f1fb; color: #1f5f9e; }
 .bd-chip.as { background: #fde8e8; color: #b42318; }
+.bd-chip.request { background: #e8f5ec; color: #1e7a3c; }
 .bd-chip.project { background: #e7f6ec; color: #1e7a3c; }
 .bd-chip.anon { background: #2b2b28; color: #fff; }
 .bd-anonnote { margin-top: 8px; line-height: 1.6; }

@@ -12,6 +12,7 @@
     { key: 'as', label: 'A/S' },
     { key: 'project', label: '프로젝트' },
     { key: 'notice', label: '공지글' },
+    { key: 'request', label: '업데이트 요청' },
     { key: 'anon', label: '익명게시판' },
   ];
   const AS = { new: '접수', doing: '처리 중', done: '완료' };
@@ -225,7 +226,7 @@
   const siteChip = (p) => (p.site && p.siteName ? `<a class="bd-site" href="#site=${encodeURIComponent(p.site)}" title="현장 방 열기">${ICON_PIN}${mark(p.siteName)}</a>`
     : p.siteName && p.cat !== 'project' ? `<span class="bd-site plain">${ICON_PIN}${mark(p.siteName)}</span>` : '');
   const asBadge = (p) => {
-    if (p.cat !== 'as') return '';
+    if (p.cat !== 'as' && p.cat !== 'request') return '';
     const o = String((p.asState && p.asState.owner) || '').split(',').map((s) => s.trim()).filter(Boolean);
     return `<span class="bd-as ${asStatus(p)}">${AS[asStatus(p)]}${o.length ? ' · ' + esc(o[0]) + (o.length > 1 ? ` 외 ${o.length - 1}명` : '') : ''}</span>`;
   };
@@ -600,7 +601,7 @@
     $('#wExtra').innerHTML = h;
     showPhotoBox(editing);
     fW.text.classList.toggle('hidden', form);
-    fW.title.classList.toggle('hidden', !(c === 'notice' || c === 'anon'));
+    fW.title.classList.toggle('hidden', !(c === 'notice' || c === 'anon' || c === 'request'));
     fW.text.placeholder = c === 'anon' ? '익명으로 올릴 내용을 써 주세요' : c === 'project' ? '어떤 프로젝트인지 써 주세요' : c === 'as' ? 'A/S 내용을 써 주세요' : '내용을 써 주세요';
     // A/S: 현장을 고르면 발주처 담당자·연락처를 프로젝트에서 채움 (비어 있을 때만), 직접 입력 칸 보이기
     if ((c === 'as' || c === 'photo') && fW.site) fW.site.onchange = () => {
@@ -797,8 +798,8 @@
     } else { v.site = null; v.siteName = null; }
     if (c !== 'project' && editing && editing.cat === 'project') v.closed = null;
     v.text = form ? compose(c, f, v.siteName) : fW.text.value.trim();
-    v.title = c === 'notice' ? fW.title.value.trim() || null : null;
-    if (c === 'notice' && !v.title) return err('제목을 써 주세요.');
+    v.title = c === 'notice' || c === 'request' ? fW.title.value.trim() || null : null;
+    if ((c === 'notice' || c === 'request') && !v.title) return err('제목을 써 주세요.');
     if (!v.text && !(picked.length && !editing)) return err('내용을 써 주세요.');
     if (picked.some((x) => x.state === 'busy')) return err('사진을 줄이는 중이에요. 잠시 뒤에 다시 눌러 주세요.');
     $('#wSave').disabled = true;
@@ -807,7 +808,8 @@
         const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
         if (Object.keys(v).some((k) => !same(editing[k], v[k]))) {
           if (c === 'as' && !editing.asState) v.asState = { status: 'new', by: me.name, at: Date.now() };
-          if (c !== 'as' && editing.asState) v.asState = null;
+          if (c === 'request' && !editing.asState) v.asState = { status: 'new', by: me.name, at: Date.now() };
+          if (c !== 'as' && c !== 'request' && editing.asState) v.asState = null;
           await db.ref('board/posts/' + editing.id).update({ ...v, editedAt: Date.now() });
         }
       } else {
@@ -815,6 +817,7 @@
         const photos = picked.length ? await uploadPicked(v.siteName) : null;
         const post = { ...v, uid: me.uid, name: me.name, at: now, commentCount: 0, ...(photos ? { photos } : {}) };
         Object.keys(post).forEach((k) => post[k] == null && delete post[k]);
+        if (c === 'request') post.asState = { status: 'new', by: me.name, at: now };
         if (c === 'as') {
           post.asState = { status: 'new', by: me.name, at: now };
           const o = [...fW.querySelectorAll('input[name=owner]:checked')].map((x) => x.value).join(', ');
@@ -834,6 +837,11 @@
   const dP = $('#dlgPost'), fC = $('#fCmt');
   let cmts = [];
   function asBox(p) {
+    if (p.cat === 'request') { // 업데이트 요청: 처리 상태는 관리자만 바꿈
+      if (!me || !me.admin) return '';
+      const st = asStatus(p), s = p.asState || {};
+      return `<div class="bd-asbox"><div class="bd-asrow">${Object.entries(AS).map(([k, l]) => `<button type="button" class="bd-asbtn ${k} ${k === st ? 'on' : ''}" data-as="${k}">${l}</button>`).join('')}</div><div class="bd-asrow"><span class="bd-sub">${s.by ? `${esc(s.by)} · ${ago(s.at)} 바꿈` : ''}</span></div></div>`;
+    }
     if (p.cat !== 'as') return '';
     const st = asStatus(p), s = p.asState || {};
     return `<div class="bd-asbox"><div class="bd-asrow">${Object.entries(AS).map(([k, l]) => `<button type="button" class="bd-asbtn ${k} ${k === st ? 'on' : ''}" data-as="${k}">${l}</button>`).join('')}</div>
