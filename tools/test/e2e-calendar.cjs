@@ -36,6 +36,18 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log((await a.locator('.chip', { hasText: '월간 회의' }).count()) >= 1, '캘린더에 바로 보임');
   log(notified.length === 1 && notified[0].cal && notified[0].cal.title === '월간 회의' && notified[0].cal.id && notified[0].cal.when, '새 일정 알림 요청이 감 (제목·날짜·번호)');
   await a.screenshot({ path: SH + '/c2-month.png' });
+  // 시간은 한 시간 단위 선택
+  await a.click('#addBtn'); await a.waitForSelector('#edit[open]');
+  await a.uncheck('#editForm [name=allDay]');
+  const opts = await a.locator('#editForm [name=st] option').evaluateAll((o) => o.map((x) => x.value));
+  log(opts.length === 24 && opts[0] === '00:00' && opts[23] === '23:00' && opts.every((v) => /^\d\d:00$/.test(v)), '시작 시간: 00:00~23:00 한 시간 단위 24개 중에서 고름');
+  log((await a.inputValue('#editForm [name=st]')) === '09:00' && (await a.inputValue('#editForm [name=et]')) === '10:00', '기본값은 오전 9시 ~ 오전 10시');
+  await a.fill('#editForm [name=title]', '오후 미팅'); await a.selectOption('#editForm [name=st]', '14:00'); await a.selectOption('#editForm [name=et]', '16:00');
+  await a.screenshot({ path: SH + '/c3-time.png' });
+  await a.selectOption('#editForm [name=et]', '13:00'); await a.click('#editSave');
+  log(((await a.textContent('#editErr')) || '').includes('빨라요') && await a.evaluate(() => document.querySelector('#edit').open), '끝나는 시간이 시작보다 빠르면 저장 안 되고 안내');
+  await a.selectOption('#editForm [name=et]', '16:00'); await a.click('#editSave'); await a.waitForFunction(() => !document.querySelector('#edit').open);
+  { const it = Object.values((await get('spaces')) || {}).flatMap((x) => Object.values((x.calendar || {}).items || {})).find((x) => x.title === '오후 미팅'); log(it && new Date(it.start).getTime() === Date.parse(it.start.slice(0, 0) + (new Date(it.start).toISOString().slice(0, 10)) + 'T05:00:00Z') && new Date(it.end) - new Date(it.start) === 2 * 3600e3 && !it.allDay, '시간 일정으로 14:00~16:00 저장됨'); }
   // 다른 회원도 봄 + 고칠 수 있음
   const b = await user('b@test.com', '이시험', false);
   log((await b.locator('.chip', { hasText: '월간 회의' }).count()) >= 1, '다른 회원 화면에도 보임');

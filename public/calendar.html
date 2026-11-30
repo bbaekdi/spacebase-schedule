@@ -139,11 +139,11 @@
         <label class="check"><input type="checkbox" name="allDay" checked> 종일</label>
         <div class="row">
           <label>시작<input name="sd" type="date" required></label>
-          <label class="time">시간<input name="st" type="time" value="09:00"></label>
+          <label class="time">시간<select name="st"></select></label>
         </div>
         <div class="row">
           <label>끝<input name="ed" type="date" required></label>
-          <label class="time">시간<input name="et" type="time" value="10:00"></label>
+          <label class="time">시간<select name="et"></select></label>
         </div>
         <label>장소<input name="location" maxlength="200" autocomplete="off"></label>
         <label>메모<textarea name="description" maxlength="2000"></textarea></label>
@@ -349,17 +349,26 @@
   let editing = null;
   function syncTime() { dlg.querySelectorAll('.time').forEach((x) => x.classList.toggle('hidden', f.allDay.checked)); }
   f.allDay.onchange = syncTime;
+  // 시간은 한 시간 단위로 고름 (예전에 분까지 넣은 일정은 그 시각도 목록에 넣어 그대로 보임)
+  const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0') + ':00');
+  function fillTimes(st, et) {
+    [[f.st, st], [f.et, et]].forEach(([sel, v]) => {
+      const L = HOURS.includes(v) ? HOURS : [...HOURS, v].sort();
+      sel.innerHTML = L.map((h) => { const H = +h.slice(0, 2), m = h.slice(3), h12 = H % 12 || 12; return `<option value="${h}">${H < 12 ? '오전' : '오후'} ${h12}시${m === '00' ? '' : ' ' + +m + '분'} (${h})</option>`; }).join('');
+      sel.value = v;
+    });
+  }
   function openEdit(e) {
     editing = e || null;
     $('#editHead').textContent = e ? '일정 수정' : '일정 추가';
     $('#editSave').textContent = '저장';
     $('#delBtn').classList.toggle('hidden', !e);
     $('#editErr').textContent = '';
-    f.reset();
+    f.reset(); fillTimes('09:00', '10:00');
     if (e) {
       f.title.value = e.title; f.allDay.checked = e.allDay; f.location.value = e.location || ''; f.description.value = e.description || '';
       f.sd.value = ymd(e.start); f.ed.value = e.allDay ? ymd(new Date(new Date(e.end).getTime() - 1)) : ymd(e.end);
-      if (!e.allDay) { f.st.value = hm(e.start); f.et.value = hm(e.end); }
+      if (!e.allDay) fillTimes(hm(e.start), hm(e.end));
     } else { f.sd.value = selected; f.ed.value = selected; }
     syncTime();
     dlg.showModal();
@@ -371,6 +380,7 @@
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const allDay = f.allDay.checked;
+    if (!allDay && (f.ed.value || f.sd.value) === f.sd.value && f.et.value < f.st.value) { $('#editErr').textContent = '끝나는 시간이 시작보다 빨라요.'; return; }
     const body = {
       title: f.title.value, allDay, location: f.location.value, description: f.description.value,
       start: allDay ? `${f.sd.value}T00:00:00+09:00` : `${f.sd.value}T${f.st.value || '00:00'}:00+09:00`,
