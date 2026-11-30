@@ -1078,19 +1078,55 @@
     $$('textarea[data-team]').forEach((t) => { if (t !== document.activeElement) t.value = (db.teams || [])[+t.dataset.team] || ''; autoGrow(t); });
     updateFlow();
   }
-  // 주간업무 리스트 가로 보기: 번호 붙은 줄(1. 2. …)은 이어 붙이고, 그 밖의 줄(제목 등)은 그대로 한 줄씩
-  function updateFlow(force) {
-    const t = $('#memoRight'), v = $('#memoFlow'), cols = t && t.closest('.memo-cols'); if (!t || !v) return;
-    const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    let h = '';
-    for (const line of t.value.split('\n')) {
+  // 공무업무·주간업무 리스트·기타 메모 보기: 번호 붙은 줄(1. 2. …)은 번호를 자동으로 다시 매겨 3개씩 세로 한 줄로 묶어 옆으로 보여 주고,
+  // 그 밖의 줄(■ 제목 등)은 그대로 한 줄씩 보여 준다. 칸을 누르면 줄 단위 입력칸으로 바뀐다.
+  const FLOWS = [['#memoLeft', '#memoFlowL'], ['#memoRight', '#memoFlowR'], ['#memoEtc', '#memoFlowE']];
+  const NUMRE = /^\s*\d+\s*[.)]\s*/;
+  function flowHtml(text) {
+    const esc = (x) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    let h = '', items = [], n = 0;
+    const flush = () => { if (items.length) h += '<div class="grid">' + items.join('') + '</div>'; items = []; };
+    for (const line of text.split('\n')) {
       const s = line.trim();
-      if (!s) h += '<span class="gap"></span>';
-      else if (/^\d+\s*[.)]/.test(s)) h += '<span class="it">' + esc(s) + '</span>';
-      else h += '<span class="hd">' + esc(s) + '</span>';
+      if (!s) continue;
+      if (NUMRE.test(s)) { n += 1; items.push('<span class="it">' + n + '. ' + esc(s.replace(NUMRE, '')) + '</span>'); }
+      else { flush(); n = 0; h += (h ? '<span class="gap"></span>' : '') + '<span class="hd">' + esc(s) + '</span>'; }
     }
-    v.innerHTML = h;
-    cols.classList.toggle('flow', !!t.value.trim() && (force === true || document.activeElement !== t));
+    flush();
+    return h;
+  }
+  function updateFlow(force) {
+    FLOWS.forEach(([ts, vs]) => {
+      const t = $(ts), v = $(vs); if (!t || !v) return;
+      v.innerHTML = flowHtml(t.value);
+      t.classList.toggle('flowed', !!t.value.trim() && (force === true || document.activeElement !== t));
+    });
+    // 왼쪽(공무업무) 칸 너비를 글 길이에 맞춰 주간업무 리스트가 바짝 붙게
+    const cols = $('.memo-cols'), lt = $('#memoLeft'), lv = $('#memoFlowL');
+    if (cols && lt && lv) {
+      if (lt.classList.contains('flowed')) {
+        lv.style.width = 'max-content'; lv.style.display = 'block';
+        const w = lv.offsetWidth; lv.style.width = ''; lv.style.display = '';
+        cols._lw = Math.min(Math.max(w + 2, 200), Math.floor(cols.clientWidth * 0.6));
+      }
+      cols.style.setProperty('--lw', (cols._lw || 300) + 'px');
+    }
+  }
+  // 번호 칸에서 Enter: 다음 번호가 자동으로 붙고, 빈 번호 줄에서 Enter 를 한 번 더 누르면 번호가 사라짐 (워드처럼)
+  function autoNumber(t) {
+    t.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || t.selectionStart !== t.selectionEnd) return;
+      const pos = t.selectionStart, start = t.value.lastIndexOf('\n', pos - 1) + 1, line = t.value.slice(start, pos);
+      const m = /^(\s*)(\d+)(\s*[.)]\s*)(.*)$/.exec(line); if (!m) return;
+      e.preventDefault();
+      const empty = !m[4].trim();
+      const ins = empty ? '' : '\n' + m[1] + (parseInt(m[2], 10) + 1) + '. ';
+      if (empty) { t.value = t.value.slice(0, start) + t.value.slice(pos); t.setSelectionRange(start, start); }
+      else { t.value = t.value.slice(0, pos) + ins + t.value.slice(pos); t.setSelectionRange(pos + ins.length, pos + ins.length); }
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // 빈 칸을 처음 눌러 글을 쓰기 시작하면 "1. " 부터
+    t.addEventListener('focus', () => { if (!t.value.trim() && t.id !== 'memoLeft' && t.id !== 'memoRight') { t.value = '1. '; t.setSelectionRange(3, 3); t._dirty = true; } });
   }
   // 메모 칸 높이를 내용에 맞춤 (최신 브라우저/프로그램은 CSS field-sizing 으로 자동)
   const FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
@@ -1108,12 +1144,13 @@
     t.addEventListener('input', () => { t._dirty = true; autoGrow(t); debounced('m' + t.dataset.memo, save); });
     t.addEventListener('blur', save);
   });
-  { const t = $('#memoRight'), v = $('#memoFlow');
-    if (t && v) {
-      t.addEventListener('blur', () => updateFlow());
-      const edit = () => { t.closest('.memo-cols').classList.remove('flow'); t.focus(); };
-      v.addEventListener('click', edit); v.addEventListener('focus', edit);
-    } }
+  FLOWS.forEach(([ts, vs]) => {
+    const t = $(ts), v = $(vs); if (!t || !v) return;
+    autoNumber(t);
+    t.addEventListener('blur', () => { if (t.value.trim() === '1.') { t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); } updateFlow(); });
+    const edit = () => { t.classList.remove('flowed'); t.focus(); };
+    v.addEventListener('click', edit); v.addEventListener('focus', edit);
+  });
   $$('textarea[data-team]').forEach((t) => {
     const save = () => { if (((db.teams || [])[+t.dataset.team] || '') !== t.value) send({ k: 'team', idx: +t.dataset.team, value: t.value }); };
     t.addEventListener('input', () => { autoGrow(t); debounced('t' + t.dataset.team, save); });

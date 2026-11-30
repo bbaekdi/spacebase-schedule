@@ -50,9 +50,10 @@
     <section class="memo">
       <div class="memo-title">□MEMO</div>
       <div class="memo-cols">
-        <textarea id="memoLeft" data-memo="left" spellcheck="false"></textarea>
+        <textarea id="memoLeft" data-memo="left" spellcheck="false" placeholder="■ 공무업무"></textarea>
+        <div id="memoFlowL" class="memo-flow" tabindex="0"></div>
         <textarea id="memoRight" data-memo="right" spellcheck="false" placeholder="■ 주간업무 리스트"></textarea>
-        <div id="memoFlow" class="memo-flow" tabindex="0"></div>
+        <div id="memoFlowR" class="memo-flow" tabindex="0"></div>
       </div>
       <textarea id="memoNotice" class="memo-notice" data-memo="notice" spellcheck="false" placeholder="■ 공지사항"></textarea>
     </section>
@@ -60,6 +61,7 @@
     <section class="etc-memo">
       <div class="memo-title">□기타 메모</div>
       <textarea id="memoEtc" data-memo="etc" spellcheck="false" placeholder="자유롭게 적어 주세요. 모든 사람에게 바로 공유됩니다."></textarea>
+      <div id="memoFlowE" class="memo-flow" tabindex="0"></div>
     </section>
 
     <section class="bottom">
