@@ -78,7 +78,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   log((await a.locator('.bd-th').count()) === 2, '사진 ✕ 로 하나 빼기');
 
   // ---- 3) 올리기 ----
-  await a.fill('#fWrite textarea', '사진 테스트 글'); await a.click('#wSave');
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '사진 테스트 글'); await a.click('#wSave');
   await a.waitForSelector('.bd-post .bd-ph');
   log(S.up.length === 2 && S.up.every((u) => u.auth.startsWith('Bearer ') && u.type === 'image/jpeg' && u.head[0] === 0xff && u.head[1] === 0xd8), '사진 2장이 로그인 확인과 함께 JPEG 로 올라감');
   log(S.up.every((u) => u.size < 700 * 1024 && Math.max(u.dim.w, u.dim.h) === 1920 && Math.abs(u.dim.w / u.dim.h - 4 / 3) < 0.01), `올라간 사진은 긴 쪽 1920픽셀·약 ${Math.round(S.up[0].size / 1024)}KB (원본 ${(fs.statSync(files[0]).size / 1e6).toFixed(1)}MB)`);
@@ -138,7 +138,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   // ---- 5) 올리기 실패 → 다시 눌러 이어서 ----
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지글")');
   await a.setInputFiles('#wFile', [tinyF]); await a.waitForSelector('.bd-th.ready');
-  await a.fill('#fWrite textarea', '실패 시험 글');
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '실패 시험 글');
   S.fail = 99; const upBefore = S.up.length;
   await a.click('#wSave'); await a.waitForFunction(() => /올리지 못했어요/.test(document.querySelector('#wErr').textContent), null, { timeout: 15000 });
   log(S.up.length === upBefore && (await a.locator('#dlgWrite').evaluate((d) => d.open)) && !Object.values((await get('board/posts')) || {}).some((x) => x.text === '실패 시험 글'), '올리기에 실패하면 글은 저장 안 되고 창이 그대로 남음 + 안내');
@@ -149,7 +149,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   // ---- 6) 글 없이 사진만 / 30장 제한 ----
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지글")');
   await a.setInputFiles('#wFile', [tinyF, tinyF]); await a.waitForFunction(() => document.querySelectorAll('.bd-th.ready').length === 2);
-  await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
+  await a.fill('#fWrite [name=title]', '사진만 올린 공지'); await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   log(Object.values((await get('board/posts')) || {}).some((x) => x.text === '' && Object.keys(x.photos || {}).length === 2), '글 없이 사진만 올려도 됨 (글 칸은 비어 있음, "사진 2장" 같은 글자를 넣지 않음)');
   await a.waitForFunction(() => document.querySelectorAll('.bd-post .bd-ph').length >= 3);
   log((await a.locator('.bd-post', { has: a.locator('.bd-ph.n2') }).evaluateAll((els) => els.filter((e) => !e.querySelector('.bd-text')).length)) >= 1, '사진만 올린 글 카드에는 글자 칸이 없음');
@@ -167,7 +167,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await a.locator('.bd-post', { hasText: '사진 테스트 글' }).locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open]');
   await a.click('#pBody [data-a=edit]'); await a.waitForSelector('#dlgWrite[open]');
   log(await a.locator('#wPhotos').isHidden(), '글 수정 창에는 사진 추가 칸이 없음');
-  await a.fill('#fWrite textarea', '사진 테스트 글 (고침)'); await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '사진 테스트 글 (고침)'); await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   const ed = Object.values((await get('board/posts')) || {}).find((x) => x.text === '사진 테스트 글 (고침)');
   log(ed && Object.keys(ed.photos || {}).length === 2, '글을 고쳐도 사진은 그대로');
   await a.locator('.bd-post', { hasText: '사진 테스트 글 (고침)' }).locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open]');
@@ -203,13 +203,13 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   log(grp('종료').some((x) => x.t === '지난 현장' && x.v === 'sp2') && !all.includes('수주 전 현장'), '공사기간이 지난 현장은 "종료 현장" 묶음에 나옴 (PROJECT 가 아닌 구분은 안 나옴)');
   log(opts.length >= 3 && (await a.locator('#wExtra select[name=site] option[value=__direct]').count()) === 1, '현장 사진에도 "직접 입력"이 있음');
   log(!all.includes('옛날 프로젝트 글 현장') && all.filter((t) => t === '테스트 오피스').length === 1 && !opts.some((g) => /프로젝트 글/.test(g.label)), '프로젝트 게시판의 글은 현장 고르기에 섞이지 않음 (따로 운영)');
-  await a.selectOption('#wExtra select[name=site]', 'sp3'); await a.fill('#fWrite textarea', 'Site 현장 사진 글'); await a.click('#wSave');
+  await a.selectOption('#wExtra select[name=site]', 'sp3'); await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', 'Site 현장 사진 글'); await a.click('#wSave');
   await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   const sp = Object.values((await get('board/posts')) || {}).find((x) => x.text === 'Site 현장 사진 글');
   log(sp && sp.siteName === '준비 현장' && sp.site === 'sp3', 'Site 현장을 고르면 그 현장(site)과 이름이 글에 저장됨');
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("현장 사진")');
   await a.selectOption('#wExtra select[name=site]', 'sp1'); await a.setInputFiles('#wFile', [tinyF]); await a.waitForSelector('.bd-th.ready');
-  await a.fill('#fWrite textarea', '방 연결 글'); const upN = S.up.length; await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '방 연결 글'); const upN = S.up.length; await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   const rp = Object.values((await get('board/posts')) || {}).find((x) => x.text === '방 연결 글');
   log(rp && rp.site === 'sp1' && rp.siteName === '테스트 오피스' && S.up.length === upN + 1 && S.up[upN].site === '테스트 오피스', '글이 Site 현장에 붙고, 사진은 그 현장 이름 폴더로 감');
   await a.locator('.bd-post', { hasText: '방 연결 글' }).locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open] .bd-ph.big');

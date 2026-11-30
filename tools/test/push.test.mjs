@@ -73,7 +73,7 @@ r = await call('p3'); log(r.status === 409, '오래된 글(10분 지난 글)은 
 r = await call('../x'); log(r.status === 400, '이상한 글 번호는 막음');
 env.TEST_UID = 'uidZ'; r = await call('p1'); log(r.status === 403, '회원 아니면 못 보냄');
 // 익명게시판 글: 쓴 사람 정보가 없으므로 회원이면 누구나 한 번 알림을 보낼 수 있고, 제목은 "익명", 보낸 사람 본인 기기는 뺀다
-await put('board/posts/an1', { cat: 'anon', text: '익명으로 쓴 글\n둘째 줄', at: now - 8 * 60e3, dh: 'ab'.repeat(32) });
+await put('board/posts/an1', { cat: 'anon', title: '익명 제목', text: '익명으로 쓴 글\n둘째 줄', at: now - 8 * 60e3, dh: 'ab'.repeat(32) });
 await put('board/posts/an2', { cat: 'anon', text: '오래된 익명 글', at: now - 40 * 60e3, dh: 'ab'.repeat(32) });
 got.length = 0; env.TEST_UID = 'uidA';
 r = await call('an1'); j = await r.json();
@@ -85,7 +85,7 @@ log(r.status === 200 && got.length === 1 && got[0].url === 'https://push.test/ok
   const dc2 = createDecipheriv('aes-128-gcm', HH(pr, Buffer.concat([Buffer.from('Content-Encoding: aes128gcm\0'), Buffer.from([1])])).subarray(0, 16), HH(pr, Buffer.concat([Buffer.from('Content-Encoding: nonce\0'), Buffer.from([1])])).subarray(0, 12));
   dc2.setAuthTag(Buffer.from(ct2.slice(-16)));
   const pl = Buffer.concat([dc2.update(Buffer.from(ct2.slice(0, -16))), dc2.final()]), mm = JSON.parse(pl.subarray(0, pl.length - 1).toString());
-  log(mm.title === '익명 · 익명게시판' && mm.body === '익명으로 쓴 글' && !JSON.stringify(mm).includes('김테스트'), '알림 제목은 "익명 · 익명게시판" (이름 없음)');
+  log(mm.title === '익명 · 익명게시판' && mm.body === '익명 제목' && !JSON.stringify(mm).includes('김테스트'), '알림 제목은 "익명 · 익명게시판" (이름 없음)');
 }
 r = await call('an1'); j = await r.json(); log(j.already === true, '익명 글도 두 번은 안 보냄');
 r = await call('an2'); log(r.status === 409, '오래된 익명 글(25분 넘음)은 안 보냄');

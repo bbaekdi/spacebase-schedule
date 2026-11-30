@@ -25,10 +25,14 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   log(/아직 글이 없어요/.test(await a.locator('#list').innerText()), '빈 게시판 안내');
   // 글쓰기
   await a.click('#write'); await a.click('#wCats label:has-text("공지글")');
-  await a.fill('#fWrite textarea', '12월 회식 안내\n금요일 저녁 7시입니다. 참석 여부 댓글 부탁드려요.'); await a.click('#wSave');
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '12월 회식 안내\n금요일 저녁 7시입니다. 참석 여부 댓글 부탁드려요.'); await a.click('#wSave');
   await a.waitForSelector('.bd-post');
+  { const pp = Object.values((await (await fetch(DB + 'board/posts.json' + NS, { headers: { Authorization: 'Bearer owner' } })).json()) || {}).find((x) => x.text.startsWith('12월 회식 안내')); log(pp && pp.title === '시험 제목' && (await a.locator('.bd-post .bd-ptitle', { hasText: '시험 제목' }).count()) === 1, '공지글: 제목이 저장되고 목록 카드에 굵게 보임'); }
+  await a.click('#write'); await a.click('#wCats label:has-text("공지글")'); await a.fill('#fWrite [name=text]', '제목 없는 공지'); await a.click('#wSave');
+  log(((await a.textContent('#wErr')) || '').includes('제목') && (await a.locator('#dlgWrite').evaluate((d) => d.open)), '제목이 비어 있으면 "제목을 써 주세요" 하고 저장 안 됨');
+  await a.click('#wCats label:has-text("A/S")'); log(await a.locator('#fWrite [name=title]').isHidden(), 'A/S 글에는 제목 칸이 없음'); await a.click('#dlgWrite [data-close]');
   await a.click('#write'); await a.click('#wCats label:has-text("A/S")');
-  await a.fill('#fWrite textarea', '테스트현장 욕실 실리콘 들뜸 A/S 접수'); await a.click('#wSave');
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '테스트현장 욕실 실리콘 들뜸 A/S 접수'); await a.click('#wSave');
   await a.waitForFunction(() => document.querySelectorAll('.bd-post').length === 2);
   log(true, '글 2개 올림');
   // 다른 직원
@@ -56,7 +60,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   log((await a.locator('#pBody [data-a=edit]').innerText()) === '수정' && (await a.locator('#pBody [data-a=del]').innerText()) === '삭제', '버튼 이름: 수정 / 삭제');
   await a.click('#pBody [data-a=edit]');
   log((await a.locator('#wTitle').innerText()) === '글 수정', '창 제목: 글 수정');
-  await a.fill('#fWrite textarea', '12월 회식 안내 (장소 추가)\n금요일 저녁 7시, 회사 앞 식당입니다.'); await a.click('#wSave');
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '12월 회식 안내 (장소 추가)\n금요일 저녁 7시, 회사 앞 식당입니다.'); await a.click('#wSave');
   await b.waitForFunction(() => /장소 추가/.test(document.body.innerText) && /수정됨/.test(document.body.innerText));
   log(true, '글 수정 → 다른 직원 화면에도 반영, "수정됨" 표시');
   // 관리자가 아닌 사람이 남의 글을 강제로 수정 → 막힘
@@ -144,7 +148,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   log(true, 'A/S 현장 직접 입력 (현장 방 없이 이름만 표시)');
   await b.click('#write'); await b.click('#wCats label:has-text("현장 사진")');
   await b.selectOption('#wExtra select[name=site]', { label: '테스트빌딩 3층 사무실' });
-  await b.fill('#fWrite textarea', '오늘 천장 작업 진행'); await b.click('#wSave');
+  await b.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await b.fill('#fWrite textarea', '오늘 천장 작업 진행'); await b.click('#wSave');
   await b.waitForSelector('.bd-post:has-text("천장")');
   // 현장 방
   await b.click('.bd-post:has-text("천장") .bd-site');
@@ -174,9 +178,9 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   // 현장 사진에서도 직접 입력, 종료 현장 고르기
   await b.click('#write'); await b.click('#wCats label:has-text("현장 사진")');
   log((await b.locator('#wExtra select[name=site] option[value=__direct]').count()) === 1 && (await b.locator('#wExtra select[name=site] optgroup[label^="종료 현장"] option').count()) === 1, '현장 사진: "직접 입력"과 종료 현장도 고를 수 있음');
-  await b.selectOption('#wExtra select[name=site]', '__direct'); await b.fill('[name=siteDirect]', '직접쓴사진현장'); await b.fill('#fWrite textarea', '직접 입력 사진 글'); await b.click('#wSave');
+  await b.selectOption('#wExtra select[name=site]', '__direct'); await b.fill('[name=siteDirect]', '직접쓴사진현장'); await b.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await b.fill('#fWrite textarea', '직접 입력 사진 글'); await b.click('#wSave');
   await b.waitForSelector('.bd-post:has-text("직접 입력 사진 글") .bd-site.plain');
-  await b.click('#write'); await b.click('#wCats label:has-text("현장 사진")'); await b.selectOption('#wExtra select[name=site]', 'sbp2'); await b.fill('#fWrite textarea', '끝난 현장 사진 글'); await b.click('#wSave');
+  await b.click('#write'); await b.click('#wCats label:has-text("현장 사진")'); await b.selectOption('#wExtra select[name=site]', 'sbp2'); await b.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await b.fill('#fWrite textarea', '끝난 현장 사진 글'); await b.click('#wSave');
   await b.waitForSelector('.bd-post:has-text("끝난 현장 사진 글") .bd-site:has-text("끝난테스트현장")');
   log(true, '종료 현장에도 글이 올라감');
   // 프로젝트 글을 고쳐도 현장 고르기에는 영향 없음 (끝난 현장 칸도 없음)
@@ -200,7 +204,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
 
   // ---------- 4단계: 읽음 확인 + 휴지통 ----------
   await a.goto(B + 'band.html'); await b.goto(B + 'band.html'); await a.waitForSelector('.bd-post'); await b.waitForSelector('.bd-post');
-  await a.click('#write'); await a.click('#wCats label:has-text("공지글")'); await a.fill('#fWrite textarea', '읽음 시험 공지'); await a.click('#wSave');
+  await a.click('#write'); await a.click('#wCats label:has-text("공지글")'); await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '읽음 시험 공지'); await a.click('#wSave');
   await b.waitForSelector('.bd-post:has-text("읽음 시험 공지") .bd-new');
   log((await a.locator('.bd-post:has-text("읽음 시험 공지") .bd-new').count()) === 0, '"새 글" 표시: 다른 사람에게만 (내 글엔 없음)');
   await b.click('.bd-post:has-text("읽음 시험 공지")'); await b.waitForSelector('#dlgPost[open]'); await b.click('#dlgPost [data-close]');
@@ -247,7 +251,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   // 글 올리면 알림 보내기 요청
   let notifyReq = null;
   await a.route('**/push/notify', (r) => { notifyReq = { auth: r.request().headers().authorization, body: r.request().postDataJSON() }; r.fulfill({ status: 200, body: '{"sent":0}' }); });
-  await a.click('#write'); await a.click('#wCats label:has-text("공지글")'); await a.fill('#fWrite textarea', '알림 시험 글'); await a.click('#wSave');
+  await a.click('#write'); await a.click('#wCats label:has-text("공지글")'); await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '알림 시험 글'); await a.click('#wSave');
   await a.waitForSelector('.bd-post:has-text("알림 시험 글")'); await a.waitForTimeout(800);
   log(!!notifyReq && /^Bearer .+/.test(notifyReq.auth || '') && /^-/.test(notifyReq.body.post || ''), '글 올리면 중계에 알림 보내기 요청 (로그인 확인 토큰 포함)');
   // 아이폰: 설치 안내

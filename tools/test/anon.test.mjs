@@ -33,9 +33,11 @@ log(r.status === 404 && (await get('board/posts/nm1/text')) === '이름 있는 �
 r = await call('uidB', { post: 'an2', key: K2, text: '   ' }, '/anon/edit'); log(r.status === 400, '고치기: 빈 내용은 거절');
 r = await call('uidB', { post: 'an2', key: K2, text: 'x'.repeat(5001) }, '/anon/edit'); log(r.status === 400, '고치기: 5000자 넘으면 거절');
 const before2 = await get('board/posts/an2');
-r = await call('uidB', { post: 'an2', key: K2, text: '  고친 익명 글  ' }, '/anon/edit');
+r = await call('uidB', { post: 'an2', key: K2, text: '내용', title: '   ' }, '/anon/edit'); log(r.status === 400, '고치기: 빈 제목은 거절');
+r = await call('uidB', { post: 'an2', key: K2, text: '내용', title: 'x'.repeat(51) }, '/anon/edit'); log(r.status === 400, '고치기: 제목 50자 넘으면 거절');
+r = await call('uidB', { post: 'an2', key: K2, text: '  고친 익명 글  ', title: ' 새 제목 ' }, '/anon/edit');
 const after2 = await get('board/posts/an2');
-log(r.status === 200 && after2.text === '고친 익명 글' && after2.edited === true && after2.at === before2.at && after2.dh === before2.dh && !('editedAt' in after2) && !JSON.stringify(after2).includes('uid'), '고치기: 열쇠가 맞으면 내용만 바뀜 (고친 시각은 저장 안 함, 쓴 사람 정보도 안 생김)');
+log(r.status === 200 && after2.text === '고친 익명 글' && after2.title === '새 제목' && after2.edited === true && after2.at === before2.at && after2.dh === before2.dh && !('editedAt' in after2) && !JSON.stringify(after2).includes('uid'), '고치기: 열쇠가 맞으면 내용만 바뀜 (고친 시각은 저장 안 함, 쓴 사람 정보도 안 생김)');
 
 r = await call('uidB', { kind: 'post', post: 'an1', key: K2 });
 log(r.status === 403 && (await get('board/posts/an1')) !== null, '열쇠가 다르면 못 지움 (다른 사람 글)');

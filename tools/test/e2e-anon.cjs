@@ -41,10 +41,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- 익명 글쓰기 ----
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("익명게시판")');
   log(/관리자도 누가 썼는지 몰라요/.test(await a.locator('.bd-anonnote').innerText()) && await a.locator('#wPhotos').isHidden(), '익명게시판을 고르면 안내가 나오고 사진 칸은 사라짐');
-  await a.fill('#fWrite textarea', '익명으로 쓴 첫 글입니다'); await a.screenshot({ path: SH + '/an1-write.png' }); await a.click('#wSave');
+  await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '익명으로 쓴 첫 글입니다'); await a.screenshot({ path: SH + '/an1-write.png' }); await a.click('#wSave');
   await a.waitForSelector('.bd-post:has-text("익명으로 쓴 첫 글")');
   const [aid, ap] = (await posts()).find(([, v]) => v.text === '익명으로 쓴 첫 글입니다');
   const raw = JSON.stringify(ap);
+  log(ap.title === '시험 제목' && (await a.locator('.bd-post:has-text("익명으로 쓴 첫 글") .bd-ptitle', { hasText: '시험 제목' }).count()) === 1, '익명 글: 제목이 저장되고 카드에 굵게 보임');
+  await a.screenshot({ path: SH + '/an1-list.png' });
   log(!('uid' in ap) && !('name' in ap) && !raw.includes('김테스트') && !raw.includes(a.me.uid), '저장된 익명 글에는 쓴 사람 번호(uid)·이름이 없음');
   log(!aid.startsWith('-') && aid.length >= 16, `글 번호가 시각이 드러나는 번호가 아님 (${aid.slice(0, 4)}…)`);
   log(ap.at % 300000 === 0 && Math.abs(Date.now() - ap.at) < 15 * 60e3 && /^[0-9a-f]{64}$/.test(ap.dh), '글 시각은 5분 단위로 뭉뚱그려 저장, 삭제 열쇠는 암호(64자)만 저장');
@@ -82,7 +84,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log((await get('board/comments/' + aid)) === null && (await get('board/posts/' + aid + '/commentCount')) === 0, '쓴 사람(이 기기)이 자기 익명 댓글을 직접 지움 (댓글 수도 줄어듦)');
   await b.click('#dlgPost [data-close]');
   // b 가 쓴 익명 글
-  await b.click('#write'); await b.waitForSelector('#dlgWrite[open]'); await b.click('#wCats label:has-text("익명게시판")'); await b.fill('#fWrite textarea', '두 번째 익명 글'); await b.click('#wSave');
+  await b.click('#write'); await b.waitForSelector('#dlgWrite[open]'); await b.click('#wCats label:has-text("익명게시판")'); await b.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await b.fill('#fWrite textarea', '두 번째 익명 글'); await b.click('#wSave');
   await b.waitForSelector('.bd-post:has-text("두 번째 익명 글")');
   const [bid] = (await posts()).find(([, v]) => v.text === '두 번째 익명 글');
   // ---- 고치기: 쓴 사람(이 기기)만 ----
@@ -91,7 +93,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   log((await b.locator('#pBody [data-a]').allInnerTexts()).join('|') === '수정|삭제 (내가 쓴 글)', '쓴 기기에서는 "수정"과 "삭제 (내가 쓴 글)" 버튼');
   await b.click('#pBody [data-a=edit]'); await b.waitForSelector('#dlgWrite[open]');
   log((await b.locator('#wCats label').allInnerTexts()).join() === '익명게시판' && (await b.inputValue('#fWrite textarea')) === '두 번째 익명 글' && await b.locator('#wPhotos').isHidden(), '수정 창: 익명게시판 그대로(다른 게시판으로 못 옮김), 내용이 채워져 있고 사진 칸 없음');
-  await b.fill('#fWrite textarea', '두 번째 익명 글 (고침)'); await b.click('#wSave'); await b.waitForFunction(() => !document.querySelector('#dlgWrite').open);
+  await b.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await b.fill('#fWrite textarea', '두 번째 익명 글 (고침)'); await b.click('#wSave'); await b.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   await b.waitForSelector('.bd-post:has-text("(고침)")'); await sleep(300);
   const bAfter = await get('board/posts/' + bid);
   log(bAfter.text === '두 번째 익명 글 (고침)' && bAfter.edited === true && !('editedAt' in bAfter) && bAfter.at === bBefore.at && bAfter.dh === bBefore.dh && !('uid' in bAfter) && !('name' in bAfter), '고치면 내용만 바뀜 (고친 시각·쓴 사람 정보는 저장 안 함, "수정됨" 표시만)');
@@ -119,7 +121,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await b.click('#dlgPost [data-close]');
 
   // ---- 공지글은 그대로 이름이 보임 ----
-  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지글")'); await a.fill('#fWrite textarea', '공지입니다'); await a.click('#wSave');
+  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지글")'); await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '공지입니다'); await a.click('#wSave');
   await a.waitForSelector('.bd-post:has-text("공지입니다")');
   const nt = (await posts()).find(([, v]) => v.text === '공지입니다');
   log(nt && nt[1].uid === a.me.uid && nt[1].name === '김테스트' && nt[1].cat === 'notice', '공지글은 예전처럼 쓴 사람 이름이 저장·표시됨');

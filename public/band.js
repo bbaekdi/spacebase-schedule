@@ -222,7 +222,7 @@
     return `
       <article class="bd-post" data-id="${esc(p.id)}" tabindex="0">
         <div class="bd-meta">${isNew(p) ? '<span class="bd-new">새 글</span>' : ''}<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>${asBadge(p)}<b>${p.cat === 'anon' ? '익명' : mark(p.name)}</b><span>${ago(p.at)}${p.editedAt || p.edited ? ' · 수정됨' : ''}</span></div>
-        ${pj ? `<div class="bd-ptitle">${mark(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : ''}
+        ${pj ? `<div class="bd-ptitle">${mark(p.siteName)}</div>` : p.title ? `<div class="bd-ptitle">${mark(p.title)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : ''}
         ${bodyText(p) ? `<div class="bd-text">${mark(bodyText(p))}</div>` : ''}
         ${phGrid(p, false)}
         <div class="bd-foot"><span>${ICON_CMT}댓글 ${p.commentCount || 0}</span>${rxSummary(p)}<button class="bd-rxb ${myReact(p) ? 'on' : ''}" type="button" data-rxb title="이모티콘 반응 남기기">${myReact(p) || '😊'}<small>반응</small></button></div>
@@ -234,7 +234,7 @@
     const q = query.toLowerCase();
     const base = site ? sitePosts : posts;
     const shown = base.filter((p) => !p.deleted && (cat ? p.cat === cat : p.cat !== 'attend') && !(cat === 'as' && asOpenOnly && asStatus(p) === 'done')
-      && (!q || ((p.text || '') + ' ' + (p.name || '') + ' ' + (p.siteName || '') + ' ' + ((p.asState && p.asState.owner) || '')).toLowerCase().includes(q)));
+      && (!q || ((p.title || '') + ' ' + (p.text || '') + ' ' + (p.name || '') + ' ' + (p.siteName || '') + ' ' + ((p.asState && p.asState.owner) || '')).toLowerCase().includes(q)));
     $('#msg').textContent = query ? `"${query}" 찾은 글 ${shown.length}개` + (!site && posts.length >= limit ? ' (최근 글에서 찾았어요. 아래 "이전 글 더 보기"를 누르면 더 찾아요)' : '') : '';
     $('#more').classList.toggle('hidden', !!site || posts.length < limit);
     if (!shown.length) {
@@ -375,7 +375,7 @@
     $('#list').innerHTML = trashPosts.map((p) => `
       <article class="bd-post bd-trashed" data-id="${esc(p.id)}">
         <div class="bd-meta"><span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span><b>${esc(authorName(p))}</b><span>${ago(p.at)}</span></div>
-        ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : ''}
+        ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : p.title ? `<div class="bd-ptitle">${esc(p.title)}</div>` : ''}
         <div class="bd-text">${esc(p.text)}</div>
         <div class="bd-foot"><span>${esc(p.deleted.name || '')} 님이 ${ago(p.deleted.at)} 삭제 · <b>${daysLeft(p)}일 뒤 완전 삭제</b></span></div>
         <div class="bd-acts">${canEdit(p) || (p.cat === 'anon' && me.admin) ? '<button class="btn" type="button" data-tr="restore">되돌리기</button>' : ''}${me.admin ? '<button class="btn danger" type="button" data-tr="purge">완전 삭제</button>' : ''}</div>
@@ -571,6 +571,7 @@
     $('#wExtra').innerHTML = h;
     showPhotoBox(editing);
     fW.text.classList.toggle('hidden', form);
+    fW.title.classList.toggle('hidden', !(c === 'notice' || c === 'anon'));
     fW.text.placeholder = c === 'anon' ? '익명으로 올릴 내용을 써 주세요' : c === 'project' ? '어떤 프로젝트인지 써 주세요' : c === 'as' ? 'A/S 내용을 써 주세요' : '내용을 써 주세요';
     // A/S: 현장을 고르면 발주처 담당자·연락처를 프로젝트에서 채움 (비어 있을 때만), 직접 입력 칸 보이기
     if ((c === 'as' || c === 'photo') && fW.site) fW.site.onchange = () => {
@@ -593,6 +594,7 @@
     $('#wCats').innerHTML = CATS.filter((c) => keys.includes(c.key)).map((c) => `<label><input type="radio" name="cat" value="${c.key}" ${c.key === sel ? 'checked' : ''}><span>${c.label}</span></label>`).join('');
     if (!fW.querySelector('input[name=cat]:checked')) fW.querySelector('input[name=cat]').checked = true;
     fW.text.value = p ? p.text : '';
+    fW.title.value = p ? p.title || '' : '';
     $('#wErr').textContent = '';
     clearPicked(); showPhotoBox(p);
     writeExtras();
@@ -706,21 +708,21 @@
     if (!c) return ($('#wErr').textContent = '게시판을 골라 주세요.');
     const err = (m) => { $('#wErr').textContent = m; };
     if (c === 'anon' && editing && editing.cat === 'anon') { // 익명 글 고치기: 쓴 기기의 열쇠로만 (서버가 암호를 확인)
-      const t = fW.text.value.trim(), key = anonGet('p:' + editing.id); if (!t) return err('내용을 써 주세요.');
+      const t = fW.text.value.trim(), ti = fW.title.value.trim(), key = anonGet('p:' + editing.id); if (!ti) return err('제목을 써 주세요.'); if (!t) return err('내용을 써 주세요.');
       if (!key) return err('이 기기에서 쓴 글이 아니라서 고칠 수 없어요.');
       $('#wSave').disabled = true;
-      try { if (t !== editing.text) await anonEdit({ post: editing.id, key, text: t }); dW.close(); }
+      try { if (t !== editing.text || ti !== (editing.title || '')) await anonEdit({ post: editing.id, key, text: t, title: ti }); dW.close(); }
       catch (er) { err('고치지 못했어요: ' + er.message); }
       finally { $('#wSave').disabled = false; }
       return;
     }
     if (c === 'anon' && !editing) { // 익명 글: 쓴 사람 번호·이름 없음, 시각은 5분 단위, 글 번호는 시각이 안 드러나게 무작위
-      const t = fW.text.value.trim(); if (!t) return err('내용을 써 주세요.');
+      const t = fW.text.value.trim(), ti = fW.title.value.trim(); if (!ti) return err('제목을 써 주세요.'); if (!t) return err('내용을 써 주세요.');
       $('#wSave').disabled = true;
       try {
         const key = hexRand(16), id = rid();
         anonSave('p:' + id, key);
-        await db.ref('board/posts/' + id).set({ cat: 'anon', text: t, at: Math.floor(srvNow() / 300000) * 300000, dh: await sha256hex(key), commentCount: 0 });
+        await db.ref('board/posts/' + id).set({ cat: 'anon', title: ti, text: t, at: Math.floor(srvNow() / 300000) * 300000, dh: await sha256hex(key), commentCount: 0 });
         notifyPush(id);
         if (!site && cat && cat !== 'anon') { cat = 'anon'; drawCats(); drawList(); }
         dW.close();
@@ -766,6 +768,8 @@
     } else { v.site = null; v.siteName = null; }
     if (c !== 'project' && editing && editing.cat === 'project') v.closed = null;
     v.text = form ? compose(c, f, v.siteName) : fW.text.value.trim();
+    v.title = c === 'notice' ? fW.title.value.trim() || null : null;
+    if (c === 'notice' && !v.title) return err('제목을 써 주세요.');
     if (!v.text && !(picked.length && !editing)) return err('내용을 써 주세요.');
     if (picked.some((x) => x.state === 'busy')) return err('사진을 줄이는 중이에요. 잠시 뒤에 다시 눌러 주세요.');
     $('#wSave').disabled = true;
@@ -836,7 +840,7 @@
     $('#pCat').innerHTML = `<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>`;
     $('#pBody').innerHTML = `
       <div class="bd-meta"><b>${esc(authorName(p))}</b><span>${ago(p.at)}${p.editedAt || p.edited ? ' · 수정됨' : ''}</span></div>
-      ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : p.siteName ? `<div class="bd-sitebar"><span class="bd-site plain">${ICON_PIN}${esc(p.siteName)}</span></div>` : ''}
+      ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : p.title ? `<div class="bd-ptitle">${esc(p.title)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : p.siteName ? `<div class="bd-sitebar"><span class="bd-site plain">${ICON_PIN}${esc(p.siteName)}</span></div>` : ''}
       ${p.form ? formView(p) : bodyText(p) ? `<div class="bd-text">${linkPhones(bodyText(p))}</div>` : ''}
       ${phGrid(p, true)}
       ${rxBox(p)}
