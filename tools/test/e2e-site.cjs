@@ -293,18 +293,14 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   log((await get('board/posts/old_att')) !== null, '옛 출근 글 데이터는 지워지지 않음');
   await b.click('#write');
   await b.click('#dlgWrite [data-close]');
-  // 홈 카드
-  await a.goto(B + 'portal.html'); await a.waitForSelector('#mySiteCard:not(.hidden) .mysite');
-  log(/테스트 오피스[\s\S]*오늘: [\s\S]*벽체 MDF/.test(await a.locator('#mySiteCard').innerText()) && (await a.locator('#mySiteCard [data-att]').count()) === 0 && !/출근/.test(await a.locator('#mySiteCard').innerText()), '홈 "오늘 내 현장": 오늘 공정 (출근 버튼 없음)');
-  await a.waitForTimeout(800); await a.screenshot({ path: SH + '/s2-home.png' });
-  await b.goto(B + 'portal.html'); await b.waitForTimeout(2000);
-  log(await b.locator('#mySiteCard').isHidden(), '소장 아닌 직원은 "오늘 내 현장" 카드 없음');
-  // 관리자 (소장 아님): 일정 등록 버튼·오늘 내 현장 카드 보임
+  // 홈에는 "오늘 내 현장" 카드가 없음 (빼 달라는 요청)
+  await a.goto(B + 'portal.html'); await a.waitForSelector('.grid'); await a.waitForTimeout(1500);
+  log((await a.locator('#mySiteCard, #mySites').count()) === 0 && !/오늘 내 현장/.test(await a.locator('body').innerText()), '홈에 "오늘 내 현장" 카드가 없음');
+  await a.screenshot({ path: SH + '/s2-home.png' });
+  // 관리자 (소장 아님): 일정 등록 버튼 보임
   const { p: c } = await user('c@test.com', '박관리', true);
   await c.waitForSelector('.st-head h1');
   log((await c.locator('[data-calreg]').count()) === 1 && (await c.locator('[data-std]').count()) === 1 && (await c.locator('[data-per]').count()) === 1, '관리자: 일정 등록 · 기간 고치기 · 수정 가능');
-  await c.goto(B + 'portal.html'); await c.waitForSelector('#mySiteCard:not(.hidden) .mysite');
-  log(/테스트 오피스/.test(await c.locator('#mySiteCard').innerText()), '관리자: 홈 "오늘 내 현장" 카드');
   // 휴대폰
   const { p: m } = await user('a@test.com', '김테스트', false, { ...devices['iPhone 13'] });
   await m.waitForSelector('.st-head h1'); await m.waitForTimeout(500);
