@@ -38,7 +38,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   await a.screenshot({ path: SH + '/c2-month.png' });
   // 시간은 한 시간 단위 선택
   await a.click('#addBtn'); await a.waitForSelector('#edit[open]');
-  await a.uncheck('#editForm [name=allDay]');
+  log(!(await a.isChecked('#editForm [name=allDay]')) && await a.locator('#editForm [name=st]').isVisible(), '새 일정은 "종일"이 꺼져 있고 시간 칸이 처음부터 보임');
   const opts = await a.locator('#editForm [name=st] option').evaluateAll((o) => o.map((x) => x.value));
   log(opts.length === 24 && opts[0] === '00:00' && opts[23] === '23:00' && opts.every((v) => /^\d\d:00$/.test(v)), '시작 시간: 00:00~23:00 한 시간 단위 24개 중에서 고름');
   log((await a.inputValue('#editForm [name=st]')) === '09:00' && (await a.inputValue('#editForm [name=et]')) === '10:00', '기본값은 오전 9시 ~ 오전 10시');
