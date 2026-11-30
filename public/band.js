@@ -567,7 +567,7 @@
         if (!editing) h += `<div class="bd-f"><span>담당자 (여러 명 고를 수 있어요)</span>${ownerChips([], 'owner')}</div>`;
       }
     }
-    if (c === 'anon') { h += '<div class="bd-hint bd-anonnote">🕶 <b>익명</b>으로 올라가요. 쓴 사람의 이름·번호를 저장하지 않아서 관리자도 누가 썼는지 몰라요.<br><b>이 기기에서만</b> 내 글을 고치고 지울 수 있어요 (브라우저 기록을 지우거나 기기를 바꾸면 못 해요). 댓글은 지우기만 돼요. 사진은 올릴 수 없어요.</div>'; clearPicked(); }
+    if (c === 'anon') { h += '<div class="bd-hint bd-anonnote">🕶 익명으로 올라가요. 이 기기에서만 내 글을 고치고 지울 수 있어요.</div>'; clearPicked(); }
     $('#wExtra').innerHTML = h;
     showPhotoBox(editing);
     fW.text.classList.toggle('hidden', form);

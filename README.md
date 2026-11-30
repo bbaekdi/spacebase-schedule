@@ -8,7 +8,7 @@ PC, 태블릿, 휴대폰에서 같은 주소로 쓰고, 여러 직원이 동시�
 
 - 사이트: https://bbaekdi.github.io/spacebase-schedule/ (GitHub Pages + Firebase, 켜 둘 회사 PC 필요 없음)
   - 홈 `/` (`public/portal.html`), 주간 스케줄 `schedule.html` (원본 `public/index.html`), 캘린더 `calendar.html`
-  - 팀원용 안내서 `guide.html`, 확장 설치 안내 `band-extension.html`, 개인정보 처리방침 `privacy.html`
+  - 팀원용 안내서 `guide.html`, 개인정보 처리방침 `privacy.html`
 - 로그인: 지금은 **회사 비밀번호 + 이름** (localStorage `sb_cred` 에 기억).
   - 새 방식(시험 중): **구글 로그인 + 관리자가 받아 준 사람만** (`public/auth.js`, 회원 관리 `members.html`). 전 직원 초대 뒤 `auth.js` 의 `SB_GOOGLE_AUTH = true` 로 켠다. 시험은 주소 뒤 `?login=google` (끄기 `?login=password`), 초대 링크 `?invite=코드` 로 열면 자동으로 켜짐.
   - 데스크톱 앱(file:)은 계속 회사 비밀번호 (나중에 안 쓸 예정).
@@ -24,7 +24,7 @@ PC, 태블릿, 휴대폰에서 같은 주소로 쓰고, 여러 직원이 동시�
 | 데스크톱 앱 | Electron 33 (`desktop/`), electron-builder 25 + NSIS 설치 파일 |
 | 웹 배포 | GitHub Pages (`.github/workflows/pages.yml`) |
 | 중계 서버 | Cloudflare Workers (`worker/`): 밴드 iCal 중계, 구글 OAuth, 네이버웍스 메일 |
-| 확장 프로그램 | 크롬·엣지·웨일 확장 MV3 (`extension/`): 밴드 '일정 만들기' 자동 입력 |
+| 확장 프로그램 | (더 안 씀) `extension/` 밴드 '일정 만들기' 자동 입력. 일정을 사이트에서만 만들게 되어 설치 배너·안내 페이지는 없앰 |
 | 기타 | `public/vendor/ical.min.js` + 공용 파서 `public/band-ics.js`, 공휴일 표 `public/holidays.js` (2025–2028) |
 
 ## 2. 구조
@@ -56,7 +56,7 @@ public/
   ws.css, ws-common.js  워크스페이스 공통 (상단 탭, 휴대폰 아래 메뉴, 로그인, 일정 데이터, 구글 연동, TO DO 위젯, 확장 안내 띠)
   band-config.js     SB_BAND_API(밴드 중계 주소), SB_GOOGLE_LOGIN
   mail-config.js     SB_MAIL_API (비어 있음 → 메일 카드 숨김)
-  band-ics.js, band-extension.html, guide.html, privacy.html, login.html
+  band-ics.js, guide.html, privacy.html, login.html
 desktop/             Electron (main.js, preload.js, preview.html=인쇄 미리보기, setup.html)
 worker/              band-relay.js, google.js, push.js(Band 새 글 알림 보내기), drive.js(Band 사진: 회사 구글 드라이브 저장·보기), anon.js(익명 글·댓글 쓴 사람이 삭제), naverworks-mail.js (+ band.toml, wrangler.toml)
 extension/           band-fill.js, bandform.js, site-bridge.js

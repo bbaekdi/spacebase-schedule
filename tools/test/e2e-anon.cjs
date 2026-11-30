@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---- 익명 글쓰기 ----
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("익명게시판")');
-  log(/관리자도 누가 썼는지 몰라요/.test(await a.locator('.bd-anonnote').innerText()) && await a.locator('#wPhotos').isHidden(), '익명게시판을 고르면 안내가 나오고 사진 칸은 사라짐');
+  log(/이 기기에서만 내 글을 고치고 지울 수 있어요/.test(await a.locator('.bd-anonnote').innerText()) && await a.locator('#wPhotos').isHidden(), '익명게시판을 고르면 안내가 나오고 사진 칸은 사라짐');
   await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '익명으로 쓴 첫 글입니다'); await a.screenshot({ path: SH + '/an1-write.png' }); await a.click('#wSave');
   await a.waitForSelector('.bd-post:has-text("익명으로 쓴 첫 글")');
   const [aid, ap] = (await posts()).find(([, v]) => v.text === '익명으로 쓴 첫 글입니다');

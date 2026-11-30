@@ -31,8 +31,10 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   await a.fill('#editForm [name=title]', '월간 회의'); await a.fill('#editForm [name=location]', '회의실');
   await a.screenshot({ path: SH + '/c1-add.png' }); await a.click('#editSave');
   await a.waitForFunction(() => !document.querySelector('#edit').open);
+  for (let i = 0; i < 40 && !notified.length; i++) await a.waitForTimeout(100); // 창은 저장이 끝나기 전에 닫히므로 저장될 때까지 기다림
   const spaces = (await get('spaces')) || {}; const items = Object.values(Object.values(spaces).map((s) => (s.calendar || {}).items || {}).reduce((o, x) => ({ ...o, ...x }), {}));
   log(items.length === 1 && items[0].title === '월간 회의' && items[0].location === '회의실', '일정이 사이트(공유 저장소)에 저장됨');
+  await a.waitForSelector('.chip:has-text("월간 회의")', { timeout: 10000 }).catch(() => {});
   log((await a.locator('.chip', { hasText: '월간 회의' }).count()) >= 1, '캘린더에 바로 보임');
   log(notified.length === 1 && notified[0].cal && notified[0].cal.title === '월간 회의' && notified[0].cal.id && notified[0].cal.when, '새 일정 알림 요청이 감 (제목·날짜·번호)');
   await a.screenshot({ path: SH + '/c2-month.png' });
@@ -47,14 +49,16 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   await a.selectOption('#editForm [name=et]', '13:00'); await a.click('#editSave');
   log(((await a.textContent('#editErr')) || '').includes('빨라요') && await a.evaluate(() => document.querySelector('#edit').open), '끝나는 시간이 시작보다 빠르면 저장 안 되고 안내');
   await a.selectOption('#editForm [name=et]', '16:00'); await a.click('#editSave'); await a.waitForFunction(() => !document.querySelector('#edit').open);
+  for (let i = 0; i < 40 && notified.length < 2; i++) await a.waitForTimeout(100);
   { const it = Object.values((await get('spaces')) || {}).flatMap((x) => Object.values((x.calendar || {}).items || {})).find((x) => x.title === '오후 미팅'); log(it && new Date(it.start).getTime() === Date.parse(it.start.slice(0, 0) + (new Date(it.start).toISOString().slice(0, 10)) + 'T05:00:00Z') && new Date(it.end) - new Date(it.start) === 2 * 3600e3 && !it.allDay, '시간 일정으로 14:00~16:00 저장됨'); }
   // 다른 회원도 봄 + 고칠 수 있음
   const b = await user('b@test.com', '이시험', false);
+  await b.waitForSelector('.chip:has-text("월간 회의")', { timeout: 10000 }).catch(() => {});
   log((await b.locator('.chip', { hasText: '월간 회의' }).count()) >= 1, '다른 회원 화면에도 보임');
   await b.locator('.chip', { hasText: '월간 회의' }).first().click(); await b.waitForSelector('#selList li');
   // 수정
   const edit = b.locator('[data-edit], button:has-text("수정")').first();
-  if (await edit.count()) { await edit.click(); await b.waitForSelector('#edit[open]'); await b.fill('#editForm [name=title]', '월간 회의 (수정)'); await b.click('#editSave'); await b.waitForFunction(() => !document.querySelector('#edit').open); log((await b.locator('.chip', { hasText: '월간 회의 (수정)' }).count()) >= 1, '다른 회원도 일정을 고칠 수 있음'); }
+  if (await edit.count()) { await edit.click(); await b.waitForSelector('#edit[open]'); await b.fill('#editForm [name=title]', '월간 회의 (수정)'); await b.click('#editSave'); await b.waitForFunction(() => !document.querySelector('#edit').open); await b.waitForSelector('.chip:has-text("월간 회의 (수정)")', { timeout: 10000 }).catch(() => {}); log((await b.locator('.chip', { hasText: '월간 회의 (수정)' }).count()) >= 1, '다른 회원도 일정을 고칠 수 있음'); }
   const nBefore = notified.length; await b.waitForTimeout(300);
   log(notified.length === nBefore, '고치기만 하면 알림은 안 감');
   log(errs.length === 0, '페이지 오류: ' + (errs.join(' | ') || '없음'));
