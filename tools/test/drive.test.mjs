@@ -23,8 +23,11 @@ globalThis.fetch = async (url, opt = {}) => {
   if (u.origin !== 'https://www.googleapis.com') return realFetch(url, opt);
   const auth = h.Authorization || h.authorization || '';
   if (auth !== 'Bearer AT-1') return json({ error: 'unauth' }, 401);
+  if (u.pathname === '/drive/v3/about') return json({ user: { emailAddress: 'company@test.example', displayName: '회사' } });
   const m = u.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
   if (u.pathname === '/drive/v3/files' && (opt.method || 'GET') === 'GET') {
+    const q0 = u.searchParams.get('q');
+    if (/mimeType='image\/jpeg'/.test(q0)) return json({ files: [...files.entries()].filter(([, f]) => !f.folder && !f.trashed).map(([id, f]) => ({ id, name: f.name, size: String(f.bytes.length), createdTime: '2027-01-05T00:00:00Z' })) });
     const q = u.searchParams.get('q'), name = q.match(/name='((?:[^'\\]|\\.)*)'/)[1].replace(/\\(.)/g, '$1'), parent = q.match(/'([^']+)' in parents/)[1];
     return json({ files: [...files.entries()].filter(([, f]) => f.folder && f.name === name && f.parents[0] === parent && !f.trashed).map(([id]) => ({ id })) });
   }
@@ -44,7 +47,7 @@ globalThis.fetch = async (url, opt = {}) => {
   }
   if (m && !files.has(m[1])) return json({ error: 'nf' }, 404);
   if (m && u.searchParams.get('alt') === 'media') return new Response(files.get(m[1]).bytes, { status: 200 });
-  if (m && (opt.method || 'GET') === 'GET') return json({ id: m[1], trashed: files.get(m[1]).trashed });
+  if (m && (opt.method || 'GET') === 'GET') return json({ id: m[1], name: files.get(m[1]).name, trashed: files.get(m[1]).trashed });
   if (m && opt.method === 'PATCH') { Object.assign(files.get(m[1]), JSON.parse(opt.body)); return json({ id: m[1] }); }
   return json({ error: 'unknown ' + u.pathname }, 400);
 };
@@ -109,6 +112,12 @@ const up3 = await r.json(), f3 = files.get(up3.id), d3 = files.get(f3.parents[0]
 log(r.status === 200 && s3.name === '기타' && /^\d{4}-\d{2}-\d{2}$/.test(d3.name), '현장·날짜가 없거나 이상하면 "기타 / 오늘 날짜"');
 const upQuote = await (await call("/drive/upload?site=" + encodeURIComponent("김's \\ 현장") + '&day=2027-01-05', 'uidB', { method: 'POST', body: jpeg(2000, 5) })).json();
 log(!!upQuote.id, "현장 이름에 ' 가 있어도 폴더를 찾고 만듦");
+
+// ---- 관리자용 연결 정보 ----
+r = await call('/drive/info', 'uidB');
+log(r.status === 403, '일반 회원은 연결 정보를 못 봄');
+r = await call('/drive/info', 'uidA'); const inf = await r.json();
+log(inf.email === 'company@test.example' && inf.rootOk && inf.rootName === 'Band 사진' && inf.count === 4 && inf.total === 40000 + 2000 + 2000 + 2000 && inf.recent.length === 4 && !JSON.stringify(inf).includes('RT-OK'), '관리자: 연결된 계정·폴더·올라간 사진 수(4장)·합계 크기를 드라이브에서 바로 읽어 옴 (열쇠는 안 나옴)');
 
 // ---- 보기 ----
 r = await call('/drive/photo/' + up1.id, 'uidC');

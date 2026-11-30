@@ -11,6 +11,7 @@
 //   POST /drive/upload?site=&day= (회원) 줄인 JPEG 한 장 저장 → {id, size}
 //   GET  /drive/photo/<id>        (회원) 사진 보기
 //   POST /drive/trash {post}      (글쓴이·관리자) 그 글의 사진을 드라이브 휴지통으로
+//   GET  /drive/info              (관리자) 연결된 구글 계정·"Band 사진" 폴더·올라간 사진 수·평균 크기 (드라이브에서 바로 읽음)
 
 import { db, authUid } from './push.js';
 
@@ -146,6 +147,20 @@ export async function drive(req, env, url, reply) {
     if (e && e.message === 'revoked') { tokCache = null; return reply('사진 연결이 끊겼어요. 관리자가 다시 "연결하기"를 눌러 주세요.', 503); }
     return reply('사진 처리 중 문제가 생겼어요: ' + String((e && e.message) || e).slice(0, 60), 502);
   };
+
+  if (p === '/drive/info') {
+    if (!w.admin) return reply('관리자만 볼 수 있어요.', 403);
+    try {
+      const ab = await (await gfetch(env, '/drive/v3/about?fields=user(emailAddress,displayName)')).json().catch(() => ({}));
+      const rf = await gfetch(env, '/drive/v3/files/' + encodeURIComponent(auth.root) + '?fields=id,name,trashed');
+      const root = rf.ok ? await rf.json() : null;
+      const lq = new URLSearchParams({ q: "mimeType='image/jpeg' and trashed=false", pageSize: '1000', orderBy: 'createdTime desc', fields: 'files(id,name,size,createdTime)' });
+      const lr = await gfetch(env, '/drive/v3/files?' + lq);
+      const files = lr.ok ? (await lr.json()).files || [] : [];
+      const total = files.reduce((n, f) => n + (+f.size || 0), 0);
+      return reply(JSON.stringify({ email: (ab.user && ab.user.emailAddress) || '', root: auth.root, rootName: root && root.name || '', rootOk: !!(root && !root.trashed), count: files.length, total, recent: files.slice(0, 5).map((f) => ({ name: f.name, size: +f.size || 0, at: f.createdTime })) }), 200, 'application/json');
+    } catch (e) { return fail(e); }
+  }
 
   if (p === '/drive/upload') {
     if (req.method !== 'POST') return reply('POST only', 405);
