@@ -66,7 +66,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   // ---- 2) 연결 후: 고르기 → 줄이기 ----
   S.ready = true;
   await a.reload().catch(() => {}); await a.waitForSelector('.bd-empty'); await sleep(500);
-  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지·자유글")');
+  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지글")');
   log(await a.locator('#wPhotos').isVisible(), '연결되면 "📷 사진 추가" 칸이 보임');
   await a.setInputFiles('#wFile', files);
   await a.waitForFunction(() => document.querySelectorAll('.bd-th.ready').length === 3, null, { timeout: 60000 });
@@ -136,7 +136,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await a.click('#dlgPost [data-close]');
 
   // ---- 5) 올리기 실패 → 다시 눌러 이어서 ----
-  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지·자유글")');
+  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지글")');
   await a.setInputFiles('#wFile', [tinyF]); await a.waitForSelector('.bd-th.ready');
   await a.fill('#fWrite textarea', '실패 시험 글');
   S.fail = 99; const upBefore = S.up.length;
@@ -147,7 +147,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   log(Object.values((await get('board/posts')) || {}).some((x) => x.text === '실패 시험 글' && Object.keys(x.photos || {}).length === 1), '다시 누르면 올라가고 글이 저장됨');
 
   // ---- 6) 글 없이 사진만 / 30장 제한 ----
-  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지·자유글")');
+  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지글")');
   await a.setInputFiles('#wFile', [tinyF, tinyF]); await a.waitForFunction(() => document.querySelectorAll('.bd-th.ready').length === 2);
   await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   log(Object.values((await get('board/posts')) || {}).some((x) => x.text === '' && Object.keys(x.photos || {}).length === 2), '글 없이 사진만 올려도 됨 (글 칸은 비어 있음, "사진 2장" 같은 글자를 넣지 않음)');

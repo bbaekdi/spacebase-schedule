@@ -64,7 +64,7 @@
   .bdnew small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; }
   .bdnew .empty { color: var(--sub); padding: 8px 0; }
   .bd-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); }
-  .bd-chip.photo { background: #e6f1fb; color: #1f5f9e; } .bd-chip.as { background: #fde8e8; color: #b42318; } .bd-chip.project { background: #e7f6ec; color: #1e7a3c; }
+  .bd-chip.anon { background: #2b2b28; color: #fff; } .bd-chip.photo { background: #e6f1fb; color: #1f5f9e; } .bd-chip.as { background: #fde8e8; color: #b42318; } .bd-chip.project { background: #e7f6ec; color: #1e7a3c; }
   @media (max-width: 720px) { .apps, .apps.three, .grid { grid-template-columns: minmax(0, 1fr); } .app { padding: 16px; } }
 </style>
 </head>
@@ -158,7 +158,7 @@
   if (!window.SBAuth || !SBAuth.enabled()) return;
   await SBAuth.start();
   const db = firebase.database(), esc = WS.esc;
-  const CAT = { photo: '현장 사진', as: 'A/S', project: '프로젝트', notice: '공지·자유글' };
+  const CAT = { photo: '현장 사진', as: 'A/S', project: '프로젝트', notice: '공지글', anon: '익명게시판' };
   ['bandCard', 'bandApp'].forEach((id) => document.getElementById(id).classList.remove('hidden'));
   document.querySelector('.apps').classList.add('three');
   const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : new Date(t).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); };
@@ -167,7 +167,7 @@
     const top = list.reverse().slice(0, 5);
     document.getElementById('bandNew').innerHTML = top.length ? top.map((p) => {
       const first = String(p.cat === 'project' ? p.siteName : (p.photos && /^사진 \d+장$/.test(String(p.text || '').trim())) || !p.text ? (p.photos ? '📷 사진' : '') : p.text).split('\n')[0].slice(0, 60);
-      return `<li><a href="band.html#post=${encodeURIComponent(p.id)}"><span class="bd-chip ${esc(p.cat)}">${CAT[p.cat] || ''}</span><span class="t">${p.siteName && p.cat !== 'project' ? `<b>${esc(p.siteName)}</b> · ` : ''}${esc(first)}</span><small>${esc(p.name)} · ${ago(p.at)}${p.commentCount ? ` · 댓글 ${p.commentCount}` : ''}</small></a></li>`;
+      return `<li><a href="band.html#post=${encodeURIComponent(p.id)}"><span class="bd-chip ${esc(p.cat)}">${CAT[p.cat] || ''}</span><span class="t">${p.siteName && p.cat !== 'project' ? `<b>${esc(p.siteName)}</b> · ` : ''}${esc(first)}</span><small>${esc(p.cat === 'anon' ? '익명' : p.name)} · ${ago(p.at)}${p.commentCount ? ` · 댓글 ${p.commentCount}` : ''}</small></a></li>`;
     }).join('') : '<li class="empty">아직 글이 없어요.</li>';
   });
 })();

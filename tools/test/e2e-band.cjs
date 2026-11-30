@@ -24,7 +24,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   log((await a.locator('.tabs a', { hasText: 'Band' }).count()) === 1, '상단 메뉴에 Band 보임');
   log(/아직 글이 없어요/.test(await a.locator('#list').innerText()), '빈 게시판 안내');
   // 글쓰기
-  await a.click('#write'); await a.click('#wCats label:has-text("공지·자유글")');
+  await a.click('#write'); await a.click('#wCats label:has-text("공지글")');
   await a.fill('#fWrite textarea', '12월 회식 안내\n금요일 저녁 7시입니다. 참석 여부 댓글 부탁드려요.'); await a.click('#wSave');
   await a.waitForSelector('.bd-post');
   await a.click('#write'); await a.click('#wCats label:has-text("A/S")');
@@ -200,7 +200,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
 
   // ---------- 4단계: 읽음 확인 + 휴지통 ----------
   await a.goto(B + 'band.html'); await b.goto(B + 'band.html'); await a.waitForSelector('.bd-post'); await b.waitForSelector('.bd-post');
-  await a.click('#write'); await a.click('#wCats label:has-text("공지·자유글")'); await a.fill('#fWrite textarea', '읽음 시험 공지'); await a.click('#wSave');
+  await a.click('#write'); await a.click('#wCats label:has-text("공지글")'); await a.fill('#fWrite textarea', '읽음 시험 공지'); await a.click('#wSave');
   await b.waitForSelector('.bd-post:has-text("읽음 시험 공지") .bd-new');
   log((await a.locator('.bd-post:has-text("읽음 시험 공지") .bd-new').count()) === 0, '"새 글" 표시: 다른 사람에게만 (내 글엔 없음)');
   await b.click('.bd-post:has-text("읽음 시험 공지")'); await b.waitForSelector('#dlgPost[open]'); await b.click('#dlgPost [data-close]');
@@ -247,7 +247,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   // 글 올리면 알림 보내기 요청
   let notifyReq = null;
   await a.route('**/push/notify', (r) => { notifyReq = { auth: r.request().headers().authorization, body: r.request().postDataJSON() }; r.fulfill({ status: 200, body: '{"sent":0}' }); });
-  await a.click('#write'); await a.click('#wCats label:has-text("공지·자유글")'); await a.fill('#fWrite textarea', '알림 시험 글'); await a.click('#wSave');
+  await a.click('#write'); await a.click('#wCats label:has-text("공지글")'); await a.fill('#fWrite textarea', '알림 시험 글'); await a.click('#wSave');
   await a.waitForSelector('.bd-post:has-text("알림 시험 글")'); await a.waitForTimeout(800);
   log(!!notifyReq && /^Bearer .+/.test(notifyReq.auth || '') && /^-/.test(notifyReq.body.post || ''), '글 올리면 중계에 알림 보내기 요청 (로그인 확인 토큰 포함)');
   // 아이폰: 설치 안내

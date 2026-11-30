@@ -72,6 +72,24 @@ r = await call('p2'); log(r.status === 403, '남의 글로는 못 보냄');
 r = await call('p3'); log(r.status === 409, '오래된 글(10분 지난 글)은 안 보냄');
 r = await call('../x'); log(r.status === 400, '이상한 글 번호는 막음');
 env.TEST_UID = 'uidZ'; r = await call('p1'); log(r.status === 403, '회원 아니면 못 보냄');
+// 익명게시판 글: 쓴 사람 정보가 없으므로 회원이면 누구나 한 번 알림을 보낼 수 있고, 제목은 "익명", 보낸 사람 본인 기기는 뺀다
+await put('board/posts/an1', { cat: 'anon', text: '익명으로 쓴 글\n둘째 줄', at: now - 8 * 60e3, dh: 'ab'.repeat(32) });
+await put('board/posts/an2', { cat: 'anon', text: '오래된 익명 글', at: now - 40 * 60e3, dh: 'ab'.repeat(32) });
+got.length = 0; env.TEST_UID = 'uidA';
+r = await call('an1'); j = await r.json();
+log(r.status === 200 && got.length === 1 && got[0].url === 'https://push.test/ok/1', '익명 글 알림: 보낸 사람(본인)은 빼고 다른 회원에게 보냄');
+{
+  const b2 = new Uint8Array(await new Response(got[0].opt.body).arrayBuffer()), salt2 = b2.slice(0, 16), il = b2[20], ap = b2.slice(21, 21 + il), ct2 = b2.slice(21 + il);
+  const k2 = await C.subtle.importKey('raw', ap, { name: 'ECDH', namedCurve: 'P-256' }, false, []), e2 = Buffer.from(await C.subtle.deriveBits({ name: 'ECDH', public: k2 }, ua.privateKey, 256));
+  const HH = (k, d) => createHmac('sha256', k).update(d).digest(), ik = HH(HH(authSecret, e2), Buffer.concat([Buffer.from('WebPush: info\0'), uaPub, ap, Buffer.from([1])])).subarray(0, 32), pr = HH(salt2, ik);
+  const dc2 = createDecipheriv('aes-128-gcm', HH(pr, Buffer.concat([Buffer.from('Content-Encoding: aes128gcm\0'), Buffer.from([1])])).subarray(0, 16), HH(pr, Buffer.concat([Buffer.from('Content-Encoding: nonce\0'), Buffer.from([1])])).subarray(0, 12));
+  dc2.setAuthTag(Buffer.from(ct2.slice(-16)));
+  const pl = Buffer.concat([dc2.update(Buffer.from(ct2.slice(0, -16))), dc2.final()]), mm = JSON.parse(pl.subarray(0, pl.length - 1).toString());
+  log(mm.title === '익명 · 익명게시판' && mm.body === '익명으로 쓴 글' && !JSON.stringify(mm).includes('김테스트'), '알림 제목은 "익명 · 익명게시판" (이름 없음)');
+}
+r = await call('an1'); j = await r.json(); log(j.already === true, '익명 글도 두 번은 안 보냄');
+r = await call('an2'); log(r.status === 409, '오래된 익명 글(25분 넘음)은 안 보냄');
+env.TEST_UID = 'uidZ'; r = await call('an1'); log(r.status === 403, '익명 글도 회원이 아니면 못 보냄');
 const env2 = { ...env, TEST_DB: 'https://evil.example' }; delete env2.TEST_UID;
 r = await push(new Request('https://x/push/notify', { method: 'POST', body: '{"post":"p1"}' }), env2, new URL('https://x/push/notify'), (b, st = 200) => new Response(b, { status: st }));
 log(r.status === 401, '실제 중계에서는 로그인 토큰 없으면 막음 (시험용 설정이 있어도)');

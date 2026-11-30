@@ -2,6 +2,7 @@
 // 규칙: firebase/database.rules.json 의 board. 글은 지우면 deleted 표시만 남김 (휴지통은 다음 단계).
 // - 프로젝트 게시판은 따로 운영(현장 방과 연결 없음). 현장 사진·A/S 글은 현장 고르기 = Site 에 등록된 현장(주간 스케줄 PROJECT 구분) → site(그 현장 id) + siteName 을 가진다.
 //   (예전 글 중 site 가 프로젝트 글 id 인 것은 예전 방식 현장 방으로 계속 열림)
+// - 익명게시판(cat anon): 글·댓글에 쓴 사람 번호·이름을 저장하지 않는다(관리자도 모름). 대신 올릴 때 만든 "삭제 열쇠"는 이 기기에만 두고 Firebase 에는 그 암호(dh)만 저장 → 쓴 사람은 이 기기에서만 지울 수 있다(worker/anon.js), 관리자는 삭제만 가능. 고치기·사진 없음.
 // - A/S 글은 asState {status: new|doing|done, owner, by, at} — 회원 누구나 바꿀 수 있다.
 // - 주소: band.html#site=<Site 현장 id> (현장 방), band.html#post=<글 id> (글 바로 열기)
 (function () {
@@ -10,7 +11,8 @@
     { key: 'photo', label: '현장 사진' },
     { key: 'as', label: 'A/S' },
     { key: 'project', label: '프로젝트' },
-    { key: 'notice', label: '공지·자유글' },
+    { key: 'notice', label: '공지글' },
+    { key: 'anon', label: '익명게시판' },
   ];
   const AS = { new: '접수', doing: '처리 중', done: '완료' };
   const catLabel = (k) => (CATS.find((c) => c.key === k) || {}).label || '';
@@ -22,7 +24,24 @@
   // 읽음 확인 · 휴지통
   let myReads = {}, trash = false, trashPosts = [], trashRef = null;
   const KEEP_DAYS = 30, NEW_DAYS = 14;
-  const isNew = (p) => !!me && !myReads[p.id] && p.uid !== me.uid && Date.now() - p.at < NEW_DAYS * 864e5;
+  // 익명게시판 도우미: 삭제 열쇠·읽음 표시는 이 기기(localStorage)에만 둔다. 글 번호도 시각이 안 드러나게 무작위로 만든다.
+  const ANON_LS = 'bd_anon', ANON_READ = 'bd_anon_read';
+  const anonStore = () => { try { return JSON.parse(localStorage.getItem(ANON_LS) || '{}'); } catch { return {}; } };
+  const anonSave = (k, v) => { try { const o = anonStore(); o[k] = v; localStorage.setItem(ANON_LS, JSON.stringify(o)); } catch {} };
+  const anonGet = (k) => anonStore()[k] || '';
+  const anonReadSet = () => { try { return JSON.parse(localStorage.getItem(ANON_READ) || '{}'); } catch { return {}; } };
+  const anonMarkRead = (id) => { try { const o = anonReadSet(); o[id] = 1; localStorage.setItem(ANON_READ, JSON.stringify(o)); } catch {} };
+  const hexRand = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[b % 58]).join('');
+  const sha256hex = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  let srvOff = 0; // 서버 시계와의 차이 (익명 글 시각을 서버 규칙에 맞게 뭉뚱그리려고)
+  const srvNow = () => Date.now() + srvOff;
+  const isNew = (p) => {
+    if (!me) return false;
+    if (p.cat === 'anon') return !anonReadSet()[p.id] && !anonGet('p:' + p.id) && Date.now() - p.at < NEW_DAYS * 864e5;
+    return !myReads[p.id] && p.uid !== me.uid && Date.now() - p.at < NEW_DAYS * 864e5;
+  };
+  const authorName = (p) => (p.cat === 'anon' ? '익명' : p.name);
   let sched = { projects: [], groups: [] }; // 주간 스케줄(= Site 에 등록된 현장) 읽기만
   let projects = {}, staff = [], site = null, sitePosts = [], siteRef = null, asOpenOnly = false;
   try { cat = sessionStorage.getItem('bd_cat') || ''; asOpenOnly = sessionStorage.getItem('bd_asopen') === '1'; } catch {}
@@ -97,12 +116,12 @@
   const rxCount = (L) => { const by = {}; L.forEach((x) => (by[x.e] = (by[x.e] || 0) + 1)); return Object.entries(by).sort((a, b) => b[1] - a[1]); };
   function rxSummary(p) {
     const L = reactList(p); if (!L.length) return '';
-    return `<span class="bd-rx" title="${esc(L.map((x) => x.n + ' ' + x.e).join(', '))}">${rxCount(L).slice(0, 3).map(([e]) => e).join('')} <b>${L.length}</b></span>`;
+    return `<span class="bd-rx" title="${p.cat === 'anon' ? '' : esc(L.map((x) => x.n + ' ' + x.e).join(', '))}">${rxCount(L).slice(0, 3).map(([e]) => e).join('')} <b>${L.length}</b></span>`;
   }
   function rxBox(p) {
     const L = reactList(p), mine = myReact(p);
     return `<div class="bd-rxbox"><div class="bd-rxbar">${EMOJIS.map((e) => `<button type="button" class="${mine === e ? 'on' : ''}" data-rxe="${e}" aria-label="${e} 반응">${e}</button>`).join('')}</div>
-      ${L.length ? `<div class="bd-rxsum2">${rxCount(L).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div><div class="bd-rxnames">${L.map((x) => `${esc(x.n)} ${x.e}`).join(' · ')}</div>` : '<div class="bd-rxnames">이모티콘을 눌러 반응을 남겨 보세요. 다시 누르면 취소돼요.</div>'}</div>`;
+      ${L.length ? `<div class="bd-rxsum2">${rxCount(L).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div>${p.cat === 'anon' ? '' : `<div class="bd-rxnames">${L.map((x) => `${esc(x.n)} ${x.e}`).join(' · ')}</div>`}` : '<div class="bd-rxnames">이모티콘을 눌러 반응을 남겨 보세요. 다시 누르면 취소돼요.</div>'}</div>`;
   }
   function setReact(id, e) {
     const p = findPost(id); if (!p || !me) return;
@@ -170,7 +189,7 @@
     const re = new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
     return raw.split(re).map((part, i) => (i % 2 ? '<mark>' + esc(part) + '</mark>' : esc(part))).join('');
   };
-  const canEdit = (p) => me && (p.uid === me.uid || me.admin);
+  const canEdit = (p) => me && p.cat !== 'anon' && (p.uid === me.uid || me.admin);
   const asStatus = (p) => (p.asState && p.asState.status) || 'new';
   const ICON_CMT = '<svg class="si" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>';
   const ICON_PIN = '<svg class="si" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>';
@@ -202,7 +221,7 @@
     const pj = p.cat === 'project';
     return `
       <article class="bd-post" data-id="${esc(p.id)}" tabindex="0">
-        <div class="bd-meta">${isNew(p) ? '<span class="bd-new">새 글</span>' : ''}<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>${asBadge(p)}<b>${mark(p.name)}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
+        <div class="bd-meta">${isNew(p) ? '<span class="bd-new">새 글</span>' : ''}<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>${asBadge(p)}<b>${p.cat === 'anon' ? '익명' : mark(p.name)}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
         ${pj ? `<div class="bd-ptitle">${mark(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : ''}
         ${bodyText(p) ? `<div class="bd-text">${mark(bodyText(p))}</div>` : ''}
         ${phGrid(p, false)}
@@ -215,7 +234,7 @@
     const q = query.toLowerCase();
     const base = site ? sitePosts : posts;
     const shown = base.filter((p) => !p.deleted && (cat ? p.cat === cat : p.cat !== 'attend') && !(cat === 'as' && asOpenOnly && asStatus(p) === 'done')
-      && (!q || (p.text + ' ' + p.name + ' ' + (p.siteName || '') + ' ' + ((p.asState && p.asState.owner) || '')).toLowerCase().includes(q)));
+      && (!q || ((p.text || '') + ' ' + (p.name || '') + ' ' + (p.siteName || '') + ' ' + ((p.asState && p.asState.owner) || '')).toLowerCase().includes(q)));
     $('#msg').textContent = query ? `"${query}" 찾은 글 ${shown.length}개` + (!site && posts.length >= limit ? ' (최근 글에서 찾았어요. 아래 "이전 글 더 보기"를 누르면 더 찾아요)' : '') : '';
     $('#more').classList.toggle('hidden', !!site || posts.length < limit);
     if (!shown.length) {
@@ -355,11 +374,11 @@
     if (!trashPosts.length) { $('#list').innerHTML = '<div class="bd-empty">휴지통이 비어 있어요.</div>'; return; }
     $('#list').innerHTML = trashPosts.map((p) => `
       <article class="bd-post bd-trashed" data-id="${esc(p.id)}">
-        <div class="bd-meta"><span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span><b>${esc(p.name)}</b><span>${ago(p.at)}</span></div>
+        <div class="bd-meta"><span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span><b>${esc(authorName(p))}</b><span>${ago(p.at)}</span></div>
         ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : ''}
         <div class="bd-text">${esc(p.text)}</div>
         <div class="bd-foot"><span>${esc(p.deleted.name || '')} 님이 ${ago(p.deleted.at)} 삭제 · <b>${daysLeft(p)}일 뒤 완전 삭제</b></span></div>
-        <div class="bd-acts">${canEdit(p) ? '<button class="btn" type="button" data-tr="restore">되돌리기</button>' : ''}${me.admin ? '<button class="btn danger" type="button" data-tr="purge">완전 삭제</button>' : ''}</div>
+        <div class="bd-acts">${canEdit(p) || (p.cat === 'anon' && me.admin) ? '<button class="btn" type="button" data-tr="restore">되돌리기</button>' : ''}${me.admin ? '<button class="btn danger" type="button" data-tr="purge">완전 삭제</button>' : ''}</div>
       </article>`).join('');
   }
   async function trashAct(act, id) {
@@ -418,7 +437,7 @@
     return picked.map((x) => ({ id: x.id, w: x.w, h: x.h, s: x.blob.size }));
   }
   function showPhotoBox(p) {
-    const on = driveReady && !p;
+    const on = driveReady && !p && ((fW.querySelector('input[name=cat]:checked') || {}).value) !== 'anon';
     $('#wPhotos').classList.toggle('hidden', !on);
   }
   let editing = null;
@@ -548,9 +567,11 @@
         if (!editing) h += `<div class="bd-f"><span>담당자 (여러 명 고를 수 있어요)</span>${ownerChips([], 'owner')}</div>`;
       }
     }
+    if (c === 'anon') { h += '<div class="bd-hint bd-anonnote">🕶 <b>익명</b>으로 올라가요. 쓴 사람의 이름·번호를 저장하지 않아서 관리자도 누가 썼는지 몰라요.<br>고칠 수는 없고, <b>이 기기에서만</b> 내 글·댓글을 지울 수 있어요 (브라우저 기록을 지우거나 기기를 바꾸면 못 지워요). 사진은 올릴 수 없어요.</div>'; clearPicked(); }
     $('#wExtra').innerHTML = h;
+    showPhotoBox(editing);
     fW.text.classList.toggle('hidden', form);
-    fW.text.placeholder = c === 'project' ? '어떤 프로젝트인지 써 주세요' : c === 'as' ? 'A/S 내용을 써 주세요' : '내용을 써 주세요';
+    fW.text.placeholder = c === 'anon' ? '익명으로 올릴 내용을 써 주세요' : c === 'project' ? '어떤 프로젝트인지 써 주세요' : c === 'as' ? 'A/S 내용을 써 주세요' : '내용을 써 주세요';
     // A/S: 현장을 고르면 발주처 담당자·연락처를 프로젝트에서 채움 (비어 있을 때만), 직접 입력 칸 보이기
     if ((c === 'as' || c === 'photo') && fW.site) fW.site.onchange = () => {
       fW.siteDirect.classList.toggle('hidden', fW.site.value !== '__direct');
@@ -683,6 +704,20 @@
     const c = (fW.querySelector('input[name=cat]:checked') || {}).value;
     if (!c) return ($('#wErr').textContent = '게시판을 골라 주세요.');
     const err = (m) => { $('#wErr').textContent = m; };
+    if (c === 'anon' && !editing) { // 익명 글: 쓴 사람 번호·이름 없음, 시각은 5분 단위, 글 번호는 시각이 안 드러나게 무작위
+      const t = fW.text.value.trim(); if (!t) return err('내용을 써 주세요.');
+      $('#wSave').disabled = true;
+      try {
+        const key = hexRand(16), id = rid();
+        anonSave('p:' + id, key);
+        await db.ref('board/posts/' + id).set({ cat: 'anon', text: t, at: Math.floor(srvNow() / 300000) * 300000, dh: await sha256hex(key), commentCount: 0 });
+        notifyPush(id);
+        if (!site && cat && cat !== 'anon') { cat = 'anon'; drawCats(); drawList(); }
+        dW.close();
+      } catch (er) { err('저장하지 못했어요: ' + er.message); }
+      finally { $('#wSave').disabled = false; }
+      return;
+    }
     const form = useForm(c);
     let f = null;
     if (form) {
@@ -745,7 +780,7 @@
         const ref = db.ref('board/posts').push();
         await ref.set(post);
         notifyPush(ref.key);
-        if (!site && cat && cat !== c) { cat = c; drawCats(); }
+        if (!site && cat && cat !== c) { cat = c; drawCats(); drawList(); }
       }
       dW.close();
     } catch (er) { err('저장하지 못했어요: ' + er.message); }
@@ -771,17 +806,26 @@
       : [['발주처명', esc(p.siteName)], ['A/S 형태', esc(f.kind)], ['A/S 예정일', esc(mdDay(f.plan))], ['접수일', esc(mdDay(f.recv))], ['발주처 담당자', [esc(f.contact), telLink(f.phone)].filter(Boolean).join(' ')], ['요청내용', esc(f.req)]];
     return `<dl class="bd-form">${rows.filter((r) => r[1]).map((r) => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>`;
   }
+  // 글 아래 버튼: 익명 글은 수정 없이 삭제만 (이 기기에서 쓴 글이거나 관리자)
+  function actionsHtml(p) {
+    if (p.cat === 'anon') return anonGet('p:' + p.id) || (me && me.admin) ? `<div class="bd-acts"><button class="btn danger" type="button" data-a="del">삭제${anonGet('p:' + p.id) ? ' (내가 쓴 글)' : ''}</button></div>` : '';
+    return canEdit(p) ? '<div class="bd-acts"><button class="btn" type="button" data-a="edit">수정</button><button class="btn danger" type="button" data-a="del">삭제</button></div>' : '';
+  }
+  async function anonDelete(body) {
+    const r = await fetch(API + '/anon/delete', { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.text()) || '삭제하지 못했어요');
+  }
   function drawPost(p) {
     $('#pCat').innerHTML = `<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>`;
     $('#pBody').innerHTML = `
-      <div class="bd-meta"><b>${esc(p.name)}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
+      <div class="bd-meta"><b>${esc(authorName(p))}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
       ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : p.siteName ? `<div class="bd-sitebar"><span class="bd-site plain">${ICON_PIN}${esc(p.siteName)}</span></div>` : ''}
       ${p.form ? formView(p) : bodyText(p) ? `<div class="bd-text">${linkPhones(bodyText(p))}</div>` : ''}
       ${phGrid(p, true)}
       ${rxBox(p)}
       ${asBox(p)}
-      ${canEdit(p) ? '<div class="bd-acts"><button class="btn" type="button" data-a="edit">수정</button><button class="btn danger" type="button" data-a="del">삭제</button></div>' : ''}
-      <ul class="bd-cmts">${cmts.length ? cmts.map((c) => `<li data-cid="${esc(c.id)}"><div class="who"><b>${esc(c.name)}</b><span>${ago(c.at)}</span>${me && (c.uid === me.uid || me.admin) ? '<button type="button" data-a="cdel">삭제</button>' : ''}</div><div class="t">${esc(c.text)}</div></li>`).join('') : '<li class="none">첫 댓글을 달아 보세요.</li>'}</ul>`;
+      ${actionsHtml(p)}
+      <ul class="bd-cmts">${cmts.length ? cmts.map((c) => `<li data-cid="${esc(c.id)}"><div class="who"><b>${esc(c.name || '익명')}</b><span>${ago(c.at)}</span>${me && (c.uid === me.uid || me.admin || (p.cat === 'anon' && anonGet('c:' + p.id + '/' + c.id))) ? '<button type="button" data-a="cdel">삭제</button>' : ''}</div><div class="t">${esc(c.text)}</div></li>`).join('') : '<li class="none">첫 댓글을 달아 보세요.</li>'}</ul>`;
     hydrate($('#pBody'));
     $('#pBody').querySelectorAll('input[name=asOwner]').forEach((x) => (x.onchange = () => {
       const o = [...$('#pBody').querySelectorAll('input[name=asOwner]:checked')].map((y) => y.value).join(', ');
@@ -798,12 +842,15 @@
     openId = id; cmts = [];
     drawPost(p);
     // 내가 읽은 글 기록 ("새 글" 표시용, 처음 열 때 한 번)
-    if (!myReads[id]) { const now = Date.now(); myReads[id] = now; db.ref('board/myreads/' + me.uid + '/' + id).set(now).catch(() => {}); }
+    // 읽음 표시: 익명 글은 서버에 "누가 언제 읽었나"를 남기지 않고 이 기기에만 기억
+    if (p.cat === 'anon') anonMarkRead(id);
+    else if (!myReads[id]) { const now = Date.now(); myReads[id] = now; db.ref('board/myreads/' + me.uid + '/' + id).set(now).catch(() => {}); }
     fC.text.value = '';
     if (cmtRef) cmtRef.off();
     cmtRef = db.ref('board/comments/' + id).orderByChild('at');
     cmtRef.on('value', (s) => {
       const out = []; s.forEach((c) => { out.push({ id: c.key, ...c.val() }); });
+      out.sort((a, b) => (a.at - b.at) || ((a.n || 0) - (b.n || 0)));
       cmts = out;
       refreshOpen();
     });
@@ -820,15 +867,23 @@
     if (b.dataset.as) return setAs(p, b.dataset.as, ownersOf(p).join(', '));
     if (b.dataset.a === 'edit') { dP.close(); openWrite(p); }
     if (b.dataset.a === 'del') {
-      if (!confirm(p.cat === 'project' ? '이 현장(프로젝트) 글을 삭제할까요?\n현장에 올라온 사진·A/S 글은 삭제되지 않아요.\n삭제한 글은 휴지통에 30일 동안 보관돼요.' : '이 글을 삭제할까요?\n삭제한 글은 휴지통에 30일 동안 보관돼요.')) return;
+      const mine = p.cat === 'anon' ? anonGet('p:' + p.id) : '';
+      if (mine) { // 익명 글을 이 기기에서 쓴 사람: 열쇠로 바로 삭제 (댓글까지, 되돌릴 수 없음)
+        if (!confirm('내가 쓴 익명 글을 삭제할까요?\n댓글까지 바로 지워지고 되돌릴 수 없어요.')) return;
+        try { await anonDelete({ kind: 'post', post: p.id, key: mine }); dP.close(); }
+        catch (err) { alert('삭제하지 못했어요: ' + err.message); }
+        return;
+      }
+      if (!confirm(p.cat === 'anon' ? '이 익명 글을 삭제할까요?\n삭제한 글은 휴지통에 30일 동안 보관돼요. (누가 썼는지는 알 수 없어요)' : '이 글을 삭제할까요?\n삭제한 글은 휴지통에 30일 동안 보관돼요.')) return;
       try { await db.ref('board/posts/' + p.id + '/deleted').set({ by: me.uid, name: me.name, at: Date.now() }); dP.close(); if (site === p.id) location.hash = ''; }
       catch (err) { alert('삭제하지 못했어요: ' + err.message); }
     }
     if (b.dataset.a === 'cdel') {
-      const cid = b.closest('li').dataset.cid;
+      const cid = b.closest('li').dataset.cid, mine = p.cat === 'anon' ? anonGet('c:' + p.id + '/' + cid) : '';
       if (!confirm('이 댓글을 삭제할까요?')) return;
       try {
-        await db.ref('board/comments/' + p.id + '/' + cid).remove();
+        if (mine) await anonDelete({ kind: 'comment', post: p.id, cid, key: mine }); // 익명 댓글: 쓴 기기의 열쇠로
+        else await db.ref('board/comments/' + p.id + '/' + cid).remove();
         db.ref('board/posts/' + p.id + '/commentCount').transaction((n) => Math.max(0, (n || 1) - 1));
       } catch (err) { alert('삭제하지 못했어요: ' + err.message); }
     }
@@ -839,10 +894,17 @@
     const id = openId;
     fC.text.disabled = true;
     try {
-      const now = Date.now();
-      await db.ref('board/comments/' + id).push({ uid: me.uid, name: me.name, text, at: now });
-      db.ref('board/posts/' + id + '/commentCount').transaction((n) => (n || 0) + 1);
-      db.ref('board/posts/' + id + '/lastAt').set(now);
+      const now = Date.now(), pp = findPost(id);
+      if (pp && pp.cat === 'anon') { // 익명 댓글: 쓴 사람 정보 없이, 시각은 분 단위로, 지울 열쇠는 이 기기에만
+        const key = hexRand(16), cid = rid();
+        anonSave('c:' + id + '/' + cid, key);
+        await db.ref('board/comments/' + id + '/' + cid).set({ text, at: Math.floor(srvNow() / 60000) * 60000, n: cmts.length + 1, dh: await sha256hex(key) });
+        db.ref('board/posts/' + id + '/commentCount').transaction((n) => (n || 0) + 1);
+      } else {
+        await db.ref('board/comments/' + id).push({ uid: me.uid, name: me.name, text, at: now });
+        db.ref('board/posts/' + id + '/commentCount').transaction((n) => (n || 0) + 1);
+        db.ref('board/posts/' + id + '/lastAt').set(now);
+      }
       fC.text.value = '';
     } catch (err) { alert('댓글을 달지 못했어요: ' + err.message); }
     finally { fC.text.disabled = false; fC.text.focus(); }
@@ -886,6 +948,7 @@
   SBAuth.start().then((a) => {
     me = a; db = firebase.database();
     $('#list').innerHTML = '<div class="bd-empty">불러오는 중…</div>';
+    db.ref('.info/serverTimeOffset').on('value', (o) => { srvOff = o.val() || 0; });
     drawBell();
     checkDrive().then(() => { if (dW.open && !editing) showPhotoBox(null); });
     db.ref('board/myreads/' + a.uid).on('value', (s) => { myReads = s.val() || {}; if (!site && !trash && !openId) drawList(); });

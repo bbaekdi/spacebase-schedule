@@ -5,7 +5,7 @@
 
 const PROJECT = 'spacebase-schedule';
 const DB = 'https://spacebase-schedule-default-rtdb.asia-southeast1.firebasedatabase.app';
-const CAT = { photo: '현장 사진', as: 'A/S', project: '프로젝트', notice: '공지·자유글', attend: '출근' };
+const CAT = { photo: '현장 사진', as: 'A/S', project: '프로젝트', notice: '공지글', anon: '익명게시판', attend: '출근' };
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const r = atob(s + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
@@ -115,13 +115,15 @@ export async function push(req, env, url, reply) {
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(postId)) return reply('bad request', 400);
   const [member, post, sent] = await Promise.all([db(env, 'ws/members/' + uid), db(env, 'board/posts/' + postId), db(env, 'push/sent/' + postId)]);
   if (!member) return reply('회원이 아닙니다.', 403);
-  if (!post || post.uid !== uid || post.deleted) return reply('보낼 수 없는 글입니다.', 403);
-  if (Date.now() - post.at > 10 * 60e3) return reply('오래된 글입니다.', 409);
+  // 익명게시판 글은 쓴 사람 정보가 없다 → 쓴 사람 확인은 건너뛰고(회원이면 누구나 한 번만 알림을 보낼 수 있음) 시각은 5분 단위로 뭉뚱그려져 있으니 넉넉히 본다
+  const anon = post && post.cat === 'anon';
+  if (!post || post.deleted || (!anon && post.uid !== uid)) return reply('보낼 수 없는 글입니다.', 403);
+  if (Date.now() - post.at > (anon ? 25 : 10) * 60e3) return reply('오래된 글입니다.', 409);
   if (sent) return reply(JSON.stringify({ sent: 0, already: true }), 200, 'application/json');
   await db(env, 'push/sent/' + postId, 'PUT', Date.now());
   const first = String(post.cat === 'project' ? post.siteName : post.text || (post.photos ? '사진을 올렸어요' : '')).split('\n')[0].slice(0, 80);
   const payload = JSON.stringify({
-    title: `${post.name} · ${CAT[post.cat] || 'Band'}`,
+    title: `${anon ? '익명' : post.name} · ${CAT[post.cat] || 'Band'}`,
     body: (post.siteName && post.cat !== 'project' ? `[${post.siteName}] ` : '') + first,
     url: 'band.html#post=' + postId,
     tag: postId,

@@ -4,7 +4,7 @@ name: band-worker
 on:
   push:
     branches: [main]
-    paths: ['worker/band-relay.js', 'worker/google.js', 'worker/push.js', 'worker/drive.js', 'worker/band.toml', 'tools/vapid.mjs', '.github/workflows/band-worker.yml']
+    paths: ['worker/band-relay.js', 'worker/google.js', 'worker/push.js', 'worker/drive.js', 'worker/anon.js', 'worker/band.toml', 'tools/vapid.mjs', '.github/workflows/band-worker.yml']
   workflow_dispatch:
 permissions:
   contents: read
