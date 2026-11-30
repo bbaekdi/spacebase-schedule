@@ -111,6 +111,30 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await b.waitForFunction(() => document.querySelectorAll('.bd-post .bd-phi.loaded').length === 2, null, { timeout: 15000 });
   log(true, '다른 직원 화면에도 사진이 보임');
 
+  // ---- 4-2) 이모티콘 반응 ----
+  const bCard = b.locator('.bd-post', { hasText: '사진 테스트 글' });
+  log((await bCard.locator('.bd-rx').count()) === 0 && (await bCard.locator('.bd-rxb').count()) === 1, '반응이 없을 땐 "😊 반응" 버튼만 있음');
+  await bCard.locator('.bd-rxb').click(); await b.waitForSelector('.bd-rxpop');
+  log((await b.locator('.bd-rxpop button').count()) === 12, '이모티콘 12개 중에서 고름');
+  await b.locator('.bd-rxpop button[data-e="😍"]').click();
+  await a.waitForFunction(() => /😍\s*1/.test(document.querySelector('.bd-post .bd-rx')?.innerText || ''), null, { timeout: 8000 });
+  const bUid = Object.keys(((await get('board/posts')) && Object.values(await get('board/posts')).find((x) => x.text === '사진 테스트 글').react) || {})[0];
+  const rx1 = Object.values(Object.values(await get('board/posts')).find((x) => x.text === '사진 테스트 글').react)[0];
+  log(rx1.e === '😍' && rx1.n === '이시험' && !!bUid, '반응이 저장되고 글쓴이 화면에 바로 😍 1 로 보임');
+  await a.locator('.bd-post', { hasText: '사진 테스트 글' }).locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open] .bd-rxbox');
+  log(/이시험 😍/.test(await a.locator('#pBody .bd-rxnames').innerText()), '글 보기: 누가 어떤 이모티콘을 눌렀는지 보임');
+  await a.locator('#pBody [data-rxe="👍"]').click();
+  await a.waitForFunction(() => /2/.test(document.querySelector('#pBody .bd-rxsum2')?.innerText || '') === false && /👍 1/.test(document.querySelector('#pBody .bd-rxsum2')?.innerText || ''));
+  log((await a.locator('#pBody .bd-rxbar .on').innerText()) === '👍' && /😍 1/.test(await a.locator('#pBody .bd-rxsum2').innerText()) && /👍 1/.test(await a.locator('#pBody .bd-rxsum2').innerText()), '내 반응(👍)이 표시되고 모아서 보임 (😍 1 · 👍 1)');
+  await a.locator('#pBody [data-rxe="👍"]').click();
+  await a.waitForFunction(() => !document.querySelector('#pBody .bd-rxbar .on'));
+  log(true, '같은 이모티콘을 다시 누르면 취소');
+  await a.locator('#pBody [data-rxe="👏"]').click(); await a.locator('#pBody [data-rxe="🔥"]').click();
+  await a.waitForFunction(() => /🔥 1/.test(document.querySelector('#pBody .bd-rxsum2')?.innerText || '') && !/👏/.test(document.querySelector('#pBody .bd-rxsum2')?.innerText || ''));
+  log(true, '다른 이모티콘을 누르면 바뀜 (한 사람이 하나)');
+  await a.screenshot({ path: SH + '/p7-react.png' });
+  await a.click('#dlgPost [data-close]');
+
   // ---- 5) 올리기 실패 → 다시 눌러 이어서 ----
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지·자유글")');
   await a.setInputFiles('#wFile', [tinyF]); await a.waitForSelector('.bd-th.ready');
@@ -126,7 +150,12 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("공지·자유글")');
   await a.setInputFiles('#wFile', [tinyF, tinyF]); await a.waitForFunction(() => document.querySelectorAll('.bd-th.ready').length === 2);
   await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
-  log(Object.values((await get('board/posts')) || {}).some((x) => x.text === '사진 2장' && Object.keys(x.photos || {}).length === 2), '글 없이 사진만 올려도 됨 ("사진 2장")');
+  log(Object.values((await get('board/posts')) || {}).some((x) => x.text === '' && Object.keys(x.photos || {}).length === 2), '글 없이 사진만 올려도 됨 (글 칸은 비어 있음, "사진 2장" 같은 글자를 넣지 않음)');
+  await a.waitForFunction(() => document.querySelectorAll('.bd-post .bd-ph').length >= 3);
+  log((await a.locator('.bd-post', { has: a.locator('.bd-ph.n2') }).evaluateAll((els) => els.filter((e) => !e.querySelector('.bd-text')).length)) >= 1, '사진만 올린 글 카드에는 글자 칸이 없음');
+  await put('board/posts/legacy1', { cat: 'photo', siteName: '옛글현장', text: '사진 18장', photos: [{ id: 'LEGACYPHOTO1' }], uid: 'x', name: '박', at: Date.now() - 1000 });
+  await a.waitForSelector('.bd-post:has(.bd-site:has-text("옛글현장"))');
+  log((await a.locator('.bd-post:has(.bd-site:has-text("옛글현장")) .bd-text').count()) === 0, '예전에 자동으로 들어간 "사진 18장" 글자는 안 보임');
   await a.click('#write'); await a.waitForSelector('#dlgWrite[open]');
   await a.setInputFiles('#wFile', Array(31).fill(tinyF));
   await a.waitForFunction(() => document.querySelectorAll('.bd-th.ready').length === 30, null, { timeout: 60000 });
@@ -171,7 +200,8 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   log(grp('진행 현장').some((x) => x.t === '테스트 오피스' && x.v === 'sp1'), '현장 고르기: Site 의 진행 현장이 나옴');
   log(grp('준비').some((x) => x.t === '준비 현장' && x.v === 'sp3'), '현장 고르기: Site 의 "준비·기간 미정" 현장도 나옴');
   const all = opts.flatMap((g) => g.items.map((x) => x.t));
-  log(!all.includes('지난 현장') && !all.includes('수주 전 현장'), '끝난 현장·PROJECT 가 아닌 구분은 안 나옴 (Site 와 같은 기준)');
+  log(grp('종료').some((x) => x.t === '지난 현장' && x.v === 'sp2') && !all.includes('수주 전 현장'), '공사기간이 지난 현장은 "종료 현장" 묶음에 나옴 (PROJECT 가 아닌 구분은 안 나옴)');
+  log(opts.length >= 3 && (await a.locator('#wExtra select[name=site] option[value=__direct]').count()) === 1, '현장 사진에도 "직접 입력"이 있음');
   log(!all.includes('옛날 프로젝트 글 현장') && all.filter((t) => t === '테스트 오피스').length === 1 && !opts.some((g) => /프로젝트 글/.test(g.label)), '프로젝트 게시판의 글은 현장 고르기에 섞이지 않음 (따로 운영)');
   await a.selectOption('#wExtra select[name=site]', 'sp3'); await a.fill('#fWrite textarea', 'Site 현장 사진 글'); await a.click('#wSave');
   await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
@@ -182,6 +212,11 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await a.fill('#fWrite textarea', '방 연결 글'); const upN = S.up.length; await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   const rp = Object.values((await get('board/posts')) || {}).find((x) => x.text === '방 연결 글');
   log(rp && rp.site === 'sp1' && rp.siteName === '테스트 오피스' && S.up.length === upN + 1 && S.up[upN].site === '테스트 오피스', '글이 Site 현장에 붙고, 사진은 그 현장 이름 폴더로 감');
+  await a.locator('.bd-post', { hasText: '방 연결 글' }).locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open] .bd-ph.big');
+  const body = await a.locator('#pBody').innerText(), tip = await a.locator('#pBody .bd-phi').first().getAttribute('title');
+  log(!/사진 \d+장/.test(body) && (await a.locator('#pBody .bd-phinfo').count()) === 0, '글 보기에 "사진 N장" 같은 글자가 없음');
+  log(/^\d+×\d+ · \d+(KB|MB)$/.test(tip || ''), `사진에 마우스를 올리면 크기가 보임 (${tip})`);
+  await a.click('#dlgPost [data-close]');
   await a.locator('.bd-post', { hasText: '방 연결 글' }).locator('.bd-site').first().click();
   await a.waitForSelector('.bd-sitecard h1:has-text("테스트 오피스")');
   log((await a.locator('.bd-sitecard').innerText()).includes('현장 사진 1') && (await a.locator('#list .bd-post').count()) === 1 && (await a.locator('#openProj').count()) === 0, '현장 방은 Site 현장 기준 (프로젝트 글과 무관), 그 현장 글만 모아 봄');

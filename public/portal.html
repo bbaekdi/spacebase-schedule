@@ -201,7 +201,7 @@
     const list = []; s.forEach((c) => { const v = c.val(); if (!v.deleted && v.cat !== 'attend') list.push({ id: c.key, ...v }); });
     const top = list.reverse().slice(0, 5);
     document.getElementById('bandNew').innerHTML = top.length ? top.map((p) => {
-      const first = String(p.cat === 'project' ? p.siteName : p.text).split('\n')[0].slice(0, 60);
+      const first = String(p.cat === 'project' ? p.siteName : p.text || (p.photos ? '📷 사진' : '')).split('\n')[0].slice(0, 60);
       return `<li><a href="band.html#post=${encodeURIComponent(p.id)}"><span class="bd-chip ${esc(p.cat)}">${CAT[p.cat] || ''}</span><span class="t">${p.siteName && p.cat !== 'project' ? `<b>${esc(p.siteName)}</b> · ` : ''}${esc(first)}</span><small>${esc(p.name)} · ${ago(p.at)}${p.commentCount ? ` · 댓글 ${p.commentCount}` : ''}</small></a></li>`;
     }).join('') : '<li class="empty">아직 글이 없어요.</li>';
   });

@@ -119,7 +119,7 @@ export async function push(req, env, url, reply) {
   if (Date.now() - post.at > 10 * 60e3) return reply('오래된 글입니다.', 409);
   if (sent) return reply(JSON.stringify({ sent: 0, already: true }), 200, 'application/json');
   await db(env, 'push/sent/' + postId, 'PUT', Date.now());
-  const first = String(post.cat === 'project' ? post.siteName : post.text || '').split('\n')[0].slice(0, 80);
+  const first = String(post.cat === 'project' ? post.siteName : post.text || (post.photos ? '사진을 올렸어요' : '')).split('\n')[0].slice(0, 80);
   const payload = JSON.stringify({
     title: `${post.name} · ${CAT[post.cat] || 'Band'}`,
     body: (post.siteName && post.cat !== 'project' ? `[${post.siteName}] ` : '') + first,

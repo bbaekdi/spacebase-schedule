@@ -85,8 +85,45 @@
   function phGrid(p, big) {
     const L = phList(p); if (!L.length) return '';
     const shown = big ? L : L.slice(0, 4);
-    return `<div class="bd-ph ${big ? 'big' : 'n' + Math.min(L.length, 4)}">${shown.map((x, i) => `<button type="button" class="bd-phi" data-pi="${i}" aria-label="사진 ${i + 1} 크게 보기"><img data-ph="${esc(x.id)}" alt="">${!big && i === 3 && L.length > 4 ? `<span class="more">+${L.length - 3}</span>` : ''}</button>`).join('')}</div>`;
+    return `<div class="bd-ph ${big ? 'big' : 'n' + Math.min(L.length, 4)}">${shown.map((x, i) => `<button type="button" class="bd-phi" data-pi="${i}" aria-label="사진 ${i + 1} 크게 보기" title="${esc((x.w && x.h ? x.w + '×' + x.h : '') + (x.s ? ' · ' + kbs(+x.s) : ''))}"><img data-ph="${esc(x.id)}" alt="">${!big && i === 3 && L.length > 4 ? `<span class="more">+${L.length - 3}</span>` : ''}</button>`).join('')}</div>`;
   }
+  // 사진만 올린 글은 글 칸이 비어 있음. (예전에 자동으로 들어갔던 "사진 18장" 글은 안 보이게)
+  const bodyText = (p) => (phList(p).length && /^사진 \d+장$/.test(String(p.text || '').trim()) ? '' : p.text || '');
+  const kbs = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.round(n / 1024) + 'KB');
+  // 이모티콘 반응: board/posts/<글>/react/<내 uid> = {e, n, at}. 한 사람이 하나, 다시 누르면 취소.
+  const EMOJIS = ['👍', '❤️', '😍', '😋', '👏', '😮', '😢', '🔥', '🙏', '💪', '🎉', '😂'];
+  const reactList = (p) => Object.entries(p.react || {}).map(([uid, v]) => ({ uid, e: v && v.e, n: (v && v.n) || '', at: (v && v.at) || 0 })).filter((x) => x.e).sort((a, b) => a.at - b.at);
+  const myReact = (p) => (me && p.react && p.react[me.uid] && p.react[me.uid].e) || '';
+  const rxCount = (L) => { const by = {}; L.forEach((x) => (by[x.e] = (by[x.e] || 0) + 1)); return Object.entries(by).sort((a, b) => b[1] - a[1]); };
+  function rxSummary(p) {
+    const L = reactList(p); if (!L.length) return '';
+    return `<span class="bd-rx" title="${esc(L.map((x) => x.n + ' ' + x.e).join(', '))}">${rxCount(L).slice(0, 3).map(([e]) => e).join('')} <b>${L.length}</b></span>`;
+  }
+  function rxBox(p) {
+    const L = reactList(p), mine = myReact(p);
+    return `<div class="bd-rxbox"><div class="bd-rxbar">${EMOJIS.map((e) => `<button type="button" class="${mine === e ? 'on' : ''}" data-rxe="${e}" aria-label="${e} 반응">${e}</button>`).join('')}</div>
+      ${L.length ? `<div class="bd-rxsum2">${rxCount(L).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div><div class="bd-rxnames">${L.map((x) => `${esc(x.n)} ${x.e}`).join(' · ')}</div>` : '<div class="bd-rxnames">이모티콘을 눌러 반응을 남겨 보세요. 다시 누르면 취소돼요.</div>'}</div>`;
+  }
+  function setReact(id, e) {
+    const p = findPost(id); if (!p || !me) return;
+    const ref = db.ref('board/posts/' + id + '/react/' + me.uid);
+    (myReact(p) === e ? ref.remove() : ref.set({ e, n: me.name, at: Date.now() })).catch((er) => alert('반응을 남기지 못했어요: ' + er.message));
+  }
+  let rxEl = null;
+  const closeRx = () => { if (rxEl) { rxEl.remove(); rxEl = null; } };
+  function openRx(anchor, id) {
+    closeRx();
+    const p = findPost(id); if (!p) return;
+    rxEl = document.createElement('div'); rxEl.className = 'bd-rxpop';
+    rxEl.innerHTML = EMOJIS.map((e) => `<button type="button" class="${myReact(p) === e ? 'on' : ''}" data-e="${e}">${e}</button>`).join('');
+    rxEl.onclick = (ev) => { const b = ev.target.closest('[data-e]'); if (b) { setReact(id, b.dataset.e); closeRx(); } };
+    document.body.append(rxEl);
+    const r = anchor.getBoundingClientRect(), w = rxEl.offsetWidth, h = rxEl.offsetHeight;
+    rxEl.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    rxEl.style.top = (r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8) + 'px';
+  }
+  document.addEventListener('click', (e) => { if (rxEl && !e.target.closest('.bd-rxpop') && !e.target.closest('[data-rxb]')) closeRx(); });
+  window.addEventListener('scroll', closeRx, true);
   // 크게 보기: 밀어서(또는 ‹ ›, 방향키) 넘기기
   const dLB = $('#dlgPhoto'); let lb = { ids: [], i: 0 };
   function openLB(p, i) {
@@ -167,9 +204,9 @@
       <article class="bd-post" data-id="${esc(p.id)}" tabindex="0">
         <div class="bd-meta">${isNew(p) ? '<span class="bd-new">새 글</span>' : ''}<span class="bd-chip ${esc(p.cat)}">${catLabel(p.cat)}</span>${asBadge(p)}<b>${mark(p.name)}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
         ${pj ? `<div class="bd-ptitle">${mark(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : ''}
-        <div class="bd-text">${mark(p.text)}</div>
+        ${bodyText(p) ? `<div class="bd-text">${mark(bodyText(p))}</div>` : ''}
         ${phGrid(p, false)}
-        <div class="bd-foot"><span>${ICON_CMT}댓글 ${p.commentCount || 0}</span></div>
+        <div class="bd-foot"><span>${ICON_CMT}댓글 ${p.commentCount || 0}</span>${rxSummary(p)}<button class="bd-rxb ${myReact(p) ? 'on' : ''}" type="button" data-rxb title="이모티콘 반응 남기기">${myReact(p) || '😊'}<small>반응</small></button></div>
       </article>`;
   }
 
@@ -193,6 +230,7 @@
     const tb = e.target.closest('[data-tr]'); if (tb) return trashAct(tb.dataset.tr, tb.closest('.bd-post').dataset.id);
     if (trash) return;
     if (e.target.closest('a')) return; // 현장 칩·현장 방 링크
+    const rb = e.target.closest('[data-rxb]'); if (rb) { const ra = rb.closest('.bd-post'); if (ra) openRx(rb, ra.dataset.id); return; }
     const ph = e.target.closest('.bd-phi');
     if (ph) { const pa = ph.closest('.bd-post'), pp = pa && findPost(pa.dataset.id); if (pp) return openLB(pp, +ph.dataset.pi); }
     const a = e.target.closest('.bd-post'); if (a) openPost(a.dataset.id);
@@ -434,24 +472,26 @@
       <div class="bd-ownsel">${sel.length ? '고른 사람: ' + sel.map(esc).join(', ') : '아직 고르지 않았어요.'}</div>`;
   }
 
-  // 현장 고르기 목록 = Site 에 등록된 현장 (주간 스케줄 PROJECT 구분, 끝난 현장 제외). 프로젝트 게시판과는 따로.
+  // 현장 고르기 목록 = Site 에 등록된 현장 (주간 스케줄 PROJECT 구분: 진행 / 준비·기간 미정 / 공사기간이 지난 종료 현장) + 직접 입력. 프로젝트 게시판과는 따로.
   // 글에는 site(Site 현장 id) + siteName 이 저장된다. (예전 글의 site 가 프로젝트 글 id 인 경우도 그대로 둠)
   const nkey = (n) => String(n || '').replace(/[\s_·.\-]+/g, '').toLowerCase();
   const allSites = () => (window.SBSite ? SBSite.sites(sched).all : []);
   function siteChoices() {
-    const L = window.SBSite ? SBSite.sites(sched) : { active: [], undated: [] }, mk = (x) => ({ value: x.id, name: x.name });
-    return { active: L.active.map(mk), undated: L.undated.map(mk) };
+    const L = window.SBSite ? SBSite.sites(sched) : { active: [], undated: [], past: [] }, mk = (x) => ({ value: x.id, name: x.name });
+    return { active: L.active.map(mk), undated: L.undated.map(mk), past: (L.past || []).map(mk) }; // past = 공사기간이 지난 종료 현장
   }
+  // 프로젝트 게시판 글에서 같은 이름 현장의 발주처 담당자·연락처 (A/S 에서 현장을 고르면 미리 채우는 용도, 읽기만)
+  const projFormByName = (name) => { const k = nkey(name); const e = Object.values(projects).find((v) => nkey(v.siteName) === k); return (e && e.form) || {}; };
   // 값 → 이름: Site 현장(끝난 현장 포함) → 예전 프로젝트 글
   const siteNameOf = (val) => { const x = allSites().find((y) => y.id === val); return x ? x.name : projects[val] ? projects[val].siteName : ''; };
   const siteOptions = (cur, direct, extra) => {
-    const c = siteChoices(), all = [...c.active, ...c.undated];
+    const c = siteChoices(), all = [...c.active, ...c.undated, ...c.past];
     const opt = (x) => `<option value="${esc(x.value)}" ${x.value === cur ? 'selected' : ''}>${esc(x.name)}</option>`;
     // 이미 쓴 글의 현장이 지금 목록에 없으면(끝난 현장·예전 방식 등) 그 이름을 그대로 보여 줌
     const stale = cur && !all.some((x) => x.value === cur) && cur !== '__direct' ? siteNameOf(cur) || (cur.startsWith('n:') ? cur.slice(2) : extra || '') : '';
     const keep = stale ? `<option value="${esc(cur)}" selected>${esc(stale)}</option>` : '';
     const grp = (label, l) => (l.length ? `<optgroup label="${label}">${l.map(opt).join('')}</optgroup>` : '');
-    return `<option value="">현장 고르기 (선택)</option>${keep}${grp('진행 현장', c.active)}${grp('준비 · 기간 미정', c.undated)}${direct ? `<option value="__direct" ${cur === '__direct' ? 'selected' : ''}>✏️ 직접 입력</option>` : ''}`;
+    return `<option value="">현장 고르기 (선택)</option>${keep}${grp('진행 현장', c.active)}${grp('준비 · 기간 미정', c.undated)}${grp('종료 현장 (공사기간 지남)', c.past)}${direct ? `<option value="__direct" ${cur === '__direct' ? 'selected' : ''}>✏️ 직접 입력</option>` : ''}`;
   };
   const useForm = (c) => !!FORMS[c] && (!editing || !!editing.form || editing.cat !== c);
   // 날짜 칸: 누르면 달력(일요일·공휴일 빨강, 토요일 파랑). 값은 숨은 칸에 YYYY-MM-DD 로.
@@ -497,11 +537,11 @@
       } else h += `<input name="siteName" maxlength="40" placeholder="현장 이름 (예: ○○빌딩 3층 사무실)" value="${esc(p.siteName || '')}">`;
     } else if (c === 'photo' || c === 'as') {
       // 고친다면: 글의 현장(site) → 이름만 저장된 글은 Site 목록에서 같은 이름을 찾음 → 없으면 A/S 는 직접 입력, 현장 사진은 이름 그대로
-      const sc0 = siteChoices(), nm = !p.site && p.siteName && [...sc0.active, ...sc0.undated].find((x) => nkey(x.name) === nkey(p.siteName));
-      const cur = p.site || (nm && nm.value) || (p.siteName && c === 'as' ? '__direct' : '') || (p.siteName ? 'n:' + p.siteName : '') || (!editing && site) || '';
-      h += `<label class="bd-f"><span>${c === 'as' ? '발주처명 (현장)' : '현장'}</span><select name="site">${siteOptions(cur, c === 'as', p.siteName)}</select></label>`;
-      if (c === 'as') h += `<input name="siteDirect" maxlength="40" placeholder="발주처명 / 현장 이름 직접 입력" value="${esc(!p.site && p.siteName ? p.siteName : '')}" class="${cur === '__direct' ? '' : 'hidden'}">`;
-      const nChoice = (() => { const c = siteChoices(); return c.active.length + c.undated.length; })();
+      const sc0 = siteChoices(), nm = !p.site && p.siteName && [...sc0.active, ...sc0.undated, ...sc0.past].find((x) => nkey(x.name) === nkey(p.siteName));
+      const cur = p.site || (nm && nm.value) || (p.siteName ? '__direct' : '') || (!editing && site) || '';
+      h += `<label class="bd-f"><span>${c === 'as' ? '발주처명 (현장)' : '현장'}</span><select name="site">${siteOptions(cur, true, p.siteName)}</select></label>`;
+      h += `<input name="siteDirect" maxlength="40" placeholder="발주처명 / 현장 이름 직접 입력" value="${esc(!p.site && p.siteName ? p.siteName : '')}" class="${cur === '__direct' ? '' : 'hidden'}">`;
+      const nChoice = (() => { const c = siteChoices(); return c.active.length + c.undated.length + c.past.length; })();
       if (!nChoice) h += `<div class="bd-hint">아직 현장이 없어요. <b>Site</b>에 등록된 현장(주간 스케줄 PROJECT 구분)이 있으면 여기서 고를 수 있어요.${c === 'as' ? ' 지금은 "직접 입력"을 골라 주세요.' : ''}</div>`;
       if (c === 'as' && form) {
         h += FORMS.as.map((d) => field(d, d.k === 'recv' && !f.recv && !editing ? WS.ymd(new Date()) : f[d.k])).join('');
@@ -512,9 +552,14 @@
     fW.text.classList.toggle('hidden', form);
     fW.text.placeholder = c === 'project' ? '어떤 프로젝트인지 써 주세요' : c === 'as' ? 'A/S 내용을 써 주세요' : '내용을 써 주세요';
     // A/S: 현장을 고르면 발주처 담당자·연락처를 프로젝트에서 채움 (비어 있을 때만), 직접 입력 칸 보이기
-    if (c === 'as' && fW.site) fW.site.onchange = () => {
+    if ((c === 'as' || c === 'photo') && fW.site) fW.site.onchange = () => {
       fW.siteDirect.classList.toggle('hidden', fW.site.value !== '__direct');
       if (fW.site.value === '__direct') fW.siteDirect.focus();
+      if (c !== 'as') return;
+      // A/S: 현장을 고르면 같은 이름 프로젝트 글의 발주처 담당자·연락처를 채움 (비어 있을 때만)
+      const pf = projFormByName(siteNameOf(fW.site.value));
+      if (fW.f_contact && !fW.f_contact.value) fW.f_contact.value = pf.contact || '';
+      if (fW.f_phone && !fW.f_phone.value && pf.phone) { const [pre, rest] = splitPhone(pf.phone); fW.f_phonePre.value = pre; fW.f_phone.value = rest; }
     };
   }
   function openWrite(p) {
@@ -677,7 +722,6 @@
     if (c !== 'project' && editing && editing.cat === 'project') v.closed = null;
     v.text = form ? compose(c, f, v.siteName) : fW.text.value.trim();
     if (!v.text && !(picked.length && !editing)) return err('내용을 써 주세요.');
-    if (!v.text) v.text = `사진 ${picked.length}장`;
     if (picked.some((x) => x.state === 'busy')) return err('사진을 줄이는 중이에요. 잠시 뒤에 다시 눌러 주세요.');
     $('#wSave').disabled = true;
     try {
@@ -732,8 +776,9 @@
     $('#pBody').innerHTML = `
       <div class="bd-meta"><b>${esc(p.name)}</b><span>${ago(p.at)}${p.editedAt ? ' · 수정됨' : ''}</span></div>
       ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : p.siteName ? `<div class="bd-sitebar"><span class="bd-site plain">${ICON_PIN}${esc(p.siteName)}</span></div>` : ''}
-      ${p.form ? formView(p) : `<div class="bd-text">${linkPhones(p.text)}</div>`}
+      ${p.form ? formView(p) : bodyText(p) ? `<div class="bd-text">${linkPhones(bodyText(p))}</div>` : ''}
       ${phGrid(p, true)}
+      ${rxBox(p)}
       ${asBox(p)}
       ${canEdit(p) ? '<div class="bd-acts"><button class="btn" type="button" data-a="edit">수정</button><button class="btn danger" type="button" data-a="del">삭제</button></div>' : ''}
       <ul class="bd-cmts">${cmts.length ? cmts.map((c) => `<li data-cid="${esc(c.id)}"><div class="who"><b>${esc(c.name)}</b><span>${ago(c.at)}</span>${me && (c.uid === me.uid || me.admin) ? '<button type="button" data-a="cdel">삭제</button>' : ''}</div><div class="t">${esc(c.text)}</div></li>`).join('') : '<li class="none">첫 댓글을 달아 보세요.</li>'}</ul>`;
@@ -766,6 +811,7 @@
   }
   dP.addEventListener('close', () => { openId = null; if (cmtRef) { cmtRef.off(); cmtRef = null; } if (!site && !trash) drawList(); });
   $('#pBody').onclick = async (e) => {
+    const rxe = e.target.closest('[data-rxe]'); if (rxe) return setReact(openId, rxe.dataset.rxe);
     const phb = e.target.closest('.bd-phi');
     if (phb) { const pp = findPost(openId); if (pp) openLB(pp, +phb.dataset.pi); return; }
     if (e.target.closest('a[href^="#site="]')) { dP.close(); return; }

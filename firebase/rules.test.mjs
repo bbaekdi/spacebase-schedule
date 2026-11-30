@@ -95,6 +95,17 @@ await no('사진 41장', B.ref('board/posts/ph4').set({ cat: 'photo', text: 'x',
 await no('사진 크기가 숫자가 아님', B.ref('board/posts/ph5').set({ cat: 'photo', text: 'x', photos: [{ id: 'abcdefghij1', w: 'big' }], uid: 'b', name: '비', at: 30 }));
 await no('driveAuth(열쇠 칸)는 회원도 못 읽음', B.ref('driveAuth').once('value'));
 await no('driveAuth 는 관리자도 못 씀', A.ref('driveAuth').set({ rt: 'x' }));
+await ok('글 없이 사진만 (글 칸 비움)', B.ref('board/posts/ph6').set({ cat: 'photo', siteName: '테스트현장', text: '', photos: [{ id: 'abcdefghij1' }], uid: 'b', name: '비', at: 31 }));
+await no('글도 사진도 없음', B.ref('board/posts/ph7').set({ cat: 'photo', text: '', uid: 'b', name: '비', at: 31 }));
+await ok('반응용 관리자 글', A.ref('board/posts/ph8').set({ cat: 'notice', text: '공지', uid: 'a', name: '관리', at: 39 }));
+await ok('이모티콘 반응 (내 칸)', B.ref('board/posts/ph8/react/b').set({ e: '😍', n: '비', at: 40 }));
+await ok('반응 바꾸기', B.ref('board/posts/ph8/react/b').set({ e: '👍', n: '비', at: 41 }));
+await no('남의 칸에 반응 쓰기 (글쓴이 아닌 회원)', B.ref('board/posts/ph8/react/a').set({ e: '😍', n: '관리', at: 40 }));
+await no('반응 이모티콘이 너무 김', B.ref('board/posts/ph8/react/b').set({ e: 'x'.repeat(9), n: '비', at: 42 }));
+await no('반응에 남의 이름', B.ref('board/posts/ph8/react/b').set({ e: '😍', n: '관리', at: 42 }));
+await no('반응 이모티콘이 비어 있음', B.ref('board/posts/ph8/react/b').set({ e: '', n: '비', at: 42 }));
+await no('비회원 반응', X.ref('board/posts/ph8/react/x').set({ e: '😍', n: 'x', at: 42 }));
+await ok('내 반응 지우기', B.ref('board/posts/ph8/react/b').remove());
 await ok('양식 있는 프로젝트', B.ref('board/posts/proj3').set({ cat: 'project', siteName: '테스트 오피스', text: '1. 발주처명 _ 테스트', form: { client: '테스트', type: '오피스', phone: '010-0000-0000' }, uid: 'b', name: '비', at: 20 }));
 await ok('현장 직접 입력 A/S (현장 방 없이 이름만)', B.ref('board/posts/as3').set({ cat: 'as', siteName: '직접쓴현장', text: '요청', uid: 'b', name: '비', at: 21, asState: { status: 'new', owner: '김가나 책임, 이다라 팀장', by: '비', at: 21 } }));
 await no('현장 이름 너무 김', B.ref('board/posts/as4').set({ cat: 'as', siteName: 'x'.repeat(41), text: '요청', uid: 'b', name: '비', at: 21 }));

@@ -66,7 +66,7 @@
         ],
         "$pid": {
           ".write": "(auth != null && root.child('ws/members').child(auth.uid).exists() && ((!data.exists() && newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('ws/members').child(auth.uid).child('name').val()) || (data.exists() && newData.exists() && (data.child('uid').val() === auth.uid || root.child('ws/admins').child(auth.uid).val() === true) && newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('at').val() === data.child('at').val()))) || (auth != null && root.child('ws/members').child(auth.uid).exists() && data.exists() && !newData.exists() && data.child('deleted').exists() && root.child('ws/admins').child(auth.uid).val() === true)",
-          ".validate": "newData.hasChildren(['cat', 'text', 'uid', 'name', 'at']) && newData.child('cat').isString() && newData.child('cat').val().matches(/^(photo|as|project|notice|attend)$/) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 5000 && newData.child('at').isNumber() && (newData.child('cat').val() !== 'project' || (newData.child('siteName').isString() && newData.child('siteName').val().length > 0 && newData.child('siteName').val().length <= 40)) && (!newData.child('site').exists() || (newData.child('site').isString() && newData.child('siteName').isString())) && (!newData.child('siteName').exists() || (newData.child('siteName').isString() && newData.child('siteName').val().length > 0 && newData.child('siteName').val().length <= 40))",
+          ".validate": "newData.hasChildren(['cat', 'text', 'uid', 'name', 'at']) && newData.child('cat').isString() && newData.child('cat').val().matches(/^(photo|as|project|notice|attend)$/) && newData.child('text').isString() && (newData.child('text').val().length > 0 || newData.child('photos').exists()) && newData.child('text').val().length <= 5000 && newData.child('at').isNumber() && (newData.child('cat').val() !== 'project' || (newData.child('siteName').isString() && newData.child('siteName').val().length > 0 && newData.child('siteName').val().length <= 40)) && (!newData.child('site').exists() || (newData.child('site').isString() && newData.child('siteName').isString())) && (!newData.child('siteName').exists() || (newData.child('siteName').isString() && newData.child('siteName').val().length > 0 && newData.child('siteName').val().length <= 40))",
           "commentCount": {
             ".write": "auth != null && root.child('ws/members').child(auth.uid).exists()",
             ".validate": "newData.isNumber() && newData.val() >= 0"
@@ -88,6 +88,12 @@
             ".validate": "newData.hasChildren() && !newData.child('40').exists()",
             "$n": {
               ".validate": "newData.hasChild('id') && newData.child('id').isString() && newData.child('id').val().length >= 10 && newData.child('id').val().length <= 80 && (!newData.child('w').exists() || newData.child('w').isNumber()) && (!newData.child('h').exists() || newData.child('h').isNumber()) && (!newData.child('s').exists() || newData.child('s').isNumber())"
+            }
+          },
+          "react": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('ws/members').child(auth.uid).exists()",
+              ".validate": "newData.hasChildren(['e', 'n', 'at']) && newData.child('e').isString() && newData.child('e').val().length >= 1 && newData.child('e').val().length <= 8 && newData.child('n').val() === root.child('ws/members').child($uid).child('name').val() && newData.child('at').isNumber()"
             }
           }
         }
