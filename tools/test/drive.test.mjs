@@ -9,7 +9,7 @@ const get = async (p) => (await fetch(DB + '/' + p + '.json' + NS, { headers: { 
 let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? '✓ ' : '✗ ') + m); };
 
 // ---- 가짜 구글 드라이브 ----
-const files = new Map(); let seq = 0; const requests = [];
+const files = new Map(); let seq = 0; const requests = []; const fake = { staleOnce: false };
 const realFetch = globalThis.fetch;
 const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'Content-Type': 'application/json' } });
 globalThis.fetch = async (url, opt = {}) => {
@@ -26,14 +26,18 @@ globalThis.fetch = async (url, opt = {}) => {
   if (u.pathname === '/drive/v3/about') return json({ user: { emailAddress: 'company@test.example', displayName: '회사' } });
   const m = u.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
   if (u.pathname === '/drive/v3/files' && (opt.method || 'GET') === 'GET') {
-    const q0 = u.searchParams.get('q');
-    if (/mimeType='image\/jpeg'/.test(q0)) return json({ files: [...files.entries()].filter(([, f]) => !f.folder && !f.trashed).map(([id, f]) => ({ id, name: f.name, size: String(f.bytes.length), createdTime: '2027-01-05T00:00:00Z' })) });
-    const q = u.searchParams.get('q'), name = q.match(/name='((?:[^'\\]|\\.)*)'/)[1].replace(/\\(.)/g, '$1'), parent = q.match(/'([^']+)' in parents/)[1];
-    return json({ files: [...files.entries()].filter(([, f]) => f.folder && f.name === name && f.parents[0] === parent && !f.trashed).map(([id]) => ({ id })) });
+    const q = u.searchParams.get('q') || '', nm = q.match(/name='((?:[^'\\]|\\.)*)'/), par = q.match(/'([^']+)' in parents/);
+    if (nm && fake.staleOnce) { fake.staleOnce = false; return json({ files: [] }); } // 다른 요청이 만든 폴더를 못 본 척 (동시에 올릴 때 생기던 일)
+    let list = [...files.entries()].filter(([, f]) => !f.trashed);
+    if (/mimeType='image\/jpeg'/.test(q)) list = list.filter(([, f]) => !f.folder);
+    if (q.includes('vnd.google-apps.folder')) list = list.filter(([, f]) => f.folder);
+    if (nm) list = list.filter(([, f]) => f.name === nm[1].replace(/\\(.)/g, '$1'));
+    if (par) list = list.filter(([, f]) => (f.parents || []).includes(par[1]));
+    return json({ files: list.map(([id, f]) => ({ id, name: f.name, parents: f.parents, size: f.bytes ? String(f.bytes.length) : undefined, createdTime: String(f.n).padStart(8, '0') })) });
   }
   if (u.pathname === '/drive/v3/files' && opt.method === 'POST') {
     const b = JSON.parse(opt.body), id = 'F' + String(++seq).padStart(11, '0');
-    files.set(id, { folder: true, name: b.name, parents: b.parents || [], trashed: false });
+    files.set(id, { folder: true, name: b.name, parents: b.parents || [], trashed: false, n: ++seq });
     return json({ id });
   }
   if (u.pathname === '/upload/drive/v3/files' && opt.method === 'POST') {
@@ -42,13 +46,13 @@ globalThis.fetch = async (url, opt = {}) => {
     const meta = JSON.parse(parts[0].split('\r\n\r\n')[1].trim());
     const data = Buffer.from(parts[1].slice(parts[1].indexOf('\r\n\r\n') + 4).replace(/\r\n$/, ''), 'latin1');
     const id = 'P' + String(++seq).padStart(11, '0');
-    files.set(id, { folder: false, name: meta.name, parents: meta.parents, bytes: data, trashed: false });
+    files.set(id, { folder: false, name: meta.name, parents: meta.parents, bytes: data, trashed: false, n: ++seq });
     return json({ id, size: String(data.length) });
   }
   if (m && !files.has(m[1])) return json({ error: 'nf' }, 404);
   if (m && u.searchParams.get('alt') === 'media') return new Response(files.get(m[1]).bytes, { status: 200 });
   if (m && (opt.method || 'GET') === 'GET') return json({ id: m[1], name: files.get(m[1]).name, trashed: files.get(m[1]).trashed });
-  if (m && opt.method === 'PATCH') { Object.assign(files.get(m[1]), JSON.parse(opt.body)); return json({ id: m[1] }); }
+  if (m && opt.method === 'PATCH') { const f = files.get(m[1]), add = u.searchParams.get('addParents'), rem = u.searchParams.get('removeParents'); if (add) f.parents = [...f.parents.filter((x) => x !== rem), add]; Object.assign(f, JSON.parse(opt.body || '{}')); return json({ id: m[1] }); }
   return json({ error: 'unknown ' + u.pathname }, 400);
 };
 
@@ -147,6 +151,33 @@ r = await call('/drive/trash', 'uidA', { method: 'POST', body: JSON.stringify({ 
 log((await r.json()).trashed === 0, '없는 글은 아무것도 안 함');
 r = await call('/drive/trash', 'uidA', { method: 'POST', body: JSON.stringify({ post: '../x' }) });
 log(r.status === 400, '이상한 글 번호는 거절');
+
+
+// ---- 같은 현장 폴더가 둘 생기던 문제 ----
+const folderCount = (name, parent) => [...files.values()].filter((f) => f.folder && !f.trashed && f.name === name && (!parent || f.parents[0] === parent)).length;
+await Promise.all([1, 2, 3, 4, 5, 6].map((i) => call('/drive/upload?site=' + encodeURIComponent('동시현장') + '&day=2027-02-01', 'uidB', { method: 'POST', body: jpeg(1000 + i, i) })));
+log(folderCount('동시현장') === 1 && folderCount('2027-02-01') === 1, '사진 6장을 동시에 올려도 현장 폴더·날짜 폴더가 하나씩만 생김');
+const raceRoot = da.root;
+const pre = 'F' + String(++seq).padStart(11, '0'); files.set(pre, { folder: true, name: '경합현장', parents: [raceRoot], trashed: false, n: ++seq });
+fake.staleOnce = true;
+r = await call('/drive/upload?site=' + encodeURIComponent('경합현장') + '&day=2027-02-02', 'uidC', { method: 'POST', body: jpeg(1500, 9) });
+const rj = await r.json();
+log(r.status === 200 && folderCount('경합현장') === 1 && files.get(files.get(rj.id).parents[0]).parents[0] === pre, '다른 요청이 같은 폴더를 거의 동시에 만들었어도 먼저 만든 폴더를 쓰고 내가 만든 건 지움 (현장 폴더 1개)');
+
+// ---- 이미 생긴 중복 폴더 합치기 ----
+const mkF = (name, parent) => { const id = 'F' + String(++seq).padStart(11, '0'); files.set(id, { folder: true, name, parents: [parent], trashed: false, n: ++seq }); return id; };
+const mkP = (parent, byte) => { const id = 'P' + String(++seq).padStart(11, '0'); files.set(id, { folder: false, name: 'x' + byte + '.jpg', parents: [parent], bytes: Buffer.alloc(900, byte), trashed: false, n: ++seq }); return id; };
+const t1 = mkF('중복현장', da.root), t2 = mkF('중복현장', da.root), e1 = mkF('2027-03-01', t1), e2 = mkF('2027-03-01', t2), e3 = mkF('2027-03-02', t2);
+const q1 = mkP(e1, 1), q2 = mkP(e2, 2), q3 = mkP(e3, 3);
+r = await call('/drive/info', 'uidA'); const inf2 = await r.json();
+log(inf2.dups === 1, `관리자 연결 정보에 중복 폴더 수가 보임 (${inf2.dups}개)`);
+r = await call('/drive/tidy', 'uidB', { method: 'POST' }); log(r.status === 403, '일반 회원은 폴더 정리를 못 함');
+r = await call('/drive/tidy', 'uidA', { method: 'POST' }); const tj = await r.json();
+const sOk = [...files.entries()].filter(([, f]) => f.folder && !f.trashed && f.name === '중복현장').map(([id]) => id), dOk = [...files.entries()].filter(([, f]) => f.folder && !f.trashed && f.name === '2027-03-01');
+log(r.status === 200 && sOk.length === 1 && sOk[0] === t1 && dOk.length === 1, '중복 합치기: 현장 폴더 1개·날짜 폴더 1개로');
+log(files.get(q1).parents[0] === e1 && files.get(q2).parents[0] === e1 && files.get(files.get(q3).parents[0]).name === '2027-03-02' && files.get(files.get(q3).parents[0]).parents[0] === t1 && !files.get(q1).trashed && !files.get(q2).trashed && !files.get(q3).trashed, '사진은 지워지지 않고 먼저 만든 폴더로 모임 (사진 번호가 그대로라 Band 글의 사진은 계속 보임)');
+log(files.get(t2).trashed && files.get(e2).trashed && tj.trashed >= 2 && tj.moved >= 2, `남은 빈 중복 폴더는 휴지통으로 (옮긴 것 ${tj.moved}, 휴지통 ${tj.trashed})`);
+r = await call('/drive/info', 'uidA'); log((await r.json()).dups === 0, '합친 뒤 중복 폴더 0개');
 
 console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과');
 process.exit(fails ? 1 : 0);

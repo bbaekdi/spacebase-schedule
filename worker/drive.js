@@ -11,6 +11,7 @@
 //   POST /drive/upload?site=&day= (회원) 줄인 JPEG 한 장 저장 → {id, size}
 //   GET  /drive/photo/<id>        (회원) 사진 보기
 //   POST /drive/trash {post}      (글쓴이·관리자) 그 글의 사진을 드라이브 휴지통으로
+//   POST /drive/tidy              (관리자) 중복 폴더 합치기
 //   GET  /drive/info              (관리자) 연결된 구글 계정·"Band 사진" 폴더·올라간 사진 수·평균 크기 (드라이브에서 바로 읽음)
 
 import { db, authUid } from './push.js';
@@ -51,21 +52,71 @@ const gfetch = async (env, path, opt = {}) => {
 
 // ---------- 폴더: Band 사진 / 현장이름 / 날짜 ----------
 const safeName = (s, fb) => String(s || '').replace(/[\u0000-\u001f\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || fb;
-async function ensureFolder(env, name, parent) {
-  const key = parent + '/' + name;
-  if (folders.has(key)) return folders.get(key);
-  const q = `name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and '${parent}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-  const r = await gfetch(env, '/drive/v3/files?fields=files(id)&pageSize=1&q=' + encodeURIComponent(q));
+const qs = (v) => v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+const FOLDER = "mimeType='application/vnd.google-apps.folder'";
+// 사진을 여러 장 동시에 올리면 폴더를 서로 못 보고 둘 다 새로 만들어서 같은 이름 폴더가 두 개 생기던 문제를 막는다:
+// (1) 같은 폴더를 동시에 부르면 한 번만 만들고 결과를 같이 쓴다  (2) 만든 뒤 같은 이름이 둘 이상이면 먼저 만든 폴더를 쓰고 내가 만든 것은 지운다
+const folderPending = new Map();
+async function listNamed(env, name, parent) {
+  const q = `name='${qs(name)}' and '${parent}' in parents and ${FOLDER} and trashed=false`;
+  const r = await gfetch(env, '/drive/v3/files?' + new URLSearchParams({ q, orderBy: 'createdTime', pageSize: '10', fields: 'files(id,createdTime)' }));
   if (!r.ok) throw new Error('drive list ' + r.status);
-  let id = ((await r.json()).files || [])[0];
-  id = id && id.id;
-  if (!id) {
-    const c = await gfetch(env, '/drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: [parent] }) });
-    if (!c.ok) throw new Error('drive mkdir ' + c.status);
-    id = (await c.json()).id;
+  return (await r.json()).files || [];
+}
+async function makeFolder(env, name, parent) {
+  let L = await listNamed(env, name, parent);
+  if (L[0]) return L[0].id;
+  const c = await gfetch(env, '/drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: [parent] }) });
+  if (!c.ok) throw new Error('drive mkdir ' + c.status);
+  const id = (await c.json()).id;
+  L = await listNamed(env, name, parent).catch(() => []);
+  if (L.length > 1 && L[0].id !== id) { // 거의 동시에 다른 요청도 만들었음 → 먼저 만든 것을 쓰고 내 것은 휴지통으로
+    await gfetch(env, '/drive/v3/files/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }).catch(() => {});
+    return L[0].id;
   }
-  folders.set(key, id);
   return id;
+}
+function ensureFolder(env, name, parent) {
+  const key = parent + '/' + name;
+  if (folders.has(key)) return Promise.resolve(folders.get(key));
+  if (folderPending.has(key)) return folderPending.get(key);
+  const pr = makeFolder(env, name, parent).then((id) => { folders.set(key, id); return id; }).finally(() => folderPending.delete(key));
+  folderPending.set(key, pr);
+  return pr;
+}
+// 이미 생긴 중복 폴더 합치기: 같은 위치의 같은 이름 폴더가 여럿이면 먼저 만든 것에 내용을 옮기고(파일 번호는 그대로라 Band 글의 사진은 계속 보임) 나머지는 휴지통으로
+async function tidyFolders(env, root) {
+  let moved = 0, trashed = 0;
+  const jh = { 'Content-Type': 'application/json' };
+  async function walk(parent, depth) {
+    const r = await gfetch(env, '/drive/v3/files?' + new URLSearchParams({ q: `'${parent}' in parents and ${FOLDER} and trashed=false`, orderBy: 'createdTime', pageSize: '1000', fields: 'files(id,name)' }));
+    if (!r.ok) throw new Error('drive list ' + r.status);
+    const by = new Map();
+    ((await r.json()).files || []).forEach((f) => { if (!by.has(f.name)) by.set(f.name, []); by.get(f.name).push(f); });
+    for (const g of by.values()) {
+      for (const dup of g.slice(1)) {
+        const cr = await gfetch(env, '/drive/v3/files?' + new URLSearchParams({ q: `'${dup.id}' in parents and trashed=false`, pageSize: '1000', fields: 'files(id)' }));
+        for (const c of cr.ok ? (await cr.json()).files || [] : []) {
+          const mv = await gfetch(env, `/drive/v3/files/${c.id}?addParents=${g[0].id}&removeParents=${dup.id}&fields=id`, { method: 'PATCH', headers: jh, body: '{}' });
+          if (mv.ok) moved++;
+        }
+        const t = await gfetch(env, '/drive/v3/files/' + dup.id, { method: 'PATCH', headers: jh, body: JSON.stringify({ trashed: true }) });
+        if (t.ok) trashed++;
+      }
+      if (depth < 3) await walk(g[0].id, depth + 1);
+    }
+  }
+  await walk(root, 0);
+  folders.clear();
+  return { moved, trashed };
+}
+// 중복 폴더 수 (같은 위치·같은 이름이 둘 이상인 폴더의 여분)
+async function countDupFolders(env) {
+  const r = await gfetch(env, '/drive/v3/files?' + new URLSearchParams({ q: `${FOLDER} and trashed=false`, pageSize: '1000', fields: 'files(id,name,parents)' }));
+  if (!r.ok) return 0;
+  const by = new Map();
+  ((await r.json()).files || []).forEach((f) => { const k = ((f.parents || [])[0] || '') + '/' + f.name; by.set(k, (by.get(k) || 0) + 1); });
+  return [...by.values()].reduce((n, c) => n + Math.max(0, c - 1), 0);
 }
 
 // ---------- 로그인·회원 확인 ----------
@@ -158,8 +209,15 @@ export async function drive(req, env, url, reply) {
       const lr = await gfetch(env, '/drive/v3/files?' + lq);
       const files = lr.ok ? (await lr.json()).files || [] : [];
       const total = files.reduce((n, f) => n + (+f.size || 0), 0);
-      return reply(JSON.stringify({ email: (ab.user && ab.user.emailAddress) || '', root: auth.root, rootName: root && root.name || '', rootOk: !!(root && !root.trashed), count: files.length, total, recent: files.slice(0, 5).map((f) => ({ name: f.name, size: +f.size || 0, at: f.createdTime })) }), 200, 'application/json');
+      const dups = await countDupFolders(env).catch(() => 0);
+      return reply(JSON.stringify({ email: (ab.user && ab.user.emailAddress) || '', dups, root: auth.root, rootName: root && root.name || '', rootOk: !!(root && !root.trashed), count: files.length, total, recent: files.slice(0, 5).map((f) => ({ name: f.name, size: +f.size || 0, at: f.createdTime })) }), 200, 'application/json');
     } catch (e) { return fail(e); }
+  }
+
+  if (p === '/drive/tidy') {
+    if (req.method !== 'POST') return reply('POST only', 405);
+    if (!w.admin) return reply('관리자만 할 수 있어요.', 403);
+    try { return reply(JSON.stringify(await tidyFolders(env, auth.root)), 200, 'application/json'); } catch (e) { return fail(e); }
   }
 
   if (p === '/drive/upload') {
