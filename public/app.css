@@ -144,6 +144,9 @@ button.link.danger { color: #c33; }
 .mi-d { flex: 0 0 auto; box-sizing: border-box; width: 6.8em; text-align: center; border: 1px solid #cfcab8; border-radius: 5px; background: #f7f6f2; font: inherit; font-size: 12px; line-height: 1.4; padding: 2px 6px; cursor: pointer; white-space: nowrap; margin-top: 2px; color: #000; }
 .mi-d.empty { color: #999; background: #fff; border-style: dashed; }
 .mlist .mi-t { width: auto; border: 0; resize: none; font: inherit; line-height: 1.7; padding: 0 4px; outline: none; overflow: hidden; background: transparent; field-sizing: content; min-width: 8em; max-width: 24em; }
+/* 화면: 한 문장이 다음 줄·다음 칸으로 넘어가지 않게 (글 길이만큼 칸이 늘고, 칸보다 길면 옆으로 밀어서 봄). 인쇄는 한 장에 맞추려고 예전처럼 줄바꿈 */
+body:not(.printing) .mlist .mi-t { white-space: pre; max-width: none; }
+body:not(.printing) .mlist { overflow-x: auto; }
 .mlist .mi-t:focus { background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
 .mi-x { flex: 0 0 auto; border: 0; background: transparent; color: #999; cursor: pointer; font-size: 12px; opacity: 0; padding: 2px 3px; margin-top: 2px; }
 .mi:hover .mi-x, .mi:focus-within .mi-x { opacity: 1; }
