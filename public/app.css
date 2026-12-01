@@ -304,8 +304,8 @@ body.printing .thisweek-box { border-width: 3.5px; }
 body.printing .members-head .tool, body.printing .m-add, body.printing .mteam .tool, body.printing .ranks-edit { display: none !important; }
 body.printing .m-rank { appearance: none; -webkit-appearance: none; padding: 0; margin: 0 3px; }
 body.printing .mrow { height: 16px; font-size: 11px; }
-/* 인쇄: 한 팀 구성원이 많으면 8명씩 옆으로 나눠 한 장에 들어가게 */
-body.printing .mrows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(8, auto); column-gap: 28px; justify-content: start; }
+/* 한 팀 구성원이 많으면 5명씩 옆으로 이어서 적음 (화면·인쇄 모두, 아래로 길어지지 않게) */
+.mrows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); column-gap: 28px; justify-content: start; }
 body.printing .mt-name { font-size: 11px; }
 body.printing .members-head .memo-title { font-size: 13px; }
 @media print { .members-head .tool, .m-add, .mteam .tool, .ranks-edit { display: none !important; } .m-rank { appearance: none; -webkit-appearance: none; } }

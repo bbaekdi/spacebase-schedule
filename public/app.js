@@ -468,9 +468,10 @@
 
     // 인쇄할 때는 엑셀 원본(A4 가로 1장)과 같은 칸 비율로 좁혀서 글씨가 작아지지 않게 한다
     const printing = document.body.classList.contains('printing');
-    const dayW = printing ? 34 : 53; // 화면: 글씨 0.5pt 키운 만큼(약 5%) 칸도 키움
-    const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57] : [84, 67, 179, 84, 97, 177, 67, 67];
-    const noteW = printing ? 80 : 126;
+    const K = printing ? printK : 1; // 인쇄: 종이가 옆으로 남으면 칸 너비를 이만큼 넓혀 종이를 꽉 채움 (fitPrint 가 정함)
+    const dayW = printing ? Math.round(34 * K) : 53; // 화면: 글씨 0.5pt 키운 만큼(약 5%) 칸도 키움
+    const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57].map((x) => Math.round(x * K)) : [84, 67, 179, 84, 97, 177, 67, 67];
+    const noteW = printing ? Math.round(80 * K) : 126;
     const tableW = cols.reduce((a, b) => a + b, 0) + days.length * dayW + noteW;
     $('#sheet').style.width = tableW + 'px'; // 표가 화면에 맞춰 줄어들지 않게 고정
     $('#sheetTitle').style.width = tableW + 'px'; // 제목은 표 가운데에
@@ -1393,6 +1394,7 @@
   $('#thisWeek').addEventListener('click', () => { focusMonday = mondayOf(new Date()); closePop(); renderSheet(); });
   $('#printBtn').addEventListener('click', () => (window.sbDesktop ? window.sbDesktop.printPreview() : window.print()));
   // A4 가로 한 장에 맞게 자동 축소
+  let printK = 1;
   function fitPrint() {
     const pageW = 1066, pageH = 718; // A4 가로(여백 제외)를 화면 픽셀로 환산한 값에서 약 3% 여유 (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
     document.body.classList.add('printing');
@@ -1401,20 +1403,29 @@
     document.body.style.zoom = 1;
     const page = $('.page');
     page.style.zoom = ''; screenZoom = 1;
-    page.style.minHeight = '';
-    if (db) renderSheet(); // 인쇄용 칸 너비로 다시 그림
-    page.style.width = $('#sheet').offsetWidth + 'px'; // 메모 등도 표 너비에 맞춤
-    document.querySelectorAll('textarea[data-memo], textarea[data-team]').forEach(autoGrow);
-    const w = Math.max($('#sheet').scrollWidth, page.scrollWidth);
-    const h = page.scrollHeight;
+    page.style.minHeight = ''; page.style.height = ''; page.style.overflow = '';
+    const measure = () => {
+      if (db) renderSheet(); // 인쇄용 칸 너비로 다시 그림
+      page.style.width = $('#sheet').offsetWidth + 'px'; // 메모 등도 표 너비에 맞춤
+      document.querySelectorAll('textarea[data-memo], textarea[data-team]').forEach(autoGrow);
+      return [Math.max($('#sheet').scrollWidth, page.scrollWidth), page.scrollHeight];
+    };
+    printK = 1;
+    let [w, h] = measure();
+    if (w * (pageH / h) < pageW * 0.98) { // 높이에 맞추면 종이 오른쪽이 비는 경우: 칸 너비를 넓혀 가로도 꽉 채움 (글씨 크기는 그대로)
+      printK = Math.min(1.7, pageW / (w * (pageH / h)));
+      [w, h] = measure();
+      if (w * (pageH / h) < pageW * 0.98 && printK < 1.7) { printK = Math.min(1.7, printK * pageW / (w * (pageH / h))); [w, h] = measure(); }
+    }
     const z = Math.min(pageW / w, pageH / h, 1);
     document.body.style.zoom = z;
-    page.style.minHeight = Math.floor(pageH / z) - 6 + 'px'; // 바닥글을 엑셀처럼 종이 맨 아래에
+    // 바닥글을 엑셀처럼 종이 맨 아래에. 높이를 고정하고 넘치는 부분은 자르지 않고(맞춤 계산이 이미 한 장) 2쪽이 생기지 않게 막는다
+    page.style.height = Math.ceil(Math.max(h, pageH / z)) + 'px'; page.style.overflow = 'hidden';
     placeThisWeekBox();
   }
   function unfitPrint() {
     document.body.classList.remove('printing'); document.body.style.zoom = ''; renderLists();
-    const page = $('.page'); page.style.width = ''; page.style.minHeight = '';
+    const page = $('.page'); page.style.width = ''; page.style.minHeight = ''; page.style.height = ''; page.style.overflow = ''; printK = 1;
     if (db) renderSheet();
     document.querySelectorAll('textarea[data-memo], textarea[data-team]').forEach(autoGrow);
     placeThisWeekBox();
