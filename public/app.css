@@ -225,7 +225,7 @@ body.printing .mlist .mi-t { width: auto !important; }
   @page { size: A4 landscape; margin: 7mm; }
   .toolbar, .row-tools, .add-group, .pop, .ctx, .toast, .peer { display: none !important; }
   /* 인쇄에는 표 영역(.page)만 나가게: 보이지 않는 팝업 등이 쪽 아래로 삐져나가 빈 2쪽을 만들지 않도록 */
-  body > *:not(.page):not(script):not(style) { display: none !important; }
+  body > *:not(.page):not(#printBox):not(script):not(style) { display: none !important; }
   html, body { background: #fff; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
