@@ -388,7 +388,7 @@
   }
 
   const measureCtx = document.createElement('canvas').getContext('2d');
-  const SCREEN_TXT = 12; // 화면 날짜칸 글씨 크기(px) = 9pt (칸은 53px 로 키운 그대로)
+  const SCREEN_TXT = 12.67; // 화면 날짜칸 글씨 크기(px) = 9pt (칸은 53px 로 키운 그대로)
   function textWidth(t) {
     measureCtx.font = `12px ${getComputedStyle(document.body).fontFamily}`;
     return measureCtx.measureText(t).width + 4;
@@ -469,9 +469,9 @@
     // 인쇄할 때는 엑셀 원본(A4 가로 1장)과 같은 칸 비율로 좁혀서 글씨가 작아지지 않게 한다
     const printing = document.body.classList.contains('printing');
     const K = printing ? printK : 1; // 인쇄: 종이가 옆으로 남으면 칸 너비를 이만큼 넓혀 종이를 꽉 채움 (fitPrint 가 정함)
-    const dayW = printing ? Math.round(34 * K) : 53; // 화면: 글씨 0.5pt 키운 만큼(약 5%) 칸도 키움
-    const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57].map((x) => Math.round(x * K)) : [84, 67, 179, 84, 97, 177, 67, 67];
-    const noteW = printing ? Math.round(80 * K) : 126;
+    const dayW = printing ? Math.round(34 * K) : 56; // 화면: 글씨 0.5pt 키운 만큼(약 5%) 칸도 키움
+    const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57].map((x) => Math.round(x * K)) : [88, 70, 188, 88, 102, 186, 70, 70];
+    const noteW = printing ? Math.round(80 * K) : 132;
     const tableW = cols.reduce((a, b) => a + b, 0) + days.length * dayW + noteW;
     $('#sheet').style.width = tableW + 'px'; // 표가 화면에 맞춰 줄어들지 않게 고정
     $('#sheetTitle').style.width = tableW + 'px'; // 제목은 표 가운데에

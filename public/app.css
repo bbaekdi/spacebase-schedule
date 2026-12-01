@@ -9,7 +9,7 @@
   --sel: #e0a52a;       /* 선택 테두리 (회사 BI 노랑) */
   --red: #ff0000;
   --day-w: 46px;
-  --row-h: 27.5px;
+  --row-h: 28.9px;
   --font: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 * { box-sizing: border-box; }
@@ -71,7 +71,7 @@ body.printing.has-wsbottom { padding-bottom: 0 !important; } @media print { body
 /* ---------- 시트 ---------- */
 .page { padding: 18px 16px 60px 16px; }
 .sheet-wrap { position: relative; overflow-x: auto; overflow-y: visible; padding-bottom: 4px; }
-.sheet { border-collapse: collapse; table-layout: fixed; font-size: 13px; } /* 화면 글씨: 9.75pt (칸 크기는 키운 그대로, 글씨만 원래 크기 — 여유 있게) */
+.sheet { border-collapse: collapse; table-layout: fixed; font-size: 13.67px; } /* 화면 글씨: 10.25pt (9.75pt 에서 0.5pt 키움, 칸도 같은 비율로 키움) */
 .sheet td, .sheet th { border: 1px solid var(--grid); padding: 0; height: var(--row-h); white-space: nowrap; text-align: center; vertical-align: middle; }
 .sheet th { background: var(--head); font-weight: 700; }
 .sheet th.day { background: var(--dayhead); font-weight: 700; }
@@ -103,7 +103,7 @@ body.printing.has-wsbottom { padding-bottom: 0 !important; } @media print { body
 .sheet td.d.we { background: var(--weekend); }
 .sheet td.d .txt {
   position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
-  white-space: nowrap; overflow: hidden; pointer-events: none; z-index: 2; line-height: 1; font-size: 12px;
+  white-space: nowrap; overflow: hidden; pointer-events: none; z-index: 2; line-height: 1; font-size: 12.67px;
 }
 .sheet td.d .txt.l { justify-content: flex-start; padding-left: 3px; }
 /* 옆 칸으로 넘친 글자를 눌러도 글자 주인 칸이 선택되게 (빈 부분은 그 칸 그대로) */
@@ -284,7 +284,11 @@ body.printing { --grid-light: #8c8c8c; }
 body.printing .thisweek-box { border-width: 3.5px; }
 
 /* ---------- 구성원 ---------- */
-.members { width: 100%; }
+.members { flex: 1 1 560px; min-width: 0; }
+.notice-box { flex: 0 0 280px; }
+.notice-box .memo-title small { font-size: 11px; font-weight: 400; color: #888; margin-left: 6px; }
+.notice-box textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; border: 1px solid #bbb; resize: none; font: inherit; line-height: 1.6; padding: 6px 8px; outline: none; background: #fffdf5; color: #000; }
+.notice-box textarea:focus { box-shadow: inset 0 0 0 1px var(--sel); }
 .members-head { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
 .members-head .memo-title { margin: 0; }
 .ranks-edit { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 12px; color: #555; flex-wrap: wrap; }
@@ -354,8 +358,8 @@ body.printing .sheet tbody tr.spacer:last-child td { --sb: var(--pl); --cb: #000
 body.printing .memo, body.printing .memo-cols { position: relative; }
 body.printing .memo-cols { border-top: 0; }
 body.printing .memo-cols .mlist + .mlist, body.printing .memo textarea.memo-notice { border: 0; }
-@media print { .memo textarea.memo-notice { display: none !important; } }
-body.printing .memo textarea.memo-notice { display: none !important; } /* 공지사항은 나만 보는 메모라 인쇄에는 안 나옴 */
+@media print { .notice-box { display: none !important; } }
+body.printing .notice-box { display: none !important; } /* 공지사항은 나만 보는 메모라 인쇄에는 안 나옴 */
 body.printing .memo-cols::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo-cols::after { content: ''; position: absolute; top: calc(var(--pl) / 2); bottom: 0; left: var(--lw, 40%); width: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
