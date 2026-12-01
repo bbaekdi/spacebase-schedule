@@ -13,6 +13,7 @@
 //   GET  /drive/photo/<id>        (회원) 사진 보기
 //   GET  /drive/doc/<id>          (회원) 엑셀 파일 받기
 //   POST /drive/trash {post}      (글쓴이·관리자) 그 글의 사진을 드라이브 휴지통으로
+//   POST /drive/trash-files {post, ids}  (글쓴이·관리자) 글 고치기에서 뺀 사진·엑셀만 휴지통으로
 //   POST /drive/tidy              (관리자) 중복 폴더 합치기
 //   GET  /drive/info              (관리자) 연결된 구글 계정·"Band 사진" 폴더·올라간 사진 수·평균 크기 (드라이브에서 바로 읽음)
 
@@ -305,6 +306,27 @@ export async function drive(req, env, url, reply) {
     if (!w.admin && v.uid !== w.uid) return reply('글쓴이나 관리자만 할 수 있어요.', 403);
     const listOf = (a) => (Array.isArray(a) ? a : Object.values(a || {}));
     const ids = [...listOf(v.photos), ...listOf(v.docs)].map((x) => x && x.id).filter((x) => /^[A-Za-z0-9_-]{10,80}$/.test(x || ''));
+    let n = 0;
+    try {
+      for (const id of ids) {
+        const r = await gfetch(env, '/drive/v3/files/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+        if (r.ok) n++;
+      }
+    } catch (e) { return fail(e); }
+    return reply(JSON.stringify({ trashed: n }), 200, 'application/json');
+  }
+  // 글 고치기에서 뺀 사진·엑셀만 드라이브 휴지통으로 (그 글에 들어 있는 파일 번호만 가능)
+  if (p === '/drive/trash-files') {
+    if (req.method !== 'POST') return reply('POST only', 405);
+    let post, want;
+    try { const j = await req.json(); post = String(j.post || ''); want = Array.isArray(j.ids) ? j.ids.slice(0, 50).map(String) : []; } catch { return reply('bad request', 400); }
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(post)) return reply('bad request', 400);
+    const v = await db(env, 'board/posts/' + post);
+    if (!v) return reply(JSON.stringify({ trashed: 0 }), 200, 'application/json');
+    if (!w.admin && v.uid !== w.uid) return reply('글쓴이나 관리자만 할 수 있어요.', 403);
+    const listOf = (a) => (Array.isArray(a) ? a : Object.values(a || {}));
+    const own = new Set([...listOf(v.photos), ...listOf(v.docs)].map((x) => x && x.id));
+    const ids = want.filter((x) => own.has(x) && /^[A-Za-z0-9_-]{10,80}$/.test(x));
     let n = 0;
     try {
       for (const id of ids) {

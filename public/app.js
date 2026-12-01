@@ -478,25 +478,28 @@
     $('#sheet').style.width = tableW + 'px'; // 표가 화면에 맞춰 줄어들지 않게 고정
     $('#sheetTitle').style.width = tableW + 'px'; // 제목은 표 가운데에
     $('#pageFoot').style.width = tableW + 'px';
-    let h = '<colgroup>' + cols.map((w, i) => `<col style="width:${w}px${hideL.includes(i) ? ';visibility:collapse' : ''}">`).join('') + days.map((d, i) => `<col style="width:${dayW}px${phone && (i < 7 || i > 13) ? ';visibility:collapse' : ''}">`).join('') + `<col style="width:${noteW}px${phone ? ';visibility:collapse' : ''}"></colgroup>`;
+    // 휴대폰(특히 아이폰 사파리)은 표 칸을 'collapse' 로 숨기는 걸 못 알아듣기 때문에, 숨길 칸은 아예 만들지 않는다 (날짜 칸의 번호 data-c 는 그대로)
+    const dayOn = (i) => !phone || (i >= 7 && i <= 13), dvis = days.map((d, i) => i).filter(dayOn);
+    let h = '<colgroup>' + cols.map((w, i) => (hideL.includes(i) ? '' : `<col style="width:${w}px">`)).join('') + dvis.map(() => `<col style="width:${dayW}px">`).join('') + (phone ? '' : `<col style="width:${noteW}px">`) + '</colgroup>';
 
     // 헤더 3줄
     const months = [];
-    days.forEach((d) => {
+    dvis.map((i) => days[i]).forEach((d) => {
       const m = d.getMonth() + 1;
       if (months.length && months[months.length - 1].m === m) months[months.length - 1].n++;
       else months.push({ m, n: 1 });
     });
     h += '<thead><tr class="head-1">';
-    h += '<th rowspan="3" colspan="2">구&nbsp;&nbsp;&nbsp;분</th><th rowspan="3">PROJECT</th><th rowspan="3">면적<br>(py)</th><th rowspan="3">공사금액<br>(천원)</th><th rowspan="3">공사기간/진행업무<br>(예정)</th><th colspan="2">담 당 자</th>';
+    h += '<th rowspan="3" colspan="2">구&nbsp;&nbsp;&nbsp;분</th><th rowspan="3">PROJECT</th>' + (phone ? '' : '<th rowspan="3">면적<br>(py)</th><th rowspan="3">공사금액<br>(천원)</th><th rowspan="3">공사기간/진행업무<br>(예정)</th>') + '<th colspan="2">담 당 자</th>';
     h += months.map((x) => `<th class="month" colspan="${x.n}">${x.m}월</th>`).join('');
-    h += '<th class="note-h">NOTE</th></tr><tr><th>설계</th><th>공사</th>';
-    h += days.map((d) => `<th class="day${redDay(d) ? ' red' : ''}"${holName(d) ? ` title="${holName(d)}"` : ''}>${d.getDate()}</th>`).join('');
-    h += '<th class="note-h"></th></tr><tr><th>M/S</th><th>M/S</th>';
-    h += days.map((d) => `<th class="day${redDay(d) ? ' red' : ''}"${holName(d) ? ` title="${holName(d)}"` : ''}>${WD[d.getDay()]}</th>`).join('');
-    h += '<th class="note-h"></th>';
+    h += (phone ? '' : '<th class="note-h">NOTE</th>') + '</tr><tr><th>설계</th><th>공사</th>';
+    h += dvis.map((i) => days[i]).map((d) => `<th class="day${redDay(d) ? ' red' : ''}"${holName(d) ? ` title="${holName(d)}"` : ''}>${d.getDate()}</th>`).join('');
+    h += (phone ? '' : '<th class="note-h"></th>') + '</tr><tr><th>M/S</th><th>M/S</th>';
+    h += dvis.map((i) => days[i]).map((d) => `<th class="day${redDay(d) ? ' red' : ''}"${holName(d) ? ` title="${holName(d)}"` : ''}>${WD[d.getDay()]}</th>`).join('');
+    h += phone ? '' : '<th class="note-h"></th>';
     h += '</tr></thead><tbody>';
-    const spacer = `<tr class="spacer"><td colspan="${8 + days.length}"></td><td class="keep"></td></tr>`;
+    const nVis = phone ? 5 + dvis.length : 8 + days.length;
+    const spacer = `<tr class="spacer"><td colspan="${nVis}"></td>${phone ? '' : '<td class="keep"></td>'}</tr>`;
     h += spacer;
 
     rowList = [];
@@ -504,7 +507,7 @@
     db.groups.forEach((g, gi) => {
       const ps = db.projects.filter((p) => p.groupId === g.id);
       if (!ps.length) {
-        h += `<tr data-group="${g.id}" class="empty-group"><td class="g" colspan="2"><input class="cell" data-key="g|${g.id}" value="${esc(g.name)}"></td><td colspan="${6 + days.length}" style="color:#888;font-size:12px;text-align:left;padding-left:8px">비어 있는 구분입니다. 오른쪽 클릭 또는 왼쪽 ＋ 로 행을 추가하세요.</td><td class="note"></td></tr>`;
+        h += `<tr data-group="${g.id}" class="empty-group"><td class="g" colspan="2"><input class="cell" data-key="g|${g.id}" value="${esc(g.name)}"></td><td colspan="${nVis - 2}" style="color:#888;font-size:12px;text-align:left;padding-left:8px">비어 있는 구분입니다. 오른쪽 클릭 또는 왼쪽 ＋ 로 행을 추가하세요.</td>${phone ? '' : '<td class="note"></td>'}</tr>`;
       }
       ps.forEach((p, i) => {
         const r = rowList.length;
@@ -514,9 +517,7 @@
         if (i === 0) h += `<td class="g" rowspan="${ps.length}" data-group="${g.id}"><input class="cell" data-key="g|${g.id}" value="${esc(g.name)}"></td>`;
         h += `<td class="info">${inp(p, 'type')}</td>`;
         h += `<td class="info">${inp(p, 'name', 'left')}</td>`;
-        h += `<td class="info">${inp(p, 'area')}</td>`;
-        h += `<td class="info">${inp(p, 'amount', 'right')}</td>`;
-        h += `<td class="info">${inp(p, 'period')}</td>`;
+        if (!phone) h += `<td class="info">${inp(p, 'area')}</td><td class="info">${inp(p, 'amount', 'right')}</td><td class="info">${inp(p, 'period')}</td>`;
         h += `<td class="info">${inp(p, 'design')}</td>`;
         h += `<td class="info">${inp(p, 'build')}</td>`;
         // 칸 텍스트가 옆 빈칸으로 넘쳐 보이게 (엑셀처럼)
@@ -524,6 +525,7 @@
         // 회색 구분이라도 공사기간이 적혀 있으면 그 기간의 날짜칸만 회색
         const range = g.shade ? periodRange(p.period, days[Math.floor(days.length / 2)]) : null;
         cells.forEach((cell, c) => {
+          if (!dayOn(c)) return;
           const d = days[c];
           const we = d.getDay() === 0 || d.getDay() === 6 || !!holName(d);
           const cat = cell.c && catOf(cell.c);
@@ -533,7 +535,7 @@
           if (cell.t) {
             let L = 0, R = 0;
             for (let j = c - 1; j >= 0 && !cells[j].t; j--) L++;
-            for (let j = c + 1; j < cells.length && !cells[j].t; j++) R++;
+            for (let j = c + 1; j < cells.length && !cells[j].t && (!phone || j <= 13); j++) R++;
             const tw = textWidth(cell.t);
             const need = Math.max(1, Math.ceil(tw * (printing ? 10.7 : SCREEN_TXT) / 12 / dayW));
             // 글자는 항상 자기 칸에서 시작한다. 앞(왼쪽) 날짜 칸으로는 넘치지 않고, 오른쪽 빈칸으로만 넘친다.
@@ -551,7 +553,7 @@
           }
           h += `<td class="d${we ? ' we' : ''}" data-r="${r}" data-c="${c}" style="${style}" title="${esc(cell.t || '')}${cat ? (cell.t ? ' · ' : '') + esc(cat.name) : ''}">${inner}</td>`;
         });
-        h += `<td class="note">${inp(p, 'note')}</td>`;
+        if (!phone) h += `<td class="note">${inp(p, 'note')}</td>`;
         h += '</tr>';
       });
       h += spacer;

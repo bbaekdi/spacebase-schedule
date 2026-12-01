@@ -449,7 +449,7 @@
   const MAX_DOCS = 10, MAX_DOC_BYTES = 10 * 1024 * 1024;
   const clearPicked = () => { picked.forEach((x) => x.url && URL.revokeObjectURL(x.url)); picked = []; docs = []; drawThumbs(); drawDocs(); };
   function drawDocs() {
-    $('#wDocs').innerHTML = docs.map((x) => `<div class="bd-doc ${x.state}" data-k="${x.key}">📎 <span>${esc(x.file.name)}</span><small>${kbs(x.file.size)}</small><button class="rm" type="button" data-rmdoc aria-label="이 파일 빼기">✕</button></div>`).join('');
+    $('#wDocs').innerHTML = docs.map((x) => `<div class="bd-doc ${x.state}" data-k="${x.key}">📎 <span>${esc(x.file ? x.file.name : x.n)}</span><small>${kbs(x.file ? x.file.size : x.s || 0)}</small><button class="rm" type="button" data-rmdoc aria-label="이 파일 빼기">✕</button></div>`).join('');
   }
   function pickDocs(files) {
     const err = [];
@@ -462,8 +462,9 @@
     $('#wErr').textContent = err.join(' '); drawDocs();
   }
   function drawThumbs() {
-    $('#wThumbs').innerHTML = picked.map((x) => `<div class="bd-th ${x.state}" data-k="${x.key}">${x.url ? `<img src="${x.url}" alt="">` : ''}${x.blob ? `<span class="kb">${Math.round(x.blob.size / 1024)}KB</span>` : ''}<button class="rm" type="button" data-rm aria-label="이 사진 빼기">✕</button></div>`).join('');
+    $('#wThumbs').innerHTML = picked.map((x) => `<div class="bd-th ${x.state}" data-k="${x.key}">${x.url ? `<img src="${x.url}" alt="">` : x.state === 'old' ? `<img data-ph="${esc(x.id)}" alt="">` : ''}${x.blob || x.s ? `<span class="kb">${Math.round((x.blob ? x.blob.size : x.s) / 1024)}KB</span>` : ''}<button class="rm" type="button" data-rm aria-label="이 사진 빼기">✕</button></div>`).join('');
     $('#wPhNote').textContent = picked.length ? `사진 ${picked.length}장 (최대 ${MAX_PH}장)` : '';
+    hydrate($('#wThumbs'));
   }
   async function pickFiles(files) {
     const room = MAX_PH - picked.length;
@@ -484,7 +485,7 @@
   dW.addEventListener('close', clearPicked);
   // 줄인 사진을 하나씩 올림 (못 올린 것만 다시 시도, 글은 전부 올라간 뒤에 저장)
   async function uploadPicked(siteName) {
-    const todo = picked.filter((x) => x.state !== 'done'), n = picked.length;
+    const todo = picked.filter((x) => x.state !== 'done' && x.state !== 'old'), n = picked.length;
     let done = n - todo.length, bad = 0, why = '';
     const one = async (it) => {
       for (let t = 0; t < 2; t++) {
@@ -499,11 +500,11 @@
     const q = [...todo];
     await Promise.all([0, 1].map(async () => { while (q.length) { const it = q.shift(); await one(it); done++; $('#wSave').textContent = `사진 올리는 중 ${Math.min(done, n)}/${n}`; drawThumbs(); } }));
     if (bad) throw new Error(`사진 ${bad}장을 올리지 못했어요 (${why}). 다시 "올리기"를 누르면 못 올린 사진만 다시 올려요.`);
-    return picked.map((x) => ({ id: x.id, w: x.w, h: x.h, s: x.blob.size }));
+    return picked.map((x) => ({ id: x.id, w: x.w, h: x.h, s: x.blob ? x.blob.size : x.s }));
   }
   // 엑셀 파일을 하나씩 올림 (드라이브 "현장이름/문서" 폴더). 올라간 것은 다시 올리지 않음
   async function uploadDocs(siteName) {
-    const todo = docs.filter((x) => x.state !== 'done'); let done = docs.length - todo.length, why = '';
+    const todo = docs.filter((x) => x.state !== 'done' && x.state !== 'old'); let done = docs.length - todo.length, why = '';
     for (const it of todo) {
       $('#wSave').textContent = `엑셀 올리는 중 ${done + 1}/${docs.length}`;
       for (let t = 0; t < 2 && it.state !== 'done'; t++) {
@@ -516,10 +517,11 @@
       if (it.state !== 'done') throw new Error(`엑셀 "${it.file.name}" 을(를) 올리지 못했어요 (${why}). 다시 "올리기"를 누르면 못 올린 파일만 다시 올려요.`);
       done++;
     }
-    return docs.map((x) => ({ id: x.id, n: x.n, s: x.file.size }));
+    return docs.map((x) => ({ id: x.id, n: x.n, s: x.file ? x.file.size : x.s }));
   }
   function showPhotoBox(p) {
-    const on = driveReady && !p && ((fW.querySelector('input[name=cat]:checked') || {}).value) !== 'anon';
+    const has = !!p && (phList(p).length > 0 || docList(p).length > 0);
+    const on = (driveReady || has) && ((fW.querySelector('input[name=cat]:checked') || {}).value) !== 'anon' && !(p && p.cat === 'anon');
     $('#wPhotos').classList.toggle('hidden', !on);
   }
   let editing = null;
@@ -679,6 +681,11 @@
     fW.title.value = p ? p.title || '' : '';
     $('#wErr').textContent = '';
     clearPicked(); showPhotoBox(p);
+    if (p) { // 고칠 때: 올려 둔 사진·엑셀을 그대로 보여 주고 ✕ 로 뺄 수 있게
+      picked = phList(p).map((x) => ({ key: ++pickSeq, id: x.id, w: x.w, h: x.h, s: x.s, state: 'old' }));
+      docs = docList(p).map((x) => ({ key: ++pickSeq, id: x.id, n: x.n, s: x.s, state: 'old' }));
+      drawThumbs(); drawDocs();
+    }
     writeExtras();
     dW.showModal();
     setTimeout(() => { const first = fW.querySelector('#wExtra input:not([type=hidden]):not(.hidden), #wExtra select'); (useForm((fW.querySelector('input[name=cat]:checked') || {}).value) && first ? first : fW.text).focus(); }, 30);
@@ -852,12 +859,25 @@
     v.text = form ? compose(c, f, v.siteName) : fW.text.value.trim();
     v.title = c === 'notice' || c === 'request' ? fW.title.value.trim() || null : null;
     if ((c === 'notice' || c === 'request') && !v.title) return err('제목을 써 주세요.');
-    if (!v.text && !((picked.length || docs.length) && !editing)) return err('내용을 써 주세요.');
+    if (!v.text && !(picked.length || docs.length)) return err('내용을 써 주세요.');
     if (picked.some((x) => x.state === 'busy')) return err('사진을 줄이는 중이에요. 잠시 뒤에 다시 눌러 주세요.');
     $('#wSave').disabled = true;
     try {
       if (editing) {
         const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+        // 사진·엑셀: 새로 고른 것을 올리고, 뺀 것은 드라이브 휴지통으로 (글에서 먼저 빼지 않고 올리기부터 해서 실패해도 글은 그대로)
+        const oldPh = phList(editing), oldDc = docList(editing);
+        const phNow = picked.some((x) => x.state !== 'old') ? await uploadPicked(v.siteName) : picked.map((x) => ({ id: x.id, w: x.w, h: x.h, s: x.s }));
+        const dcNow = docs.some((x) => x.state !== 'old') ? await uploadDocs(v.siteName) : docs.map((x) => ({ id: x.id, n: x.n, s: x.s }));
+        const idsOf = (L) => L.map((x) => x.id).join(',');
+        const phChg = idsOf(phNow) !== idsOf(oldPh), dcChg = idsOf(dcNow) !== idsOf(oldDc);
+        const gone = [...oldPh, ...oldDc].map((x) => x.id).filter((id) => ![...phNow, ...dcNow].some((x) => x.id === id));
+        if (gone.length) {
+          const r = await fetch(`${API}/drive/trash-files`, { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'application/json' }, body: JSON.stringify({ post: editing.id, ids: gone }) });
+          if (!r.ok) throw new Error('드라이브에서 파일을 지우지 못했어요 (' + (await r.text()).slice(0, 60) + ')');
+        }
+        if (phChg) v.photos = phNow.length ? phNow.map((x) => { const o = { id: x.id }; ['w', 'h', 's'].forEach((k) => x[k] != null && (o[k] = x[k])); return o; }) : null;
+        if (dcChg) v.docs = dcNow.length ? dcNow.map((x) => { const o = { id: x.id, n: x.n }; if (x.s != null) o.s = x.s; return o; }) : null;
         if (Object.keys(v).some((k) => !same(editing[k], v[k]))) {
           if (c === 'as' && !editing.asState) v.asState = { status: 'new', by: me.name, at: Date.now() };
           if (c === 'request' && !editing.asState) v.asState = { status: 'new', by: me.name, at: Date.now() };

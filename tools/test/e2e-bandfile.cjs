@@ -9,7 +9,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   const SPACE = require('crypto').createHash('sha256').update('spacebase:testcode').digest('hex'), dotD = (n) => new Date(Date.now() + n * 864e5 + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '.');
   await put(`spaces/${SPACE}/data/groups`, [{ id: 'g1', name: 'PROJECT' }]);
   await put(`spaces/${SPACE}/data/projects`, [{ id: 'sbp1', groupId: 'g1', name: '테스트빌딩 3층 사무실', period: `${dotD(-10)}-${dotD(40)}` }]);
-  const br = await chromium.launch(); const errs = [], ups = [], downs = [];
+  const br = await chromium.launch(); const errs = [], ups = [], downs = [], trashed = [];
   const c = await br.newContext({ viewport: { width: 1280, height: 900 } });
   await c.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sbe_ext_later', String(Date.now())); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
   await c.addInitScript(() => { const oc = HTMLAnchorElement.prototype.click; window.__dl = []; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl.push(this.download); return oc.call(this); }; });
@@ -21,6 +21,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
     if (u.pathname === '/drive/status') return r.fulfill(J({ ready: true }));
     if (u.pathname === '/drive/upload-doc') { const n = u.searchParams.get('name'); ups.push({ site: u.searchParams.get('site'), name: n, size: (rq.postDataBuffer() || Buffer.alloc(0)).length }); return r.fulfill(J({ id: 'docid' + ups.length + 'abcdefg', size: 1234, name: n })); }
     if (/^\/drive\/doc\//.test(u.pathname)) { downs.push(u.pathname + u.search); return r.fulfill({ status: 200, headers: { ...cors, 'Content-Type': 'application/vnd.ms-excel' }, body: 'PK-fake' }); }
+    if (u.pathname === '/drive/trash-files') { trashed.push(JSON.parse(rq.postData() || '{}')); return r.fulfill(J({ trashed: 1 })); }
     return r.fulfill({ status: 503, headers: cors, body: 'test' });
   });
   const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
@@ -59,6 +60,31 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   const d = await dl;
   const dn = await p.evaluate(() => window.__dl); // (헤드리스 크롬은 한글 파일 이름을 'download' 로 바꿔 보여 줘서, 링크에 붙인 이름을 직접 확인)
   log(dn.length === 1 && dn[0] === '견적서.xlsx' && downs.length === 1 && /n=/.test(downs[0]), '눌러서 받기: 파일 이름 그대로 내려받음 (' + dn.join() + ')');
+  // ---- 글 고치기: 올려 둔 엑셀 보이기 · 빼기 · 새로 추가 ----
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  if (!(await p.locator('#dlgPost[open]').count())) await p.click('.bd-post');
+  await p.waitForSelector('#pBody [data-a=edit]'); await p.click('#pBody [data-a=edit]');
+  await p.waitForSelector('#dlgWrite[open] #wDocs .bd-doc');
+  log((await p.locator('#wDocs .bd-doc').count()) === 2 && await p.locator('#wPhotos').isVisible(), '수정 창에 올려 둔 엑셀 2개가 보임');
+  const firstId = post.docs[0].id, secondId = post.docs[1].id;
+  await p.locator('#wDocs .bd-doc').first().locator('[data-rmdoc]').click();
+  await p.setInputFiles('#wDoc', [{ name: '새견적.xlsx', mimeType: 'application/octet-stream', buffer: xlsx }]);
+  await p.click('#wSave'); await p.waitForSelector('#dlgWrite:not([open])', { state: 'attached', timeout: 10000 });
+  const post2 = Object.values((await get('board/posts')) || {}).find((x) => x.text === '견적서 올립니다');
+  log(ups.length === 3 && ups[2].name === '새견적.xlsx', '새 엑셀만 올라감');
+  log(trashed.length === 1 && trashed[0].ids.length === 1 && trashed[0].ids[0] === firstId, '뺀 엑셀만 드라이브 휴지통 요청: ' + JSON.stringify(trashed));
+  log(post2 && post2.docs.length === 2 && post2.docs[0].id === secondId && post2.docs[1].n === '새견적.xlsx' && !!post2.editedAt, '글에는 남긴 것 + 새 것만 저장됨');
+  // ---- 사진: 올려 둔 사진 보이기 · 빼기 ----
+  const pid = 'phototest1';
+  await put('board/posts/' + pid, { cat: 'photo', text: '사진 글', uid, name: '김테스트', at: Date.now() + 1000, site: null, siteName: '테스트빌딩 3층 사무실', commentCount: 0, photos: [{ id: 'photoidAAAAAA1', w: 10, h: 10, s: 2048 }, { id: 'photoidBBBBBB2', w: 10, h: 10, s: 2048 }, { id: 'photoidCCCCCC3', w: 10, h: 10, s: 2048 }] });
+  await p.waitForSelector('.bd-post:has-text("사진 글")'); await p.click('.bd-post:has-text("사진 글")');
+  await p.waitForSelector('#pBody [data-a=edit]'); await p.click('#pBody [data-a=edit]');
+  await p.waitForSelector('#dlgWrite[open] #wThumbs .bd-th');
+  log((await p.locator('#wThumbs .bd-th').count()) === 3, '수정 창에 올려 둔 사진 3장이 보임');
+  await p.locator('#wThumbs .bd-th').nth(1).locator('[data-rm]').click();
+  await p.click('#wSave'); await p.waitForSelector('#dlgWrite:not([open])', { state: 'attached', timeout: 10000 });
+  const post3 = await get('board/posts/' + pid);
+  log(trashed.length === 2 && trashed[1].ids.join() === 'photoidBBBBBB2' && post3.photos.length === 2 && post3.photos[1].id === 'photoidCCCCCC3', '뺀 사진만 휴지통 요청 + 글에는 2장 남음');
   log(errs.length === 0, '페이지 오류: ' + (errs.join(' | ') || '없음'));
   await br.close(); console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('시험 중단:', e.message); process.exit(1); });
