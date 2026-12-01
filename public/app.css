@@ -155,10 +155,14 @@ button.link.danger { color: #c33; }
 .mi-pop input { font: inherit; padding: 4px 6px; border: 1px solid #bbb; }
 .mi-pop-b { display: flex; justify-content: space-between; gap: 8px; }
 .mi-pop-b button { border: 0; background: transparent; font: inherit; cursor: pointer; color: #1a56b8; padding: 2px 0; }
-@media (max-width: 720px) { body:not(.printing) .memo-cols { grid-template-columns: minmax(0, 1fr); } body:not(.printing) .memo-cols .mlist + .mlist { border-left: 0; border-top: 1px solid #000; } .ml-grid { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; } .mlist .mi-t { max-width: none; } }
+@media (max-width: 720px) { body:not(.printing) .etc-row { grid-template-columns: minmax(0, 1fr); gap: 10px 0; } body:not(.printing) .memo-cols { grid-template-columns: minmax(0, 1fr); } body:not(.printing) .memo-cols .mlist + .mlist { border-left: 0; border-top: 1px solid #000; } .ml-grid { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; } .mlist .mi-t { max-width: none; } }
 .memo-flow:focus { outline: none; background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
 .etc-memo .memo-flow { border: 1px solid #000; min-height: 90px; }
 .etc-memo .etc-list { border: 1px solid #000; min-height: 90px; }
+.etc-row { display: grid; grid-template-columns: var(--ew, 50%) minmax(0, 1fr); gap: 0 18px; align-items: start; }
+.etc-col { min-width: 0; }
+.mi-w { flex: 0 0 auto; box-sizing: border-box; width: 4.6em; font: inherit; font-size: 12px; line-height: 1.4; padding: 2px 2px; border: 1px solid #cfcab8; border-radius: 5px; background: #f7f6f2; color: #000; margin-top: 2px; cursor: pointer; }
+.mi-w.empty { color: #999; background: #fff; border-style: dashed; }
 
 /* ---------- 범례 + 담당자 ---------- */
 .bottom { display: flex; gap: 80px; margin-top: 16px; flex-wrap: wrap; align-items: flex-start; }
@@ -233,7 +237,8 @@ body.printing .sheet-title .t1 { font-size: 24px; }
 body.printing .sheet-title .t2 { font-size: 14px; }
 body.printing .memo textarea { line-height: 1.6; }
 body.printing .mi-x, body.printing .ml-add, body.printing .mi.blank { display: none; }
-body.printing .mi-d.empty { visibility: hidden; } /* 날짜가 없는 항목도 내용 시작 위치를 맞추려고 자리는 남김 */
+body.printing .mi-d.empty, body.printing .mi-w.empty { visibility: hidden; }
+body.printing .mi-w { appearance: none; -webkit-appearance: none; border: 0; background: transparent; padding: 0; font-size: inherit; font-weight: 700; margin-top: 0; line-height: 1.7; } /* 날짜가 없는 항목도 내용 시작 위치를 맞추려고 자리는 남김 */
 body.printing .mi-d { border: 0; background: transparent; padding: 0; font-size: inherit; font-weight: 700; margin-top: 0; line-height: 1.7; text-align: left; }
 body.printing .mlist .mi-t { line-height: 1.6; padding: 0 4px; }
 body.printing .mlist .mi-t::placeholder { color: transparent; }
@@ -282,6 +287,8 @@ body.printing .thisweek-box { border-width: 3.5px; }
 body.printing .members-head .tool, body.printing .m-add, body.printing .mteam .tool, body.printing .ranks-edit { display: none !important; }
 body.printing .m-rank { appearance: none; -webkit-appearance: none; padding: 0; margin: 0 3px; }
 body.printing .mrow { height: 16px; font-size: 11px; }
+/* 인쇄: 한 팀 구성원이 많으면 8명씩 옆으로 나눠 한 장에 들어가게 */
+body.printing .mrows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(8, auto); column-gap: 28px; justify-content: start; }
 body.printing .mt-name { font-size: 11px; }
 body.printing .members-head .memo-title { font-size: 13px; }
 @media print { .members-head .tool, .m-add, .mteam .tool, .ranks-edit { display: none !important; } .m-rank { appearance: none; -webkit-appearance: none; } }

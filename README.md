@@ -1,6 +1,6 @@
 # SPACEBASE 워크스페이스 (주간 스케줄 + 홈 + 캘린더)
 
-> 2026-11-24 정리. 최신 앱 버전 **1.0.47**. 작업 규칙은 `CLAUDE.md`, 할 일과 계획은 `Doc/` 에 있다.
+> 2026-11-24 정리. 최신 앱 버전 **1.0.48**. 작업 규칙은 `CLAUDE.md`, 할 일과 계획은 `Doc/` 에 있다.
 
 회사(SPACEBASE)가 매주 엑셀로 관리하던 **주간 스케줄표**를 대체하는 사내 프로그램으로 시작해,
 지금은 홈·회사 캘린더·할 일까지 있는 **워크스페이스**(네이버웍스 같은 모양)가 되었다.
@@ -64,7 +64,7 @@ tools/sync-band.js   예비 밴드 동기화 (band-calendar.yml)
 firebase/            Firebase 규칙(database.rules.json) + 규칙 시험(rules.test.mjs). firebase-rules.yml 이 실제 Firebase 에 올림
 tools/vapid.mjs      알림 열쇠(VAPID)를 Secret FIREBASE_SERVICE_ACCOUNT 에서 만듦 (band-worker.yml 은 비밀 열쇠, pages.yml 은 공개 열쇠 SB_VAPID_PUBLIC)
 tools/test-rules.sh  규칙 시험 (연습용 Firebase), tools/fb-setup.mjs 규칙 올리기·회원 설정 (Actions 전용)
-tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-request.cjs(업데이트 요청 화면), e2e-memo.cjs(주간 스케줄 메모 칸·인쇄), e2e-mobile.cjs(휴대폰: 아래 메뉴·확대 막기·사진 확대), e2e-anon.cjs(익명게시판 화면)
+tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-request.cjs(업데이트 요청 화면), e2e-memo.cjs(주간 스케줄 메모 칸·인쇄), e2e-print.cjs(한 장 인쇄), e2e-todo.cjs(할 일 글자 고치기), e2e-mobile.cjs(휴대폰: 아래 메뉴·확대 막기·사진 확대), e2e-anon.cjs(익명게시판 화면)
 tools/check.sh       배포 전 검토 (JS 문법, 비밀 값 의심 문자열, 버전↔릴리즈 노트)
 RELEASE-NOTES.md     바뀐 내용 기록 (최신이 위)
 build/               installer.nsi, release.sh, seticon.mjs
@@ -135,6 +135,7 @@ BAND_ICAL_URL, SB_CODE, BAND_URL, BAND2_URL, BAND3_URL, CF_API_TOKEN, CF_ACCOUNT
 - 밴드는 바깥에서 일정을 써넣는 API 가 없음 → 확장 프로그램이 '일정 만들기' 창을 채우고 사람이 완료. 휴대폰은 밴드 앱에서 직접. 밴드에 들어온 뒤 같은 날·같은 제목의 사이트 일정은 숨김.
 - 밴드 일정 반영 지연은 대부분 밴드 쪽 iCal 갱신 시간 (중계는 캐시 없음).
 - 밴드 일정은 모두에게 공유, 구글 캘린더·할 일은 **각자 본인에게만** (브라우저에만 저장). 기기마다 한 번씩 연결. iCal 붙여넣기 대신 구글 계정 연결(OAuth).
+- 1.0.48: 공지사항은 localStorage `sb_notice`(이 기기에만, 처음 한 번 공유 글 memo/notice 를 복사), 주간업무·AX 스케줄 항목에 담당 `w`(박부/소박), AX 스케줄 목록 `memo/items/ax`(기타 메모 옆 .etc-row, 칸 너비 --ew), 인쇄 여유 3%(pageW 1066·pageH 718)·구성원 .mrows 8명씩 열 나눔, TO DO LIST 글자 바로 고치기(tasks.rename = PATCH title). 시험: e2e-print.cjs, e2e-todo.cjs, e2e-memo.cjs.
 - 1.0.47: 메모 제목 "□공무 업무", 왼쪽 목록 제목 "■ 상시업무 리스트"(내부 이름 work 는 그대로). 1.0.46: 공무업무(=상시업무 리스트)는 날짜 없음(날짜는 주간업무만), 기타 메모(etc)도 항목(memo/items/etc, 예전 글은 memoMigrateEtc 로 한 번 변환·memo/etcFrom='v1'), 날짜 버튼 너비 고정(6.8em)으로 내용 시작 위치를 열로 맞춤(인쇄에서 날짜 없는 항목은 자리만 남김). 아래는 1.0.45 설명.
 - 공무업무·주간업무 리스트(1.0.45): 글이 아니라 항목 목록 `memo/items/<work|week>/<항목번호> = {t(내용 200자), s(시작일), e(끝일), o(순서)}` — op `memoItem`(항목 하나 쓰기/지우기)·`memoMigrate`(예전 memo/left·right 글을 항목으로 한 번만 변환, 표시는 memo/itemsFrom='v1'; 원래 글은 지우지 않고 남김). 항목 하나씩 저장(cloudWrite 가 항목별 경로만 씀). 화면: 항목 = 번호(자동)+날짜 버튼(고르기 창 시작~끝)+내용 칸, 3개씩 세로 한 줄(grid-auto-flow: column, rows 3), 왼쪽 칸 너비는 --lw. 인쇄: 날짜는 글자, ✕·추가 버튼·빈 항목 숨김. 시험: e2e-memo.cjs.
 - 메모(1.0.44): 공무업무(left)·주간업무 리스트(right)·기타 메모(etc) 모두 보기용 상자(#memoFlowL/R/E)에 번호 항목을 자동 재번호 + 3개씩 세로 한 줄(grid-auto-flow: column, rows 3)로 보여 주고 칸을 누르면 입력칸, Enter 로 다음 번호 자동, 왼쪽 칸 너비는 글 길이에 맞춰 --lw 로 정해 오른쪽이 바짝 붙음(인쇄 세로선도 같은 --lw). 아래는 1.0.43 설명: 메모: 주간업무 리스트는 오른쪽 칸(memo/right, 예전 왼쪽 글의 "■ 주간업무 리스트" 이후는 비어 있을 때 한 번 자동 이동), 번호 항목은 가로로 이어 보여 줌(칸을 누르면 줄 단위 입력). 기타 메모는 비어 있어도 틀 인쇄.

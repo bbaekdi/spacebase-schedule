@@ -179,6 +179,7 @@
     },
     add: (listId, title, day) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks`, { method: 'POST', body: JSON.stringify({ title, due: dueOf(day) }) }),
     setDone: (listId, id, done) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(done ? { status: 'completed' } : { status: 'needsAction', completed: null }) }),
+    rename: (listId, id, title) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
     remove: (listId, id) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     getList: () => lsGet('sb_tlist:' + myName(), ''),
     setList: (id) => lsSet('sb_tlist:' + myName(), id),
@@ -432,7 +433,7 @@
         const items = await T.onDay(lid, day);
         if (my !== seq) return;
         form.classList.remove('hidden'); msg.innerHTML = items.length ? '' : '이 날의 할 일이 없어요.<br>위에서 추가해 보세요.';
-        ul.innerHTML = items.map((t) => `<li class="${t.done ? 'done' : ''}" data-tid="${esc(t.id)}"><input type="checkbox" ${t.done ? 'checked' : ''} aria-label="완료"><span class="tt">${esc(t.title)}${t.notes ? `<small>${esc(t.notes)}</small>` : ''}</span><button class="del" type="button" title="삭제">✕</button></li>`).join('');
+        ul.innerHTML = items.map((t) => `<li class="${t.done ? 'done' : ''}" data-tid="${esc(t.id)}"><input type="checkbox" ${t.done ? 'checked' : ''} aria-label="완료"><span class="tt"><textarea class="tti" rows="1" spellcheck="false" maxlength="1024" aria-label="할 일 고치기" data-orig="${esc(t.title)}">${esc(t.title)}</textarea>${t.notes ? `<small>${esc(t.notes)}</small>` : ''}</span><button class="del" type="button" title="삭제">✕</button></li>`).join('');
       } catch (e) {
         if (my !== seq) return;
         lists = null;
@@ -454,6 +455,20 @@
       show(b.dataset.go != null ? addDays(today, +b.dataset.go) : addDays(day, +b.dataset.d));
     };
     sel.onchange = async () => { (await data).google.tasks.setList(sel.value); show(day); };
+    // 할 일 글자를 누르면(마우스를 올려도 입력칸 모양으로) 바로 고칠 수 있다: Enter 나 다른 곳을 누르면 저장, Esc 는 취소
+    const saveTitle = async (ta) => {
+      const li = ta.closest('li[data-tid]'), v = ta.value.replace(/\s+/g, ' ').trim();
+      if (!li || v === ta.dataset.orig) { ta.value = ta.dataset.orig || ta.value; return; }
+      if (!v) { ta.value = ta.dataset.orig; return; }
+      try { await (await data).google.tasks.rename(sel.value, li.dataset.tid, v); ta.dataset.orig = v; ta.value = v; }
+      catch (e) { msg.textContent = '고치지 못했어요: ' + e.message; ta.value = ta.dataset.orig; }
+    };
+    ul.addEventListener('keydown', (ev) => {
+      const ta = ev.target.closest && ev.target.closest('textarea.tti'); if (!ta || ev.isComposing) return;
+      if (ev.key === 'Enter') { ev.preventDefault(); ta.blur(); }
+      else if (ev.key === 'Escape') { ta.value = ta.dataset.orig; ta.blur(); }
+    });
+    ul.addEventListener('focusout', (ev) => { const ta = ev.target.closest && ev.target.closest('textarea.tti'); if (ta) saveTitle(ta); });
     ul.onclick = async (ev) => {
       const li = ev.target.closest('li[data-tid]'); if (!li) return;
       const T = (await data).google.tasks;

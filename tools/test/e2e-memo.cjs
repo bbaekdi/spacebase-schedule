@@ -19,7 +19,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   const RIGHT = '■ 주간업무 리스트\n 1. 첫째 업무 (11/26~ ) 2. 둘째 업무 (12/3 목)\n 3. 셋째 업무 작성 (경량,금속) 4. 넷째 업무 (11/26 ~12/01)\n 5. 다섯째 (12/2 화 1차 제출) 6.여섯째 업무 검토 7. 일곱째 (~11/31일)';
   const ETC = '1. 클로드 코드 숙지 (전직원)   2. AI교육 지원 예정\n3. 동영상 시청 및 공부   4. 개인면담 진행';
   await put(M, { left: LEFT, right: RIGHT, notice: '', etc: ETC });
-  await p.goto(B + 'index.html'); await p.waitForFunction(() => /실시간 연결됨/.test(document.body.innerText), null, { timeout: 20000 });
+  await p.waitForTimeout(1200); await p.goto(B + 'index.html'); await p.waitForFunction(() => /실시간 연결됨/.test(document.body.innerText), null, { timeout: 20000 });
   await p.waitForFunction(() => document.querySelectorAll('#mlWeek .mi').length > 0, null, { timeout: 10000 }).catch(() => {});
   const w = await p.locator('#mlWork .mi-t').evaluateAll((a) => a.map((x) => x.value)), k = await p.locator('#mlWeek .mi-t').evaluateAll((a) => a.map((x) => x.value));
   log(w.length === 2 && w[0].startsWith('전체 공정별') && k.length === 7 && k[0] === '첫째 업무 (11/26~ )' && k[1] === '둘째 업무 (12/3 목)' && k[5] === '여섯째 업무 검토' && k[6].startsWith('일곱째'), '예전 글이 항목으로 변환됨: 공무업무 ' + w.length + '개, 주간업무 ' + k.length + '개 (한 줄에 번호가 여러 개여도 하나씩 나뉨, 글 속 날짜는 그대로)');
@@ -70,12 +70,41 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   // 공무업무에도 추가 (같은 방식)
   await p.click('#mlWork .ml-add'); await p.keyboard.type('공무 새 항목'); await p.click('#memoNotice'); await p.waitForTimeout(500);
   log(Object.values((((await get(M)) || {}).items || {}).work || {}).some((x) => x.t === '공무 새 항목'), '공무업무도 같은 방식으로 항목 추가');
+  // 담당 선택 (주간업무 리스트): 박부 / 소박
+  const w0 = p.locator('#mlWeek .mi').nth(0).locator('.mi-w');
+  log((await w0.locator('option').allInnerTexts()).join('|') === '담당|박부|소박', '주간업무 리스트: 항목마다 담당 선택칸(박부 / 소박)');
+  await w0.selectOption('박부'); await p.waitForTimeout(300);
+  await p.locator('#mlWeek .mi').nth(1).locator('.mi-w').selectOption('소박'); await p.waitForTimeout(300);
+  const wi = Object.values((((await get(M)) || {}).items || {}).week || {});
+  log(wi.filter((x) => x.w === '박부').length === 1 && wi.filter((x) => x.w === '소박').length === 1 && (await w0.inputValue()) === '박부', '고른 담당이 그 항목에만 저장됨');
+  // AX 스케줄 (기타 메모 옆): 번호 + 내용 + 담당, 날짜 없음
+  const pos = await p.evaluate(() => { const a = document.querySelector('#mlEtc').getBoundingClientRect(), b = document.querySelector('#mlAx').getBoundingClientRect(); return { sameRow: Math.abs(a.top - b.top) < 4, right: b.left >= a.right - 1, aw: Math.round(b.width) }; });
+  log(pos.sameRow && pos.right && pos.aw > 200, 'AX 스케줄이 기타 메모 오른쪽 옆 칸에 있음 (폭 ' + pos.aw + 'px)');
+  await p.click('#mlAx .ml-add'); await p.keyboard.type('AX 첫 일정'); await p.keyboard.press('Enter'); await p.keyboard.type('AX 둘째 일정');
+  await p.locator('#mlAx .mi').nth(0).locator('.mi-w').selectOption('소박'); await p.waitForTimeout(400);
+  const ax = Object.values((((await get(M)) || {}).items || {}).ax || {});
+  log(ax.length === 2 && ax.some((x) => x.t === 'AX 첫 일정' && x.w === '소박') && (await p.locator('#mlAx .mi-d').count()) === 0 && (await p.locator('#mlAx .mi-n').allInnerTexts()).join() === '1.,2.', 'AX 스케줄: 번호 자동 + 내용 + 담당(날짜 칸 없음), Enter 로 다음 항목');
+  // 공지사항: 나만 보임 (이 기기에만 저장, 서버에는 안 올라감)
+  await p.click('#memoNotice'); await p.keyboard.type('나만 보는 공지'); await p.waitForTimeout(300);
+  const ls = await p.evaluate(() => localStorage.getItem('sb_notice'));
+  log(ls === '나만 보는 공지' && !(((await get(M)) || {}).notice || '').includes('나만'), '공지사항은 이 기기(브라우저)에만 저장되고 서버·다른 사람에게는 안 올라감');
+  const c2 = await br.newContext({ viewport: { width: 1500, height: 900 } });
+  await c2.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
+  const q = await c2.newPage(); await q.goto(B + 'band.html'); await q.waitForSelector('#sbG');
+  const uid2 = await q.evaluate(() => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'b@test.com', email: 'b@test.com', email_verified: true }))).then((r) => r.user.uid));
+  await put('ws/members/' + uid2, { name: '이시험', email: 'b@test.com', joinedAt: 1 });
+  await q.waitForTimeout(1200); await q.goto(B + 'index.html'); await q.waitForFunction(() => /실시간 연결됨/.test(document.body.innerText), null, { timeout: 20000 });
+  await q.waitForFunction(() => document.querySelectorAll('#mlWeek .mi').length > 0, null, { timeout: 10000 }).catch(() => {});
+  log(!(await q.inputValue('#memoNotice')).includes('나만 보는 공지'), '다른 사람 화면에는 내 공지사항이 안 보임');
+  await c2.close();
   // 인쇄
   await p.locator('#mlWeek .mi').nth(0).locator('.mi-d').click(); await p.fill('#miS', '2026-11-26'); await p.fill('#miE', '2026-12-01'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   await p.click('#memoNotice');
   await p.emulateMedia({ media: 'print' }); await p.evaluate(() => window.__fitPrint && window.__fitPrint()); await p.waitForTimeout(600);
   const pr = await p.evaluate(() => ({ x: getComputedStyle(document.querySelector('.mi-x')).display, add: getComputedStyle(document.querySelector('.ml-add')).display, d: document.querySelector('#mlWeek .mi-d').textContent, ln: getComputedStyle(document.querySelector('.memo-cols'), '::after').left }));
   log(pr.x === 'none' && pr.add === 'none' && pr.d === '11/26~12/1', '인쇄: ✕·"＋ 항목 추가"는 안 나오고 날짜가 글로 나옴 (' + pr.d + ')');
+  const who = await p.evaluate(() => { const w = document.querySelector('#mlWeek .mi-w'); return { v: w.value, ap: getComputedStyle(w).appearance, vis: getComputedStyle(document.querySelector('#mlWeek .mi:nth-child(5) .mi-w')).visibility }; });
+  log(who.v === '박부' && who.ap === 'none' && who.vis === 'hidden', '인쇄: 담당 이름은 글자로 나오고, 담당이 없는 항목은 자리만 남김');
   await p.pdf({ path: SH + '/memo.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
   await p.evaluate(() => window.__unfitPrint && window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
   // 기타 메모: 항목, Enter·Backspace, 비어 있어도 인쇄

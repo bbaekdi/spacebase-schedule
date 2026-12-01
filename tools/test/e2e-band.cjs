@@ -94,7 +94,8 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   log((await a.inputValue('[name=f_address]')) === '테스트시 테스트구 연습로 1', '도로명주소 검색 → 주소 칸 자동 입력');
   await a.fill('[name=f_addr2]', 'A동 305호'); await a.fill('[name=f_area]', '100');
   // 공사기간 달력: 시작일 2027-01-06, 준공일 2027-02-10
-  await a.click('[data-cal=f_start]'); await a.click('.bd-cal [data-mv="1"]'); await a.click('.bd-cal [data-mv="1"]');
+  await a.click('[data-cal=f_start]'); // 오늘 날짜와 상관없이 2027년 1월까지 다음 달 버튼으로 넘김
+  for (let i = 0; i < 30 && (await a.locator('.bd-cal b').innerText()) !== '2027년 1월'; i++) await a.click('.bd-cal [data-mv="1"]');
   log((await a.locator('.bd-cal b').innerText()) === '2027년 1월', '달력 다음 달로 넘기기');
   const cls = async (d) => a.getAttribute(`.bd-cal [data-d="${d}"]`, 'class');
   log(/red/.test(await cls('2027-01-01')) && /red/.test(await cls('2027-01-03')) && /blue/.test(await cls('2027-01-02')) && !/red|blue/.test(await cls('2027-01-04')), '달력: 공휴일·일요일 빨강, 토요일 파랑, 평일 검정');

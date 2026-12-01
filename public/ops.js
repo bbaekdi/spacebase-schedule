@@ -138,11 +138,11 @@
         return true;
       }
       case 'memoItem': { // 공무업무·주간업무 리스트의 항목 하나 (날짜 시작~끝 + 내용). item 이 null 이면 지움
-        if (!['work', 'week', 'etc'].includes(op.list) || !/^[A-Za-z0-9_-]{1,24}$/.test(String(op.id))) return false;
+        if (!['work', 'week', 'etc', 'ax'].includes(op.list) || !/^[A-Za-z0-9_-]{1,24}$/.test(String(op.id))) return false;
         db.memo = db.memo || {}; db.memo.items = db.memo.items || {}; db.memo.items[op.list] = db.memo.items[op.list] || {};
         if (op.item == null) { delete db.memo.items[op.list][op.id]; return true; }
         const it = op.item, o = Number(it.o);
-        db.memo.items[op.list][op.id] = { t: str(it.t, 200), s: isDate(it.s) ? it.s : '', e: isDate(it.e) ? it.e : '', o: isFinite(o) ? o : 0 };
+        db.memo.items[op.list][op.id] = { t: str(it.t, 200), s: isDate(it.s) ? it.s : '', e: isDate(it.e) ? it.e : '', o: isFinite(o) ? o : 0, w: ['박부', '소박'].includes(it.w) ? it.w : '' };
         return true;
       }
       case 'memoMigrate': { // 예전 메모 글 → 항목 (한 번만, 항목 번호는 정해진 값이라 여러 사람이 동시에 해도 같은 결과)

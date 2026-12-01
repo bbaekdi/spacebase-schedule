@@ -125,6 +125,9 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .todo li .tt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .todo li .tt small { display: block; color: var(--sub); font-size: 12px; white-space: pre-wrap; }
 .todo li.done .tt { color: var(--sub); text-decoration: line-through; }
+.todo li .tti { display: block; width: 100%; box-sizing: border-box; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; color: inherit; text-decoration: inherit; line-height: 1.45; padding: 0 4px; margin: -1px -4px; resize: none; overflow: hidden; field-sizing: content; cursor: text; outline: none; }
+.todo li .tti:hover { background: #f6f4ec; border-color: #e3dfd2; }
+.todo li .tti:focus { background: #fff; border-color: var(--accent); }
 .todo li .del { border: 0; background: none; color: var(--sub); cursor: pointer; visibility: hidden; padding: 0 2px; }
 .todo li:hover .del { visibility: visible; }
 .todo .tmsg { color: var(--sub); font-size: 13px; line-height: 1.6; padding: 10px 0 2px; }

@@ -171,7 +171,7 @@
       if ((mb[k] || '') !== (ma[k] || '')) up['memo/' + k] = ma[k] || '';
     }
     // 공무업무·주간업무 리스트 항목은 항목 하나씩 저장 (다른 사람이 쓴 항목을 덮어쓰지 않게)
-    for (const l of ['work', 'week', 'etc']) {
+    for (const l of ['work', 'week', 'etc', 'ax']) {
       const ib = (mb.items || {})[l] || {}, ia = (ma.items || {})[l] || {};
       for (const id of new Set([...Object.keys(ib), ...Object.keys(ia)])) {
         if (JSON.stringify(ib[id]) !== JSON.stringify(ia[id])) up['memo/items/' + l + '/' + id] = ia[id] || null;
@@ -1082,9 +1082,24 @@
     $$('textarea[data-memo]').forEach((t) => { if (t !== document.activeElement || !t._dirty) t.value = (db.memo || {})[t.dataset.memo] || ''; autoGrow(t); });
     $$('textarea[data-team]').forEach((t) => { if (t !== document.activeElement) t.value = (db.teams || [])[+t.dataset.team] || ''; autoGrow(t); });
     renderLists();
+    noticeInit();
   }
-  // ---------- 공무업무·주간업무 리스트 (날짜 시작~끝 + 내용) ----------
-  const ML = [['work', '#mlWork'], ['week', '#mlWeek'], ['etc', '#mlEtc']];
+  // ---------- 공지사항: 나만 보임 (이 기기에만 저장, 서버·다른 사람에게 올리지 않음) ----------
+  const NOTICE_KEY = 'sb_notice';
+  let noticeReady = false;
+  function noticeInit() {
+    const nt = $('#memoNotice'); if (!nt || noticeReady || !db) return;
+    noticeReady = true;
+    let v = null; try { v = localStorage.getItem(NOTICE_KEY); } catch {}
+    // 처음 한 번: 예전에 모두에게 공유돼 있던 글을 내 칸으로 복사해 둠 (원본은 데이터에 그대로 남음)
+    if (v == null) { v = (db.memo || {}).notice || ''; try { localStorage.setItem(NOTICE_KEY, v); } catch {} }
+    nt.value = v; autoGrow(nt);
+    nt.addEventListener('input', () => { try { localStorage.setItem(NOTICE_KEY, nt.value); } catch {} autoGrow(nt); });
+  }
+
+  // ---------- 공무업무·주간업무 리스트 (날짜 시작~끝 + 담당 + 내용) ----------
+  const ML = [['work', '#mlWork'], ['week', '#mlWeek'], ['etc', '#mlEtc'], ['ax', '#mlAx']];
+  const WHO = ['박부', '소박'];
   const mdFmt = (iso) => { if (!iso) return ''; const p = iso.split('-'); return (+p[1]) + '/' + (+p[2]); };
   const periodText = (it) => (it.s && it.e && it.e !== it.s ? mdFmt(it.s) + '~' + mdFmt(it.e) : it.s ? mdFmt(it.s) : it.e ? '~' + mdFmt(it.e) : '');
   const itemsOf = (list) => Object.entries((((db.memo || {}).items || {})[list]) || {}).map(([id, it]) => Object.assign({ id }, it)).sort((a, b) => (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1));
@@ -1111,7 +1126,7 @@
   }
   function makeItem(list, id) {
     const el = document.createElement('div'); el.className = 'mi'; el.dataset.id = id; el.dataset.list = list;
-    el.innerHTML = '<span class="mi-n"></span>' + (list === 'week' ? '<button type="button" class="mi-d" title="날짜 고르기">날짜</button>' : '') + '<textarea class="mi-t" rows="1" spellcheck="false" placeholder="내용"></textarea><button type="button" class="mi-x" title="항목 지우기" aria-label="항목 지우기">✕</button>';
+    el.innerHTML = '<span class="mi-n"></span>' + (list === 'week' ? '<button type="button" class="mi-d" title="날짜 고르기">날짜</button>' : '') + (list === 'week' || list === 'ax' ? '<select class="mi-w" title="담당"><option value="">담당</option>' + WHO.map((n) => '<option>' + n + '</option>').join('') + '</select>' : '') + '<textarea class="mi-t" rows="1" spellcheck="false" placeholder="내용"></textarea><button type="button" class="mi-x" title="항목 지우기" aria-label="항목 지우기">✕</button>';
     const ta = el.querySelector('.mi-t');
     const save = () => { if (!ta._dirty) return; ta._dirty = false; const c = itemOf(list, id), v = ta.value.trim().slice(0, 200); if ((c.t || '') !== v) putItem(list, id, Object.assign({}, c, { t: v })); };
     ta.addEventListener('input', () => { ta._dirty = true; debounced('mi' + id, save); });
@@ -1121,6 +1136,7 @@
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); addItem(list, id); }
       else if (e.key === 'Backspace' && !ta.value) { e.preventDefault(); delItem(list, id, true); }
     });
+    const wsel = el.querySelector('.mi-w'); if (wsel) wsel.addEventListener('change', () => putItem(list, id, Object.assign({}, itemOf(list, id), { w: wsel.value })));
     const dbtn = el.querySelector('.mi-d'); if (dbtn) dbtn.addEventListener('click', (e) => openDate(list, id, e.currentTarget));
     el.querySelector('.mi-x').addEventListener('click', () => delItem(list, id, false));
     return el;
@@ -1136,6 +1152,7 @@
         el.querySelector('.mi-n').textContent = (i + 1) + '.';
         const pt = list === 'week' ? periodText(it) : '', db_ = el.querySelector('.mi-d');
         if (db_) { db_.textContent = pt || '날짜'; db_.classList.toggle('empty', !pt); }
+        const ws_ = el.querySelector('.mi-w'); if (ws_) { ws_.value = WHO.includes(it.w) ? it.w : ''; ws_.classList.toggle('empty', !ws_.value); }
         const ta = el.querySelector('.mi-t'); if (document.activeElement !== ta || !ta._dirty) ta.value = it.t || '';
         el.classList.toggle('blank', !it.t && !pt);
       });
@@ -1149,12 +1166,18 @@
       cols._lw = Math.min(Math.max(w + 2, 200), Math.floor(cols.clientWidth * 0.6));
       cols.style.setProperty('--lw', cols._lw + 'px');
     }
+    const row = $('.etc-row'), ec = $('#mlEtc');
+    if (row && ec) {
+      ec.style.width = 'max-content';
+      const w2 = ec.offsetWidth; ec.style.width = '';
+      row.style.setProperty('--ew', Math.min(Math.max(w2 + 2, 260), Math.floor(row.clientWidth * 0.55)) + 'px');
+    }
   }
   function addItem(list, afterId) {
     const L = itemsOf(list); let o;
     if (afterId) { const i = L.findIndex((x) => x.id === afterId), a = i >= 0 ? L[i].o || 0 : 0, nx = L[i + 1]; o = nx ? (a + (nx.o || 0)) / 2 : a + 1; }
     else o = (L.length ? L[L.length - 1].o || 0 : 0) + 1;
-    const id = newItemId(); putItem(list, id, { t: '', s: '', e: '', o }); renderLists();
+    const id = newItemId(); putItem(list, id, { t: '', s: '', e: '', o, w: '' }); renderLists();
     const t = document.querySelector('.mi[data-id="' + id + '"] .mi-t'); if (t) t.focus();
   }
   function delItem(list, id, focusPrev) {
@@ -1236,6 +1259,7 @@
     let h = '';
     (db.mteams || []).forEach((t) => {
       h += `<div class="mteam" data-team="${t.id}"><div class="mt-head"><input class="mt-name" data-k="t|${t.id}" value="${esc(t.name)}" placeholder="팀 이름"><button class="mt-del tool" title="팀 삭제">✕</button></div>`;
+      h += '<div class="mrows">';
       (db.members || []).filter((m) => m.teamId === t.id).forEach((m) => {
         const opts = ranks.includes(m.rank) || !m.rank ? ranks : [m.rank, ...ranks];
         h += `<div class="mrow${m.abbr || m.name ? '' : ' empty'}" data-id="${m.id}"><span class="m-ab">[<input class="m-abbr" data-k="m|${m.id}|abbr" value="${esc(m.abbr)}" placeholder="약칭">]</span>`
@@ -1243,7 +1267,7 @@
           + `<input class="m-name" data-k="m|${m.id}|name" value="${esc(m.name)}" placeholder="이름">`
           + `<span class="m-tools"><button class="tool" data-mact="up" title="위로">▲</button><button class="tool" data-mact="down" title="아래로">▼</button><button class="tool danger" data-mact="del" title="삭제">✕</button></span></div>`;
       });
-      h += `<button class="m-add link">＋ 구성원 추가</button></div>`;
+      h += `</div><button class="m-add link">＋ 구성원 추가</button></div>`;
     });
     box.innerHTML = h;
     if (keepK) {
@@ -1332,7 +1356,7 @@
   $('#printBtn').addEventListener('click', () => (window.sbDesktop ? window.sbDesktop.printPreview() : window.print()));
   // A4 가로 한 장에 맞게 자동 축소
   function fitPrint() {
-    const pageW = 1080, pageH = 740; // A4 가로(여백 제외)를 화면 픽셀로 환산한 값
+    const pageW = 1066, pageH = 718; // A4 가로(여백 제외)를 화면 픽셀로 환산한 값에서 약 3% 여유 (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
     document.body.classList.add('printing');
     sel = null; paintSel();
     renderLists();
@@ -1347,7 +1371,7 @@
     const h = page.scrollHeight;
     const z = Math.min(pageW / w, pageH / h, 1);
     document.body.style.zoom = z;
-    page.style.minHeight = Math.floor(pageH / z) - 4 + 'px'; // 바닥글을 엑셀처럼 종이 맨 아래에
+    page.style.minHeight = Math.floor(pageH / z) - 6 + 'px'; // 바닥글을 엑셀처럼 종이 맨 아래에
     placeThisWeekBox();
   }
   function unfitPrint() {
