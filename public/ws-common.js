@@ -205,7 +205,7 @@
         const s = allDay ? kst(it.start.date) : new Date(it.start.dateTime);
         let e = allDay ? kst(it.end.date) : new Date(it.end.dateTime);
         if (e <= s) e = new Date(s.getTime() + 1000);
-        return { id: 'g:' + c.id + ':' + it.id, title: it.summary || '(제목 없음)', start: s.toISOString(), end: e.toISOString(), allDay, source: 'google',
+        return { id: 'g:' + c.id + ':' + it.id, gcal: c.id, gev: it.id, title: it.summary || '(제목 없음)', start: s.toISOString(), end: e.toISOString(), allDay, source: 'google',
           description: it.description || '', location: it.location || '', url: it.htmlLink || '', color: it.colorId ? '' : c.color, calName: c.name };
       });
     }));
@@ -214,6 +214,27 @@
     lsSet('sb_gsync:' + myName(), new Date().toISOString());
     return events;
   }
+  // 구글 일정 쓰기(추가·수정·삭제): 구글에 '일정 수정' 권한을 허락했을 때만 된다 (예전에 '보기만' 허락했다면 다시 연결)
+  const toGBody = (b) => {
+    const allDay = !!b.allDay;
+    const o = { summary: String(b.title || '').trim(), location: b.location || '', description: b.description || '' };
+    if (allDay) { o.start = { date: String(b.start).slice(0, 10) }; o.end = { date: String(b.end).slice(0, 10) }; }
+    else { o.start = { dateTime: b.start, timeZone: 'Asia/Seoul' }; o.end = { dateTime: b.end, timeZone: 'Asia/Seoul' }; }
+    return o;
+  };
+  async function gWrite(method, calId, evId, body) {
+    const url = 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(calId) + '/events' + (evId ? '/' + encodeURIComponent(evId) : '');
+    const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + await gToken(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 403 || r.status === 401) { const e = new Error('구글 일정을 고칠 권한이 없어요. 구글을 한 번 다시 연결해 주세요. (일정 수정 권한이 새로 추가됐어요)'); e.code = 'scope'; throw e; }
+    if (!r.ok) throw new Error('구글 캘린더 응답 ' + r.status);
+    gCache = null;
+    return r.status === 204 ? null : r.json().catch(() => null);
+  }
+  const eventsApi = {
+    add: (calId, body) => gWrite('POST', calId, '', toGBody(body)),
+    update: (calId, evId, body) => gWrite('PATCH', calId, evId, toGBody(body)),
+    remove: (calId, evId) => gWrite('DELETE', calId, evId, null),
+  };
   const googleApi = {
     enabled: () => !!window.SB_GOOGLE_LOGIN && !!relay(),
     account: () => gAcc(),
@@ -229,6 +250,7 @@
     setSelected: (ids) => { lsSet('sb_gsel:' + myName(), ids); gCache = null; },
     refresh: () => { gCache = null; gCals = null; },
     tasks: tasksApi,
+    events: eventsApi,
   };
   async function liveBand(saved) {
     const api = String(window.SB_BAND_API || '').replace(/\/$/, '');

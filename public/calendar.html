@@ -135,6 +135,7 @@
     <form method="dialog" id="editForm">
       <div class="dlg-head"><h3 id="editHead">일정 추가</h3><button type="button" class="x" data-close>✕</button></div>
       <div class="dlg-body">
+        <label class="hidden" id="destRow">저장할 곳<select name="dest"></select></label>
         <label>제목<input name="title" maxlength="100" required autocomplete="off"></label>
         <label class="check"><input type="checkbox" name="allDay"> 종일</label>
         <div class="row">
@@ -319,7 +320,15 @@
   }
 
   const findEvent = (id) => events.find((e) => e.id === id);
-  function open(e) {
+  async function open(e) {
+    if (e.source === 'google' && e.gcal) { // 내 구글 일정: 고칠 수 있는 캘린더면 수정 버튼
+      let ok = false;
+      try { const G = (await ready).google; const c = (await G.calendars()).find((x) => x.id === e.gcal); ok = !!c && !c.readOnly; } catch {}
+      if (!ok) return showEvent(e);
+      const edit = document.createElement('button'); edit.className = 'btn'; edit.textContent = '수정';
+      edit.onclick = () => { closeEvent(); openEdit(e); };
+      return showEvent(e, [edit]);
+    }
     if (e.source !== 'web') return showEvent(e);
     const edit = document.createElement('button'); edit.className = 'btn'; edit.textContent = '수정';
     edit.onclick = () => { closeEvent(); openEdit(e); };
@@ -364,6 +373,8 @@
     $('#delBtn').classList.toggle('hidden', !e);
     $('#editErr').textContent = '';
     f.reset(); fillTimes('09:00', '10:00');
+    $('#destRow').classList.add('hidden');
+    if (!e) fillDest();
     if (e) {
       f.title.value = e.title; f.allDay.checked = e.allDay; f.location.value = e.location || ''; f.description.value = e.description || '';
       f.sd.value = ymd(e.start); f.ed.value = e.allDay ? ymd(new Date(new Date(e.end).getTime() - 1)) : ymd(e.end);
@@ -372,6 +383,16 @@
     syncTime();
     dlg.showModal();
     setTimeout(() => f.title.focus(), 30);
+  }
+  // 새 일정은 회사 공유 캘린더(기본) 또는 내 구글 캘린더(나만 보임)에 넣을 수 있다
+  async function fillDest() {
+    try {
+      const G = (await ready).google; if (!G || !G.enabled() || !G.account()) return;
+      const cals = (await G.calendars()).filter((c) => !c.readOnly);
+      if (!cals.length) return;
+      f.dest.innerHTML = '<option value="web">회사 공유 캘린더 (모두에게 보여요)</option>' + cals.map((c) => `<option value="g:${esc(c.id)}">내 구글 · ${esc(c.name)} (나만 보여요)</option>`).join('');
+      f.dest.value = 'web'; $('#destRow').classList.remove('hidden');
+    } catch {}
   }
   $('#addBtn').onclick = () => openEdit(null);
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg || ev.target.hasAttribute('data-close')) dlg.close(); });
@@ -388,14 +409,19 @@
     try {
       const d = await ready;
       let nid = null;
-      if (editing) await d.update(editing.id, body); else nid = (await d.add(body)).id;
+      const toGoogle = !editing && f.dest.value.startsWith('g:');
+      if (editing && editing.source === 'google') await d.google.events.update(editing.gcal, editing.gev, body);
+      else if (toGoogle) await d.google.events.add(f.dest.value.slice(2), body);
+      else if (editing) await d.update(editing.id, body); else nid = (await d.add(body)).id;
+      if (editing && editing.source === 'google' || toGoogle) d.google.refresh();
       dlg.close(); selected = f.sd.value; cursor = monthStart(selected); load();
-      if (!editing) notifyCal(body, nid);
+      if (!editing && !toGoogle) notifyCal(body, nid);
     } catch (e) { $('#editErr').textContent = e.message; }
   });
   $('#delBtn').onclick = async () => {
-    if (!editing || !confirm('이 일정을 삭제할까요? 모든 사람에게서 사라져요.')) return;
-    try { await (await ready).remove(editing.id); dlg.close(); load(); }
+    const g = editing && editing.source === 'google';
+    if (!editing || !confirm(g ? '이 일정을 삭제할까요? 내 구글 캘린더에서도 지워져요.' : '이 일정을 삭제할까요? 모든 사람에게서 사라져요.')) return;
+    try { const d = await ready; if (g) { await d.google.events.remove(editing.gcal, editing.gev); d.google.refresh(); } else await d.remove(editing.id); dlg.close(); load(); }
     catch (e) { $('#editErr').textContent = e.message; }
   };
 
