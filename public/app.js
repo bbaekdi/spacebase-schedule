@@ -476,6 +476,7 @@
     const noteW = printing ? Math.round(80 * K) : phone ? 0 : 132;
     const tableW = cols.reduce((a, b, i) => a + (hideL.includes(i) ? 0 : b), 0) + (phone ? 7 : days.length) * dayW + noteW;
     $('#sheet').style.width = tableW + 'px'; // 표가 화면에 맞춰 줄어들지 않게 고정
+    $('#sheet').style.minWidth = tableW + 'px'; $('#sheet').style.maxWidth = 'none'; // (사파리가 표를 화면 폭으로 눌러 줄이지 못하게)
     $('#sheetTitle').style.width = tableW + 'px'; // 제목은 표 가운데에
     $('#pageFoot').style.width = tableW + 'px';
     // 휴대폰(특히 아이폰 사파리)은 표 칸을 'collapse' 로 숨기는 걸 못 알아듣기 때문에, 숨길 칸은 아예 만들지 않는다 (날짜 칸의 번호 data-c 는 그대로)
@@ -584,14 +585,26 @@
     if (document.body.classList.contains('printing')) { page.style.zoom = ''; screenZoom = 1; page.style.removeProperty('--tw'); return; }
     page.style.zoom = '';
     const cs = getComputedStyle(page);
-    const natural = $('#sheetWrap').scrollWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // 표가 들어 있는 칸(옆으로 넘친 부분 포함)
-    const avail = document.documentElement.clientWidth;
+    const phoneNow = document.body.classList.contains('phone');
+    // 휴대폰: 표 너비는 이미 알고 있으니(renderSheet 가 정함) 화면에서 재지 않고 그 값으로 계산한다 (아이폰 사파리는 숨긴 칸 너비를 다르게 재서 화면이 기종마다 달랐음)
+    const tw0 = phoneNow ? parseFloat($('#sheet').style.width) || 0 : 0;
+    const natural = (phoneNow && tw0 ? tw0 + parseFloat(getComputedStyle($('#sheetWrap')).paddingLeft || 0) : $('#sheetWrap').scrollWidth) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // 표가 들어 있는 칸(옆으로 넘친 부분 포함)
+    let avail = document.documentElement.clientWidth;
+    if (phoneNow) { // 눈에 보이는 폭: 사파리가 레이아웃 폭을 넓게 알려 줘도 실제 화면 폭 이하로
+      avail = Math.min(avail, window.innerWidth || avail);
+      if (window.innerHeight >= window.innerWidth && screen.width) avail = Math.min(avail, screen.width);
+    }
     const z = natural > avail ? Math.max(document.body.classList.contains('phone') ? 0.3 : 0.6, avail / natural) : 1; // 너무 좁은 창(휴대폰)은 0.6배까지만, 나머지는 옆으로 밀어서
     screenZoom = z;
     page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000);
     const tb = $('#sheetWrap .sheet'); page.style.setProperty('--tw', tb ? tb.offsetWidth + 'px' : ''); // 메모 칸을 표 너비에 꽉 맞춤
   }
   window.addEventListener('resize', () => { if (db && !document.body.classList.contains('printing')) { fitScreen(); placeThisWeekBox(); } });
+  // 휴대폰: 주소창·방향이 바뀌거나 화면이 늦게 자리잡을 때도 다시 맞춤
+  const refit = () => { if (db && !document.body.classList.contains('printing') && document.body.classList.contains('phone')) { fitScreen(); placeThisWeekBox(); } };
+  window.addEventListener('orientationchange', () => setTimeout(refit, 300));
+  window.addEventListener('load', () => { setTimeout(refit, 300); setTimeout(refit, 1500); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (Math.abs(window.visualViewport.scale - 1) < 0.01) refit(); });
 
   function inp(p, field, align = '') {
     let v = p[field] || '';
