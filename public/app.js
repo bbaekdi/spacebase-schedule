@@ -1176,8 +1176,29 @@
       lw.style.width = 'max-content';
       const w = lw.offsetWidth; lw.style.width = '';
       cols._lw = Math.min(Math.max(w + 2, 200), Math.floor(cols.clientWidth * 0.6));
-      cols.style.setProperty('--lw', cols._lw + 'px');
+      const sv = splitGet('sb_split_work'); // 내가 끌어서 정해 둔 너비가 있으면 그것을 씀
+      cols.style.setProperty('--lw', sv ? sv + '%' : cols._lw + 'px');
     }
+    const er = $('.etc-row'); if (er) { const sv = splitGet('sb_split_etc'); if (sv) er.style.setProperty('--ep', sv + '%'); }
+    initSplits();
+  }
+  // ---------- 칸 너비를 끌어서 조절 (공무업무|주간업무, 기타 메모|AX 스케줄) ----------
+  // 사이에 있는 세로 선을 좌우로 끌면 너비가 바뀌고, 더블클릭하면 처음(자동)으로 돌아간다. 이 컴퓨터(브라우저)에만 기억된다.
+  function splitGet(key) { try { const v = parseFloat(localStorage.getItem(key)); return v >= 15 && v <= 85 ? v : 0; } catch { return 0; } }
+  function initSplits() {
+    [['.memo-cols', '--lw', 'sb_split_work', 0], ['.etc-row', '--ep', 'sb_split_etc', 0]].forEach(([sel, varName, key, off]) => {
+      const box = $(sel); if (!box || box.querySelector(':scope > .split-h')) return;
+      const h = document.createElement('div'); h.className = 'split-h'; h.title = '좌우로 끌어서 칸 너비 조절 (더블클릭: 처음대로)';
+      h.style.left = `calc(var(${varName}, ${key === 'sb_split_work' ? '40%' : '50%'}) + ${off}px)`;
+      box.appendChild(h);
+      h.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on');
+        const move = (ev) => { const r = box.getBoundingClientRect(); const pct = Math.min(85, Math.max(15, (ev.clientX - r.left) / r.width * 100)); box.style.setProperty(varName, pct.toFixed(1) + '%'); box._pct = pct; };
+        const up = () => { h.classList.remove('on'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (box._pct) { try { localStorage.setItem(key, box._pct.toFixed(1)); } catch {} } };
+        h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      });
+      h.addEventListener('dblclick', () => { try { localStorage.removeItem(key); } catch {} box._pct = 0; box.style.removeProperty(varName); renderMemo(); });
+    });
   }
   function addItem(list, afterId) {
     const L = itemsOf(list); let o;
