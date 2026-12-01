@@ -9,7 +9,9 @@
 //   POST /drive/connect           (관리자) 구글 허락 화면 주소 {url}
 //   GET  /drive/callback          구글이 돌려보내는 곳: 열쇠를 받아 Firebase 에 저장 + "Band 사진" 폴더 만들기
 //   POST /drive/upload?site=&day= (회원) 줄인 JPEG 한 장 저장 → {id, size}
+//   POST /drive/upload-doc?site=&name= (회원) 엑셀 파일(.xlsx/.xls, 10MB 이하) 한 개 저장 → "Band 사진/현장이름/문서/" → {id, size, name}
 //   GET  /drive/photo/<id>        (회원) 사진 보기
+//   GET  /drive/doc/<id>          (회원) 엑셀 파일 받기
 //   POST /drive/trash {post}      (글쓴이·관리자) 그 글의 사진을 드라이브 휴지통으로
 //   POST /drive/tidy              (관리자) 중복 폴더 합치기
 //   GET  /drive/info              (관리자) 연결된 구글 계정·"Band 사진" 폴더·올라간 사진 수·평균 크기 (드라이브에서 바로 읽음)
@@ -19,6 +21,8 @@ import { db, authUid } from './push.js';
 const G = 'https://www.googleapis.com';
 const ROOT_NAME = 'Band 사진';
 const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_DOC = 10 * 1024 * 1024;
+const DOC_TYPES = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel' };
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const concat = (...a) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of a) { out.set(x, o); o += x.length; } return out; };
@@ -241,6 +245,45 @@ export async function drive(req, env, url, reply) {
     } catch (e) { return fail(e); }
   }
 
+  if (p === '/drive/upload-doc') {
+    if (req.method !== 'POST') return reply('POST only', 405);
+    const raw = String(url.searchParams.get('name') || '').slice(0, 200);
+    const ext = ((raw.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1] || '').toLowerCase();
+    if (!DOC_TYPES[ext]) return reply('엑셀 파일(.xlsx, .xls)만 올릴 수 있어요.', 400);
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (buf.length > MAX_DOC) return reply('파일이 너무 커요 (10MB 이하).', 413);
+    const okMagic = ext === 'xlsx' ? buf[0] === 0x50 && buf[1] === 0x4b : buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0;
+    if (buf.length < 100 || !okMagic) return reply('엑셀 파일이 아니에요.', 400);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const site = safeName(url.searchParams.get('site'), '기타');
+    const base = safeName(raw.replace(/\.[A-Za-z0-9]{1,5}$/, ''), '문서');
+    const name = `${day}_${base}.${ext}`;
+    try {
+      let docFolder;
+      try { docFolder = await ensureFolder(env, '문서', await ensureFolder(env, site, auth.root)); }
+      catch (e) { folders.clear(); docFolder = await ensureFolder(env, '문서', await ensureFolder(env, site, auth.root)); }
+      const b = 'sbe' + Math.random().toString(36).slice(2);
+      const body = concat(enc.encode(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [docFolder] })}\r\n--${b}\r\nContent-Type: ${DOC_TYPES[ext]}\r\n\r\n`), buf, enc.encode(`\r\n--${b}--`));
+      const r = await gfetch(env, '/upload/drive/v3/files?uploadType=multipart&fields=id,size', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body });
+      if (!r.ok) { if (r.status === 404) folders.clear(); throw new Error('drive upload ' + r.status); }
+      const j = await r.json();
+      return reply(JSON.stringify({ id: j.id, size: buf.length, name: `${base}.${ext}` }), 200, 'application/json');
+    } catch (e) { return fail(e); }
+  }
+
+  const md = p.match(/^\/drive\/doc\/([A-Za-z0-9_-]{10,80})$/);
+  if (md) {
+    try {
+      const r = await gfetch(env, '/drive/v3/files/' + md[1] + '?alt=media');
+      if (!r.ok) return reply('파일을 찾을 수 없어요.', r.status === 404 ? 404 : 502);
+      const nm = safeName(url.searchParams.get('n'), '문서.xlsx');
+      const res = reply(await r.arrayBuffer(), 200, /\.xls$/i.test(nm) ? DOC_TYPES.xls : DOC_TYPES.xlsx);
+      res.headers.set('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(nm));
+      res.headers.set('Cache-Control', 'private, max-age=3600');
+      return res;
+    } catch (e) { return fail(e); }
+  }
+
   const m = p.match(/^\/drive\/photo\/([A-Za-z0-9_-]{10,80})$/);
   if (m) {
     try {
@@ -260,7 +303,8 @@ export async function drive(req, env, url, reply) {
     const v = await db(env, 'board/posts/' + post);
     if (!v) return reply(JSON.stringify({ trashed: 0 }), 200, 'application/json');
     if (!w.admin && v.uid !== w.uid) return reply('글쓴이나 관리자만 할 수 있어요.', 403);
-    const ids = (Array.isArray(v.photos) ? v.photos : Object.values(v.photos || {})).map((x) => x && x.id).filter((x) => /^[A-Za-z0-9_-]{10,80}$/.test(x || ''));
+    const listOf = (a) => (Array.isArray(a) ? a : Object.values(a || {}));
+    const ids = [...listOf(v.photos), ...listOf(v.docs)].map((x) => x && x.id).filter((x) => /^[A-Za-z0-9_-]{10,80}$/.test(x || ''));
     let n = 0;
     try {
       for (const id of ids) {

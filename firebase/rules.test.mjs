@@ -96,6 +96,12 @@ await no('사진 크기가 숫자가 아님', B.ref('board/posts/ph5').set({ cat
 await no('driveAuth(열쇠 칸)는 회원도 못 읽음', B.ref('driveAuth').once('value'));
 await no('driveAuth 는 관리자도 못 씀', A.ref('driveAuth').set({ rt: 'x' }));
 await ok('글 없이 사진만 (글 칸 비움)', B.ref('board/posts/ph6').set({ cat: 'photo', siteName: '테스트현장', text: '', photos: [{ id: 'abcdefghij1' }], uid: 'b', name: '비', at: 31 }));
+await ok('엑셀 첨부 글', B.ref('board/posts/dc1').set({ cat: 'photo', siteName: '테스트현장', text: '견적서 올립니다', docs: [{ id: 'abcdefghij1', n: '견적서.xlsx', s: 50000 }], uid: 'b', name: '비', at: 32 }));
+await ok('글 없이 엑셀만', B.ref('board/posts/dc2').set({ cat: 'photo', siteName: '테스트현장', text: '', docs: [{ id: 'abcdefghij1', n: '견적서.xls' }], uid: 'b', name: '비', at: 33 }));
+await no('엑셀 번호가 너무 짧음', B.ref('board/posts/dc3').set({ cat: 'photo', text: 'x', docs: [{ id: 'abc', n: 'a.xlsx' }], uid: 'b', name: '비', at: 34 }));
+await no('엑셀 이름이 없음', B.ref('board/posts/dc4').set({ cat: 'photo', text: 'x', docs: [{ id: 'abcdefghij1' }], uid: 'b', name: '비', at: 35 }));
+await no('엑셀 11개', B.ref('board/posts/dc5').set({ cat: 'photo', text: 'x', docs: Array.from({ length: 11 }, (_, i) => ({ id: 'abcdefghij' + i, n: 'a.xlsx' })), uid: 'b', name: '비', at: 36 }));
+await no('엑셀 크기가 숫자가 아님', B.ref('board/posts/dc6').set({ cat: 'photo', text: 'x', docs: [{ id: 'abcdefghij1', n: 'a.xlsx', s: 'big' }], uid: 'b', name: '비', at: 37 }));
 await no('글도 사진도 없음', B.ref('board/posts/ph7').set({ cat: 'photo', text: '', uid: 'b', name: '비', at: 31 }));
 await ok('반응용 관리자 글', A.ref('board/posts/ph8').set({ cat: 'notice', title: '제목', text: '공지', uid: 'a', name: '관리', at: 39 }));
 await ok('이모티콘 반응 (내 칸)', B.ref('board/posts/ph8/react/b').set({ e: '😍', n: '비', at: 40 }));

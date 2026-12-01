@@ -230,3 +230,15 @@ body.bd-intrash .bd-head, body.bd-intrash #write, body.bd-intrash .bd-more, body
 .bd-rxbar { display: flex; flex-wrap: wrap; gap: 2px; }
 .bd-rxsum2 { display: flex; gap: 10px; margin-top: 8px; font-size: 14px; font-weight: 700; }
 .bd-rxnames { margin-top: 4px; font-size: 12px; color: var(--sub); line-height: 1.6; }
+
+/* 엑셀 첨부 (현장 사진 글) */
+.bd-docs { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 8px; }
+.bd-docs:empty { display: none; }
+.bd-doc { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; text-align: left; min-width: 0; }
+.bd-doc span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bd-doc small { color: var(--sub); flex: none; }
+.bd-doc .rm { border: 0; background: none; cursor: pointer; color: #c22; font-size: 13px; padding: 0 2px; }
+button.bd-doc { cursor: pointer; }
+button.bd-doc:hover { background: var(--accent-soft, #fdf3dc); }
+button.bd-doc.busy { opacity: .5; cursor: progress; }
+.bd-docchip { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--sub); background: var(--bg); border-radius: 99px; padding: 3px 10px; }

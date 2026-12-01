@@ -37,8 +37,10 @@
         <textarea name="text" rows="8" maxlength="5000" placeholder="내용을 써 주세요"></textarea>
         <div class="bd-photos hidden" id="wPhotos">
           <label class="btn bd-addph" for="wFile">📷 사진 추가</label><input type="file" id="wFile" accept="image/*" multiple hidden>
+          <label class="btn bd-addph" for="wDoc">📎 엑셀 첨부</label><input type="file" id="wDoc" accept=".xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
           <span class="bd-phnote" id="wPhNote"></span>
           <div class="bd-thumbs" id="wThumbs"></div>
+          <div class="bd-docs" id="wDocs"></div>
         </div>
         <div class="dlg-err" id="wErr"></div>
       </div>

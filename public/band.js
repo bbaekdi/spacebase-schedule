@@ -54,6 +54,7 @@
   const idToken = () => firebase.auth().currentUser.getIdToken();
   const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const phList = (p) => (Array.isArray(p.photos) ? p.photos : Object.values(p.photos || {})).filter((x) => x && x.id);
+  const docList = (p) => (Array.isArray(p.docs) ? p.docs : Object.values(p.docs || {})).filter((x) => x && x.id && x.n);
   async function checkDrive() {
     if (!API) return false;
     try { driveReady = !!(await (await fetch(API + '/drive/status')).json()).ready; } catch { driveReady = false; }
@@ -106,6 +107,23 @@
     const L = phList(p); if (!L.length) return '';
     const shown = big ? L : L.slice(0, 4);
     return `<div class="bd-ph ${big ? 'big' : 'n' + Math.min(L.length, 4)}">${shown.map((x, i) => `<button type="button" class="bd-phi" data-pi="${i}" aria-label="사진 ${i + 1} 크게 보기" title="${esc((x.w && x.h ? x.w + '×' + x.h : '') + (x.s ? ' · ' + kbs(+x.s) : ''))}"><img data-ph="${esc(x.id)}" alt="">${!big && i === 3 && L.length > 4 ? `<span class="more">+${L.length - 3}</span>` : ''}</button>`).join('')}</div>`;
+  }
+  // 첨부한 엑셀 파일: 글 보기에서는 받기 버튼, 카드에서는 개수만
+  function docBox(p, big) {
+    const L = docList(p); if (!L.length) return '';
+    if (!big) return `<div class="bd-docchip">📎 엑셀 ${L.length}개</div>`;
+    return `<div class="bd-docs">${L.map((x) => `<button type="button" class="bd-doc" data-doc="${esc(x.id)}" data-n="${esc(x.n)}" title="눌러서 받기">📎 <span>${esc(x.n)}</span>${x.s ? `<small>${kbs(+x.s)}</small>` : ''}</button>`).join('')}</div>`;
+  }
+  async function downloadDoc(btn) {
+    const old = btn.classList.contains('busy'); if (old) return;
+    btn.classList.add('busy');
+    try {
+      const r = await fetch(`${API}/drive/doc/${encodeURIComponent(btn.dataset.doc)}?n=${encodeURIComponent(btn.dataset.n)}`, { headers: { Authorization: 'Bearer ' + (await idToken()) } });
+      if (!r.ok) throw new Error('파일 ' + r.status);
+      const u = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = u; a.download = btn.dataset.n; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 10000);
+    } catch (e) { alert('파일을 받지 못했어요: ' + e.message); }
+    finally { btn.classList.remove('busy'); }
   }
   // 사진만 올린 글은 글 칸이 비어 있음. (예전에 자동으로 들어갔던 "사진 18장" 글은 안 보이게)
   const bodyText = (p) => (phList(p).length && /^사진 \d+장$/.test(String(p.text || '').trim()) ? '' : p.text || '');
@@ -255,6 +273,7 @@
         ${pj ? `<div class="bd-ptitle">${mark(p.siteName)}</div>` : p.title ? `<div class="bd-ptitle">${mark(p.title)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : ''}
         ${bodyText(p) ? `<div class="bd-text">${mark(bodyText(p))}</div>` : ''}
         ${phGrid(p, false)}
+        ${docBox(p, false)}
         <div class="bd-foot"><span>${ICON_CMT}댓글 ${p.commentCount || 0}</span>${rxSummary(p)}<button class="bd-rxb ${myReact(p) ? 'on' : ''}" type="button" data-rxb title="이모티콘 반응 남기기">${myReact(p) || '😊'}<small>반응</small></button></div>
       </article>`;
   }
@@ -387,7 +406,7 @@
       // 30일 지난 글은 관리자가 휴지통을 열 때 정리 (글·댓글·읽음 기록, 드라이브의 사진은 드라이브 휴지통으로)
       if (me.admin && old.length) {
         (async () => {
-          for (const v of old) if (phList(v).length) await dropPhotos(v.id);
+          for (const v of old) if (phList(v).length || docList(v).length) await dropPhotos(v.id);
           const up = {}; old.forEach((v) => { up['posts/' + v.id] = null; up['comments/' + v.id] = null; up['reads/' + v.id] = null; });
           db.ref('board').update(up).catch(() => {});
         })();
@@ -417,7 +436,7 @@
       if (act === 'restore') await db.ref('board/posts/' + id + '/deleted').remove();
       if (act === 'purge') {
         if (!confirm('이 글을 완전히 삭제할까요?\n댓글까지 모두 없어지고 되돌릴 수 없어요.')) return;
-        if (phList(p).length) await dropPhotos(id);
+        if (phList(p).length || docList(p).length) await dropPhotos(id);
         await db.ref('board').update({ ['posts/' + id]: null, ['comments/' + id]: null, ['reads/' + id]: null });
       }
     } catch (e) { alert((act === 'restore' ? '되돌리지' : '삭제하지') + ' 못했어요: ' + e.message); }
@@ -426,8 +445,22 @@
   // ---------- 글쓰기 / 고치기 ----------
   const dW = $('#dlgWrite'), fW = $('#fWrite');
   // 고른 사진: {key, url, blob, w, h, state: busy|ready|done|bad, id}
-  let picked = [], pickSeq = 0;
-  const clearPicked = () => { picked.forEach((x) => x.url && URL.revokeObjectURL(x.url)); picked = []; drawThumbs(); };
+  let picked = [], pickSeq = 0, docs = [];
+  const MAX_DOCS = 10, MAX_DOC_BYTES = 10 * 1024 * 1024;
+  const clearPicked = () => { picked.forEach((x) => x.url && URL.revokeObjectURL(x.url)); picked = []; docs = []; drawThumbs(); drawDocs(); };
+  function drawDocs() {
+    $('#wDocs').innerHTML = docs.map((x) => `<div class="bd-doc ${x.state}" data-k="${x.key}">📎 <span>${esc(x.file.name)}</span><small>${kbs(x.file.size)}</small><button class="rm" type="button" data-rmdoc aria-label="이 파일 빼기">✕</button></div>`).join('');
+  }
+  function pickDocs(files) {
+    const err = [];
+    for (const f of [...files]) {
+      if (docs.length >= MAX_DOCS) { err.push(`엑셀 파일은 한 글에 ${MAX_DOCS}개까지예요.`); break; }
+      if (!/\.(xlsx|xls)$/i.test(f.name)) { err.push(`"${f.name}" 은(는) 엑셀 파일이 아니라서 뺐어요.`); continue; }
+      if (f.size > MAX_DOC_BYTES) { err.push(`"${f.name}" 은(는) 10MB보다 커서 뺐어요.`); continue; }
+      docs.push({ key: ++pickSeq, file: f, state: 'ready' });
+    }
+    $('#wErr').textContent = err.join(' '); drawDocs();
+  }
   function drawThumbs() {
     $('#wThumbs').innerHTML = picked.map((x) => `<div class="bd-th ${x.state}" data-k="${x.key}">${x.url ? `<img src="${x.url}" alt="">` : ''}${x.blob ? `<span class="kb">${Math.round(x.blob.size / 1024)}KB</span>` : ''}<button class="rm" type="button" data-rm aria-label="이 사진 빼기">✕</button></div>`).join('');
     $('#wPhNote').textContent = picked.length ? `사진 ${picked.length}장 (최대 ${MAX_PH}장)` : '';
@@ -444,6 +477,8 @@
       delete it.file; drawThumbs();
     }
   }
+  $('#wDoc').onchange = (e) => { const f = e.target.files; if (f && f.length) pickDocs(f); e.target.value = ''; };
+  $('#wDocs').onclick = (e) => { const b = e.target.closest('[data-rmdoc]'); if (!b) return; const k = +b.closest('.bd-doc').dataset.k; docs = docs.filter((x) => x.key !== k); drawDocs(); };
   $('#wFile').onchange = (e) => { const f = e.target.files; if (f && f.length) pickFiles(f); e.target.value = ''; };
   $('#wThumbs').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; const k = +b.closest('.bd-th').dataset.k, it = picked.find((x) => x.key === k); if (it && it.url) URL.revokeObjectURL(it.url); picked = picked.filter((x) => x.key !== k); drawThumbs(); };
   dW.addEventListener('close', clearPicked);
@@ -465,6 +500,23 @@
     await Promise.all([0, 1].map(async () => { while (q.length) { const it = q.shift(); await one(it); done++; $('#wSave').textContent = `사진 올리는 중 ${Math.min(done, n)}/${n}`; drawThumbs(); } }));
     if (bad) throw new Error(`사진 ${bad}장을 올리지 못했어요 (${why}). 다시 "올리기"를 누르면 못 올린 사진만 다시 올려요.`);
     return picked.map((x) => ({ id: x.id, w: x.w, h: x.h, s: x.blob.size }));
+  }
+  // 엑셀 파일을 하나씩 올림 (드라이브 "현장이름/문서" 폴더). 올라간 것은 다시 올리지 않음
+  async function uploadDocs(siteName) {
+    const todo = docs.filter((x) => x.state !== 'done'); let done = docs.length - todo.length, why = '';
+    for (const it of todo) {
+      $('#wSave').textContent = `엑셀 올리는 중 ${done + 1}/${docs.length}`;
+      for (let t = 0; t < 2 && it.state !== 'done'; t++) {
+        try {
+          const r = await fetch(`${API}/drive/upload-doc?site=${encodeURIComponent(siteName || '')}&day=${kstDay()}&name=${encodeURIComponent(it.file.name)}`, { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'application/octet-stream' }, body: it.file });
+          if (r.ok) { const j = await r.json(); it.id = j.id; it.n = j.name; it.state = 'done'; break; }
+          why = (await r.text()).slice(0, 60); if (r.status < 500) break;
+        } catch (e) { why = '인터넷 연결을 확인해 주세요'; }
+      }
+      if (it.state !== 'done') throw new Error(`엑셀 "${it.file.name}" 을(를) 올리지 못했어요 (${why}). 다시 "올리기"를 누르면 못 올린 파일만 다시 올려요.`);
+      done++;
+    }
+    return docs.map((x) => ({ id: x.id, n: x.n, s: x.file.size }));
   }
   function showPhotoBox(p) {
     const on = driveReady && !p && ((fW.querySelector('input[name=cat]:checked') || {}).value) !== 'anon';
@@ -800,7 +852,7 @@
     v.text = form ? compose(c, f, v.siteName) : fW.text.value.trim();
     v.title = c === 'notice' || c === 'request' ? fW.title.value.trim() || null : null;
     if ((c === 'notice' || c === 'request') && !v.title) return err('제목을 써 주세요.');
-    if (!v.text && !(picked.length && !editing)) return err('내용을 써 주세요.');
+    if (!v.text && !((picked.length || docs.length) && !editing)) return err('내용을 써 주세요.');
     if (picked.some((x) => x.state === 'busy')) return err('사진을 줄이는 중이에요. 잠시 뒤에 다시 눌러 주세요.');
     $('#wSave').disabled = true;
     try {
@@ -815,7 +867,8 @@
       } else {
         const now = Date.now();
         const photos = picked.length ? await uploadPicked(v.siteName) : null;
-        const post = { ...v, uid: me.uid, name: me.name, at: now, commentCount: 0, ...(photos ? { photos } : {}) };
+        const docsUp = docs.length ? await uploadDocs(v.siteName) : null;
+        const post = { ...v, uid: me.uid, name: me.name, at: now, commentCount: 0, ...(photos ? { photos } : {}), ...(docsUp ? { docs: docsUp } : {}) };
         Object.keys(post).forEach((k) => post[k] == null && delete post[k]);
         if (c === 'request') post.asState = { status: 'new', by: me.name, at: now };
         if (c === 'as') {
@@ -880,6 +933,7 @@
       ${p.cat === 'project' ? `<div class="bd-ptitle">${esc(p.siteName)}</div>` : p.title ? `<div class="bd-ptitle">${esc(p.title)}</div>` : siteChip(p) ? `<div class="bd-sitebar">${siteChip(p)}</div>` : p.siteName ? `<div class="bd-sitebar"><span class="bd-site plain">${ICON_PIN}${esc(p.siteName)}</span></div>` : ''}
       ${p.form ? formView(p) : bodyText(p) ? `<div class="bd-text">${linkPhones(bodyText(p))}</div>` : ''}
       ${phGrid(p, true)}
+      ${docBox(p, true)}
       ${rxBox(p)}
       ${asBox(p)}
       ${actionsHtml(p)}
@@ -917,6 +971,7 @@
   dP.addEventListener('close', () => { openId = null; if (cmtRef) { cmtRef.off(); cmtRef = null; } if (!site && !trash) drawList(); });
   $('#pBody').onclick = async (e) => {
     const rxe = e.target.closest('[data-rxe]'); if (rxe) return setReact(openId, rxe.dataset.rxe);
+    const dcb = e.target.closest('[data-doc]'); if (dcb) return downloadDoc(dcb);
     const phb = e.target.closest('.bd-phi');
     if (phb) { const pp = findPost(openId); if (pp) openLB(pp, +phb.dataset.pi); return; }
     if (e.target.closest('a[href^="#site="]')) { dP.close(); return; }

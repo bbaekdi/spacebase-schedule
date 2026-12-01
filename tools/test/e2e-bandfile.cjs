@@ -1,0 +1,64 @@
+// Band 글쓰기: 엑셀 파일 첨부 시험 (가짜 드라이브 중계 사용): 고르기·걸러내기·올리기·글에 붙음·받기.
+// 실행: 에뮬레이터(auth,database) + 로컬 서버(public, 8080)를 켠 뒤 node tools/test/emu-seed.mjs && node tools/test/e2e-bandfile.cjs <스크린샷 폴더>
+const { chromium } = require('playwright');
+const SH = process.argv[2], B = 'http://127.0.0.1:8080/', DB = 'http://127.0.0.1:9000/', NS = '?ns=spacebase-schedule-default-rtdb';
+let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? '✓ ' : '✗ ') + m); };
+const put = (p, v) => fetch(DB + p + '.json' + NS, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify(v) });
+const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Authorization: 'Bearer owner' } })).json();
+(async () => {
+  const SPACE = require('crypto').createHash('sha256').update('spacebase:testcode').digest('hex'), dotD = (n) => new Date(Date.now() + n * 864e5 + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '.');
+  await put(`spaces/${SPACE}/data/groups`, [{ id: 'g1', name: 'PROJECT' }]);
+  await put(`spaces/${SPACE}/data/projects`, [{ id: 'sbp1', groupId: 'g1', name: '테스트빌딩 3층 사무실', period: `${dotD(-10)}-${dotD(40)}` }]);
+  const br = await chromium.launch(); const errs = [], ups = [], downs = [];
+  const c = await br.newContext({ viewport: { width: 1280, height: 900 } });
+  await c.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sbe_ext_later', String(Date.now())); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
+  await c.addInitScript(() => { const oc = HTMLAnchorElement.prototype.click; window.__dl = []; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl.push(this.download); return oc.call(this); }; });
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+  const J = (o, st = 200) => ({ status: st, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+  await c.route(/workers\.dev\//, (r) => {
+    const rq = r.request(), u = new URL(rq.url());
+    if (rq.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    if (u.pathname === '/drive/status') return r.fulfill(J({ ready: true }));
+    if (u.pathname === '/drive/upload-doc') { const n = u.searchParams.get('name'); ups.push({ site: u.searchParams.get('site'), name: n, size: (rq.postDataBuffer() || Buffer.alloc(0)).length }); return r.fulfill(J({ id: 'docid' + ups.length + 'abcdefg', size: 1234, name: n })); }
+    if (/^\/drive\/doc\//.test(u.pathname)) { downs.push(u.pathname + u.search); return r.fulfill({ status: 200, headers: { ...cors, 'Content-Type': 'application/vnd.ms-excel' }, body: 'PK-fake' }); }
+    return r.fulfill({ status: 503, headers: cors, body: 'test' });
+  });
+  const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
+  await p.goto(B + 'band.html'); await p.waitForSelector('#sbG');
+  const uid = await p.evaluate(() => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'a@test.com', email: 'a@test.com', email_verified: true }))).then((r) => r.user.uid));
+  await put('ws/members/' + uid, { name: '김테스트', email: 'a@test.com', joinedAt: 1 });
+  await p.reload().catch(() => {}); await p.waitForLoadState(); await p.waitForSelector('.bd-empty');
+  await p.click('#write'); await p.click('#wCats label:has-text("현장 사진")');
+  await p.waitForSelector('#wPhotos:not(.hidden)', { timeout: 8000 });
+  log(await p.locator('label[for=wDoc]').isVisible(), '현장 사진 글쓰기에 "엑셀 첨부" 버튼이 보임');
+  // 엑셀 아닌 파일 / 너무 큰 파일은 걸러냄
+  const xlsx = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.alloc(500, 1)]);
+  await p.setInputFiles('#wDoc', [{ name: '견적서.xlsx', mimeType: 'application/octet-stream', buffer: xlsx }, { name: '메모.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }, { name: '큰파일.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.alloc(11 * 1024 * 1024, 1) }]);
+  await p.waitForTimeout(300);
+  const shown = await p.locator('#wDocs .bd-doc span').allTextContents();
+  log(shown.length === 1 && shown[0] === '견적서.xlsx', '엑셀만 목록에 남음 (txt·10MB 초과는 뺌): ' + shown.join(','));
+  log(/엑셀 파일이 아니라서/.test(await p.textContent('#wErr')) && /10MB보다 커서/.test(await p.textContent('#wErr')), '뺀 이유를 알려 줌');
+  await p.setInputFiles('#wDoc', [{ name: '공정표.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(500, 2)]) }]);
+  await p.locator('#wDocs .bd-doc').nth(1).locator('[data-rmdoc]').click();
+  log((await p.locator('#wDocs .bd-doc').count()) === 1, '✕ 로 파일 빼기');
+  await p.setInputFiles('#wDoc', [{ name: '공정표.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(500, 2)]) }]);
+  // 글 없이 엑셀만으로도 올릴 수 있음
+  const opt = await p.locator('#fWrite select[name=site] option').evaluateAll((o) => o.map((x) => [x.value, x.textContent]));
+  const siteOpt = opt.find((o) => /테스트빌딩/.test(o[1]));
+  await p.selectOption('#fWrite select[name=site]', siteOpt[0]);
+  await p.fill('#fWrite textarea', '견적서 올립니다'); await p.click('#wSave');
+  await p.waitForSelector('.bd-post', { timeout: 10000 });
+  log(ups.length === 2 && ups[0].name === '견적서.xlsx' && ups[1].name === '공정표.xls' && /테스트빌딩/.test(ups[0].site), '엑셀 2개가 현장 이름과 함께 중계로 올라감: ' + ups.map((u) => u.name + '→' + u.site).join(', '));
+  const posts = Object.values((await get('board/posts')) || {}), post = posts.find((x) => x.text === '견적서 올립니다');
+  log(post && post.docs && post.docs.length === 2 && post.docs[0].n === '견적서.xlsx' && /^docid/.test(post.docs[0].id) && post.docs[0].s === xlsx.length, '글에 docs(파일 번호·이름·크기)가 저장됨 — 파일 자체는 드라이브에만');
+  log(await p.locator('.bd-post .bd-docchip', { hasText: '엑셀 2개' }).count() === 1, '목록 카드에 "📎 엑셀 2개"');
+  await p.click('.bd-post'); await p.waitForSelector('#pBody .bd-doc');
+  log((await p.locator('#pBody button.bd-doc').count()) === 2, '글 보기에 파일 받기 버튼 2개');
+  const dl = p.waitForEvent('download', { timeout: 8000 });
+  await p.locator('#pBody button.bd-doc').first().click();
+  const d = await dl;
+  const dn = await p.evaluate(() => window.__dl); // (헤드리스 크롬은 한글 파일 이름을 'download' 로 바꿔 보여 줘서, 링크에 붙인 이름을 직접 확인)
+  log(dn.length === 1 && dn[0] === '견적서.xlsx' && downs.length === 1 && /n=/.test(downs[0]), '눌러서 받기: 파일 이름 그대로 내려받음 (' + dn.join() + ')');
+  log(errs.length === 0, '페이지 오류: ' + (errs.join(' | ') || '없음'));
+  await br.close(); console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과'); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.log('시험 중단:', e.message); process.exit(1); });
