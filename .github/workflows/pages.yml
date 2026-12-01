@@ -31,6 +31,7 @@ jobs:
           V=${GITHUB_SHA::7}
           sed -i -E "s#(src|href)=\"([^\":]+\.(js|css|svg))\"#\1=\"\2?v=$V\"#g" _site/*.html
           sed -i "s#logo.svg#logo.svg?v=$V#" _site/ws-common.js
+          printf '{"v":"%s"}' "$V" > _site/version.json
           # 홈 바로가기의 두 번째 밴드 (공개 저장소라 밴드 주소는 Secret BAND2_URL 에만 둔다)
           for N in 2 3; do
             V="BAND${N}_URL"; U="${!V}"
