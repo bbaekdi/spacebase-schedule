@@ -1133,7 +1133,7 @@
   }
   function makeItem(list, id) {
     const el = document.createElement('div'); el.className = 'mi'; el.dataset.id = id; el.dataset.list = list;
-    el.innerHTML = '<span class="mi-n"></span>' + (list === 'week' ? '<button type="button" class="mi-d" title="날짜 고르기">날짜</button>' : '') + (list === 'week' || list === 'ax' ? '<select class="mi-w" title="담당"><option value="">담당</option>' + WHO.map((n) => '<option>' + n + '</option>').join('') + '</select>' : '') + '<textarea class="mi-t" rows="1" spellcheck="false" placeholder="내용"></textarea><button type="button" class="mi-x" title="항목 지우기" aria-label="항목 지우기">✕</button>';
+    el.innerHTML = '<span class="mi-n"></span>' + (list === 'week' ? '<button type="button" class="mi-d" title="날짜 고르기">날짜</button>' : '') + (list === 'week' || list === 'ax' ? '<select class="mi-w" title="담당"><option value="">담당</option>' + WHO.map((n) => '<option>' + n + '</option>').join('') + '</select>' : '') + '<textarea class="mi-t" rows="1" spellcheck="false" placeholder="내용"></textarea><span class="mi-rz" title="좌우로 끌어서 이 문장의 너비 조절 (더블클릭: 자동)"></span><button type="button" class="mi-x" title="항목 지우기" aria-label="항목 지우기">✕</button>';
     const ta = el.querySelector('.mi-t');
     const save = () => { if (!ta._dirty) return; ta._dirty = false; const c = itemOf(list, id), v = ta.value.trim().slice(0, 200); if ((c.t || '') !== v) putItem(list, id, Object.assign({}, c, { t: v })); };
     ta.addEventListener('input', () => { ta._dirty = true; debounced('mi' + id, save); });
@@ -1144,6 +1144,16 @@
       else if (e.key === 'Backspace' && !ta.value) { e.preventDefault(); delItem(list, id, true); }
     });
     const wsel = el.querySelector('.mi-w'); if (wsel) wsel.addEventListener('change', () => putItem(list, id, Object.assign({}, itemOf(list, id), { w: wsel.value })));
+    // 문장 너비 조절: 오른쪽 끝 손잡이를 끌면 그 문장의 너비가 정해지고(넘치면 줄바꿈), 더블클릭하면 자동(한 줄)으로 돌아감
+    const rz = el.querySelector('.mi-rz');
+    rz.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); rz.setPointerCapture(e.pointerId); rz.classList.add('on');
+      const x0 = e.clientX, w0 = ta.offsetWidth; let wd = 0;
+      const move = (ev) => { wd = Math.round(Math.min(1200, Math.max(100, w0 + (ev.clientX - x0) / (screenZoom || 1)))); el.classList.add('fixw'); ta.style.width = wd + 'px'; };
+      const up = () => { rz.classList.remove('on'); rz.removeEventListener('pointermove', move); rz.removeEventListener('pointerup', up); rz.removeEventListener('pointercancel', up); if (wd) putItem(list, id, Object.assign({}, itemOf(list, id), { wd })); };
+      rz.addEventListener('pointermove', move); rz.addEventListener('pointerup', up); rz.addEventListener('pointercancel', up);
+    });
+    rz.addEventListener('dblclick', () => { const c = Object.assign({}, itemOf(list, id)); delete c.wd; putItem(list, id, c); });
     const dbtn = el.querySelector('.mi-d'); if (dbtn) dbtn.addEventListener('click', (e) => openDate(list, id, e.currentTarget));
     el.querySelector('.mi-x').addEventListener('click', () => delItem(list, id, false));
     return el;
@@ -1166,6 +1176,7 @@
           ws_.value = names.includes(it.w) ? it.w : ''; ws_.classList.toggle('empty', !ws_.value);
         }
         const ta = el.querySelector('.mi-t'); if (document.activeElement !== ta || !ta._dirty) ta.value = it.t || '';
+        { const fx = it.wd >= 100; el.classList.toggle('fixw', fx); ta.style.width = fx ? it.wd + 'px' : ''; }
         el.classList.toggle('blank', !it.t && !pt);
       });
       have.forEach((el) => el.remove());

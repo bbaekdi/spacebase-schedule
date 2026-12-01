@@ -142,7 +142,9 @@
         db.memo = db.memo || {}; db.memo.items = db.memo.items || {}; db.memo.items[op.list] = db.memo.items[op.list] || {};
         if (op.item == null) { delete db.memo.items[op.list][op.id]; return true; }
         const it = op.item, o = Number(it.o);
-        db.memo.items[op.list][op.id] = { t: str(it.t, 200), s: isDate(it.s) ? it.s : '', e: isDate(it.e) ? it.e : '', o: isFinite(o) ? o : 0, w: op.list === 'ax' ? str(it.w, 10).trim() : ['박부', '소박'].includes(it.w) ? it.w : '' }; // 담당: 주간업무는 박부/소박만, AX 스케줄은 구성원 약칭 아무거나(짧게)
+        const nit = { t: str(it.t, 200), s: isDate(it.s) ? it.s : '', e: isDate(it.e) ? it.e : '', o: isFinite(o) ? o : 0, w: op.list === 'ax' ? str(it.w, 10).trim() : ['박부', '소박'].includes(it.w) ? it.w : '' }; // 담당: 주간업무는 박부/소박만, AX 스케줄은 구성원 약칭 아무거나(짧게)
+        const wd = Math.round(Number(it.wd)); if (wd >= 100 && wd <= 1200) nit.wd = wd; // 문장 너비(px): 끌어서 정한 것만 저장, 없으면 자동
+        db.memo.items[op.list][op.id] = nit;
         return true;
       }
       case 'memoMigrate': { // 예전 메모 글 → 항목 (한 번만, 항목 번호는 정해진 값이라 여러 사람이 동시에 해도 같은 결과)

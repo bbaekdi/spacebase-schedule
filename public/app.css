@@ -152,6 +152,14 @@ body.printing .split-h { display: none; }
 /* 화면: 한 문장이 다음 줄·다음 칸으로 넘어가지 않게 (글 길이만큼 칸이 늘고, 칸보다 길면 옆으로 밀어서 봄). 인쇄는 한 장에 맞추려고 예전처럼 줄바꿈 */
 body:not(.printing) .mlist .mi-t { white-space: pre; max-width: none; }
 body:not(.printing) .mlist { overflow-x: auto; }
+/* 문장 너비 조절 손잡이 (문장 오른쪽 끝) — 끌어서 너비를 정하면 그 너비에서 줄바꿈 */
+.mi-rz { flex: 0 0 7px; align-self: stretch; cursor: col-resize; border-right: 2px solid transparent; margin-right: 2px; touch-action: none; }
+.mi:hover .mi-rz { border-right-color: #cfcab8; }
+.mi-rz:hover, .mi-rz.on { border-right-color: var(--accent, #f1bf52); }
+body:not(.printing) .mi.fixw .mi-t { white-space: pre-wrap; overflow-wrap: anywhere; }
+body.printing .mi-rz { display: none; }
+body.printing .mlist .mi-t { width: auto !important; }
+@media (max-width: 720px) { .mi-rz { display: none; } body:not(.printing) .mi.fixw .mi-t { width: auto !important; } }
 .mlist .mi-t:focus { background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
 .mi-x { flex: 0 0 auto; border: 0; background: transparent; color: #999; cursor: pointer; font-size: 12px; opacity: 0; padding: 2px 3px; margin-top: 2px; }
 .mi:hover .mi-x, .mi:focus-within .mi-x { opacity: 1; }
