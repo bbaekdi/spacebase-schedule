@@ -125,7 +125,7 @@ button { font-family: inherit; font-size: inherit; }
 button.link.danger { color: #c33; }
 
 /* ---------- 메모 ---------- */
-.memo, .etc-memo { margin-top: 14px; margin-left: 80px; max-width: 1820px; }
+.memo, .etc-memo { margin-top: 14px; margin-left: 80px; width: var(--tw, auto); max-width: none; } /* 표 오른쪽 끝까지 꽉 차게 (너비는 JS 가 --tw 로 알려 줌) */
 .bottom { margin-left: 80px; }
 .memo-title { font-weight: 700; margin-bottom: 4px; }
 .memo-cols { display: grid; grid-template-columns: var(--lw, 40%) minmax(0, 1fr); border-top: 1px solid #000; } /* 왼쪽 칸 너비는 글 길이에 맞춰 JS 가 --lw 로 정함: 주간업무 리스트가 바짝 붙음 */
@@ -215,7 +215,7 @@ button.link.danger { color: #c33; }
 body.printing .toolbar, body.printing .row-tools, body.printing .add-group { display: none !important; }
 body.printing .page { padding: 0; }
 body.printing .sheet-wrap { padding-left: 0; overflow: visible; }
-body.printing .memo, body.printing .etc-memo, body.printing .bottom { margin-left: 0; max-width: none; }
+body.printing .memo, body.printing .etc-memo, body.printing .bottom { margin-left: 0; max-width: none; width: auto; }
 body.printing .sheet td.d.sel, body.printing .sheet td.d.sel-multi { box-shadow: none; background-image: none; }
 
 @media (max-width: 700px) {

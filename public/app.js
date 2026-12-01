@@ -576,7 +576,7 @@
   let screenZoom = 1;
   function fitScreen() {
     const page = $('.page');
-    if (document.body.classList.contains('printing')) { page.style.zoom = ''; screenZoom = 1; return; }
+    if (document.body.classList.contains('printing')) { page.style.zoom = ''; screenZoom = 1; page.style.removeProperty('--tw'); return; }
     page.style.zoom = '';
     const cs = getComputedStyle(page);
     const natural = $('#sheetWrap').scrollWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // 표가 들어 있는 칸(옆으로 넘친 부분 포함)
@@ -584,6 +584,7 @@
     const z = natural > avail ? Math.max(0.6, avail / natural) : 1; // 너무 좁은 창(휴대폰)은 0.6배까지만, 나머지는 옆으로 밀어서
     screenZoom = z;
     page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000);
+    const tb = $('#sheetWrap .sheet'); page.style.setProperty('--tw', tb ? tb.offsetWidth + 'px' : ''); // 메모 칸을 표 너비에 꽉 맞춤
   }
   window.addEventListener('resize', () => { if (db && !document.body.classList.contains('printing')) { fitScreen(); placeThisWeekBox(); } });
 
