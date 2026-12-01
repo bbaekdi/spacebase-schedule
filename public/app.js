@@ -1100,6 +1100,12 @@
   // ---------- 공무업무·주간업무 리스트 (날짜 시작~끝 + 담당 + 내용) ----------
   const ML = [['work', '#mlWork'], ['week', '#mlWeek'], ['etc', '#mlEtc'], ['ax', '#mlAx']];
   const WHO = ['박부', '소박'];
+  // 담당 목록: 주간업무 리스트는 박부/소박, AX 스케줄은 구성원 표의 모든 약칭 (팀 순서대로)
+  function whoList(list, cur) {
+    let a = WHO;
+    if (list === 'ax') { const seen = new Set(); a = []; ((db && db.members) || []).forEach((m) => { const ab = String(m.abbr || '').trim(); if (ab && !seen.has(ab)) { seen.add(ab); a.push(ab); } }); }
+    return cur && !a.includes(cur) ? a.concat(cur) : a; // 이미 저장된 값은 목록에 없어도 지워지지 않게 남김
+  }
   const mdFmt = (iso) => { if (!iso) return ''; const p = iso.split('-'); return (+p[1]) + '/' + (+p[2]); };
   const periodText = (it) => (it.s && it.e && it.e !== it.s ? mdFmt(it.s) + '~' + mdFmt(it.e) : it.s ? mdFmt(it.s) : it.e ? '~' + mdFmt(it.e) : '');
   const itemsOf = (list) => Object.entries((((db.memo || {}).items || {})[list]) || {}).map(([id, it]) => Object.assign({ id }, it)).sort((a, b) => (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1));
@@ -1152,7 +1158,12 @@
         el.querySelector('.mi-n').textContent = (i + 1) + '.';
         const pt = list === 'week' ? periodText(it) : '', db_ = el.querySelector('.mi-d');
         if (db_) { db_.textContent = pt || '날짜'; db_.classList.toggle('empty', !pt); }
-        const ws_ = el.querySelector('.mi-w'); if (ws_) { ws_.value = WHO.includes(it.w) ? it.w : ''; ws_.classList.toggle('empty', !ws_.value); }
+        const ws_ = el.querySelector('.mi-w');
+        if (ws_) {
+          const names = whoList(list, it.w), key = names.join('|');
+          if (ws_._k !== key) { ws_._k = key; ws_.innerHTML = '<option value="">담당</option>' + names.map((n) => '<option>' + esc(n) + '</option>').join(''); }
+          ws_.value = names.includes(it.w) ? it.w : ''; ws_.classList.toggle('empty', !ws_.value);
+        }
         const ta = el.querySelector('.mi-t'); if (document.activeElement !== ta || !ta._dirty) ta.value = it.t || '';
         el.classList.toggle('blank', !it.t && !pt);
       });
