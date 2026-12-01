@@ -234,7 +234,9 @@ body.st-dragging .nmw .x { display: none !important; }
   .gt th, .gt td { height: 12px; border-color: #bbb; }
   .gt thead th { position: static; height: 11px; }
   .gt td.cat, .gt td.nm { position: static; }
-  .gt tr.g1 td, .gt tr.g1 th, .gt thead th.cat, .gt thead th.nm, .gt thead th.mo { border-color: #000; border-width: 1px; }
+  .gt thead th.cat, .gt thead th.nm, .gt thead th.mo { border-color: #000; border-width: 1px; }
+  /* 공종 경계의 검은 줄: 공종 마지막 줄의 아래 선만 검게 (첫 줄의 네 변을 검게 하면 줄이 한 칸 밀려 보임) */
+  .gt tr.gl td { border-bottom: 1px solid #000; }
   .gt td.td, .gt th.td { box-shadow: none; }
   .gt th.td { background: #fff; }
   .gt td.d.on.td, .gt tr.done td.d.on { background: #aeaaaa !important; }

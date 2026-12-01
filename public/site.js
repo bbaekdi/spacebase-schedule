@@ -158,7 +158,7 @@
       const nmCell = drag
         ? `<td class="nm"><div class="nmw"><span class="rgrip" title="끌어서 줄 순서 바꾸기 (또는 Alt+↑/↓)">⋮⋮</span><input type="checkbox" class="chk" ${t.done ? 'checked' : ''} aria-label="${esc(t.name)} 완료" title="완료"><input type="text" class="nmc" value="${esc(t.name)}" maxlength="30" aria-label="공종 상세 (눌러서 바로 수정)"><span class="acts">${ds.length ? '<button type="button" class="pm clr" data-clear title="일정 지우기 (이름은 남아요)">✕</button>' : ''}<button type="button" class="pm" data-ins="1" title="이 줄 아래에 줄 추가">＋</button><button type="button" class="pm del" data-del title="이 줄 삭제 (Ctrl+Z 로 되돌려요)">－</button></span></div></td>`
         : `<td class="nm"><div class="nmw">${edit ? `<input type="checkbox" class="chk" ${t.done ? 'checked' : ''} aria-label="${esc(t.name)} 완료" title="완료">` : t.done ? '<span class="ok">✓</span>' : ''}<span class="nmt" title="${esc(t.name)}">${esc(t.name)}</span>${edit && ds.length ? '<button type="button" class="pm clr" data-clear title="일정 지우기 (공정 이름은 남아요)">✕</button>' : ''}</div></td>`;
-      return `<tr class="${k === 0 ? 'g1' : ''} ${t.done ? 'done' : ''} ${isLive(t.id) ? 'live' : ''}" data-t="${esc(t.id)}">${catCell}${nmCell}${cells}</tr>`;
+      return `<tr class="${k === 0 ? 'g1' : ''} ${k === ts.length - 1 ? 'gl' : ''} ${t.done ? 'done' : ''} ${isLive(t.id) ? 'live' : ''}" data-t="${esc(t.id)}">${catCell}${nmCell}${cells}</tr>`;
     }).join('')).join('');
     return `<table class="gt ${drag ? 'drag' : ''} ${edit ? 'edit' : ''}" style="--n:${days.length}"><colgroup><col class="c-cat"><col class="c-nm">${days.map(() => '<col class="c-d">').join('')}</colgroup>${head}<tbody>${rows}</tbody></table>`;
   }
