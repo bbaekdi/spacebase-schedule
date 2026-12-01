@@ -392,3 +392,4 @@ body.printing .abbr-pop { display: none !important; }
 body.phone:not(.printing) .add-group, body.phone:not(.printing) .row-tools, body.phone:not(.printing) .ml-add, body.phone:not(.printing) .mi-x, body.phone:not(.printing) .split-h, body.phone:not(.printing) .mi-rz, body.phone:not(.printing) .ranks-edit, body.phone:not(.printing) .members-head .tool { display: none !important; }
 body.phone:not(.printing) .page { -webkit-user-select: none; user-select: none; }
 .notice-box, .notice-box * { -webkit-user-select: text !important; user-select: text !important; }
+body.phone:not(.printing) .sheet-wrap { padding-left: 0; } body.phone:not(.printing) .memo, body.phone:not(.printing) .etc-memo, body.phone:not(.printing) .bottom { margin-left: 0; }

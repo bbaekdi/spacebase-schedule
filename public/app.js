@@ -469,15 +469,16 @@
     // 인쇄할 때는 엑셀 원본(A4 가로 1장)과 같은 칸 비율로 좁혀서 글씨가 작아지지 않게 한다
     const printing = document.body.classList.contains('printing');
     const K = printing ? printK : 1; // 인쇄: 종이가 옆으로 남으면 칸 너비를 이만큼 넓혀 종이를 꽉 채움 (fitPrint 가 정함)
-    const dayW = printing ? Math.round(34 * K) : 56; // 화면: 글씨 0.5pt 키운 만큼(약 5%) 칸도 키움
-    const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57].map((x) => Math.round(x * K)) : [88, 70, 188, 88, 102, 186, 70, 70];
-    const noteW = printing ? Math.round(80 * K) : 132;
-    const phone = !printing && document.body.classList.contains('phone'); // 휴대폰: 이번 주(빨간 점선) 날짜 열만 보임
-    const tableW = cols.reduce((a, b) => a + b, 0) + (phone ? 7 : days.length) * dayW + noteW;
+    const phone = !printing && document.body.classList.contains('phone'); // 휴대폰: 이번 주(빨간 점선) 날짜 열만, 면적·금액·기간·NOTE 칸은 숨김
+    const dayW = printing ? Math.round(34 * K) : phone ? 40 : 56; // 화면: 글씨 0.5pt 키운 만큼(약 5%) 칸도 키움
+    const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57].map((x) => Math.round(x * K)) : phone ? [70, 70, 130, 88, 102, 186, 70, 70] : [88, 70, 188, 88, 102, 186, 70, 70];
+    const hideL = phone ? [3, 4, 5] : [];
+    const noteW = printing ? Math.round(80 * K) : phone ? 0 : 132;
+    const tableW = cols.reduce((a, b, i) => a + (hideL.includes(i) ? 0 : b), 0) + (phone ? 7 : days.length) * dayW + noteW;
     $('#sheet').style.width = tableW + 'px'; // 표가 화면에 맞춰 줄어들지 않게 고정
     $('#sheetTitle').style.width = tableW + 'px'; // 제목은 표 가운데에
     $('#pageFoot').style.width = tableW + 'px';
-    let h = '<colgroup>' + cols.map((w) => `<col style="width:${w}px">`).join('') + days.map((d, i) => `<col style="width:${dayW}px${phone && (i < 7 || i > 13) ? ';visibility:collapse' : ''}">`).join('') + `<col style="width:${noteW}px"></colgroup>`;
+    let h = '<colgroup>' + cols.map((w, i) => `<col style="width:${w}px${hideL.includes(i) ? ';visibility:collapse' : ''}">`).join('') + days.map((d, i) => `<col style="width:${dayW}px${phone && (i < 7 || i > 13) ? ';visibility:collapse' : ''}">`).join('') + `<col style="width:${noteW}px${phone ? ';visibility:collapse' : ''}"></colgroup>`;
 
     // 헤더 3줄
     const months = [];
@@ -583,7 +584,7 @@
     const cs = getComputedStyle(page);
     const natural = $('#sheetWrap').scrollWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // 표가 들어 있는 칸(옆으로 넘친 부분 포함)
     const avail = document.documentElement.clientWidth;
-    const z = natural > avail ? Math.max(0.6, avail / natural) : 1; // 너무 좁은 창(휴대폰)은 0.6배까지만, 나머지는 옆으로 밀어서
+    const z = natural > avail ? Math.max(document.body.classList.contains('phone') ? 0.3 : 0.6, avail / natural) : 1; // 너무 좁은 창(휴대폰)은 0.6배까지만, 나머지는 옆으로 밀어서
     screenZoom = z;
     page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000);
     const tb = $('#sheetWrap .sheet'); page.style.setProperty('--tw', tb ? tb.offsetWidth + 'px' : ''); // 메모 칸을 표 너비에 꽉 맞춤
