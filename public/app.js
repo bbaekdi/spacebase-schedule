@@ -1396,7 +1396,7 @@
   // A4 가로 한 장에 맞게 자동 축소
   let printK = 1;
   function fitPrint() {
-    const pageW = 1066, pageH = 726; // A4 가로(여백 제외) 인쇄 영역은 약 1070x741px. 아래 약 2% 여유만 둠(실제로 그려진 높이를 다시 재서 맞추므로 넉넉히 쓸 수 있음) (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
+    const pageW = 1066, pageH = 714; // A4 가로(여백 제외) 인쇄 영역은 약 1070x741px. 아래 약 2% 여유만 둠(실제로 그려진 높이를 다시 재서 맞추므로 넉넉히 쓸 수 있음) (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
     document.body.classList.add('printing');
     sel = null; paintSel();
     renderLists();
@@ -1429,10 +1429,12 @@
     document.body.style.zoom = z;
     // 바닥글을 엑셀처럼 종이 맨 아래에. 높이를 고정해서 넘치는 부분이 2쪽을 만들지 못하게 막는다
     page.style.height = Math.ceil(pageH / z) + 'px'; page.style.overflow = 'hidden';
+    // 프린터마다 쪽 높이가 조금씩 달라서, 혹시 1~2px 넘쳐도 빈 2쪽이 안 생기게 문서 전체 높이를 고정하고 넘치는 부분은 자른다
+    const de = document.documentElement; de.style.height = '730px'; de.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
     placeThisWeekBox();
   }
   function unfitPrint() {
-    document.body.classList.remove('printing'); document.body.style.zoom = ''; renderLists();
+    document.body.classList.remove('printing'); document.body.style.zoom = ''; document.body.style.overflow = ''; document.documentElement.style.height = ''; document.documentElement.style.overflow = ''; renderLists();
     const page = $('.page'); page.style.width = ''; page.style.minHeight = ''; page.style.height = ''; page.style.overflow = ''; printK = 1;
     if (db) renderSheet();
     document.querySelectorAll('textarea[data-memo], textarea[data-team]').forEach(autoGrow);
