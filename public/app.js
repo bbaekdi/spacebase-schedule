@@ -1396,7 +1396,7 @@
   // A4 가로 한 장에 맞게 자동 축소
   let printK = 1;
   function fitPrint() {
-    const pageW = 1066, pageH = 680; // A4 가로(여백 제외, 약 741px)에서 약 8% 여유: 프린터마다 위·아래 여백이 더 커서 아래가 잘리면 빈 2쪽이 생김 (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
+    const pageW = 1066, pageH = 726; // A4 가로(여백 제외) 인쇄 영역은 약 1070x741px. 아래 약 2% 여유만 둠(실제로 그려진 높이를 다시 재서 맞추므로 넉넉히 쓸 수 있음) (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
     document.body.classList.add('printing');
     sel = null; paintSel();
     renderLists();
@@ -1417,10 +1417,18 @@
       [w, h] = measure();
       if (w * (pageH / h) < pageW * 0.98 && printK < 1.7) { printK = Math.min(1.7, printK * pageW / (w * (pageH / h))); [w, h] = measure(); }
     }
-    const z = Math.min(pageW / w, pageH / h, 1);
+    let z = Math.min(pageW / w, pageH / h, 1);
+    // 확대·축소하면 글자 줄바꿈이 조금 달라져 실제 높이가 계산과 어긋날 수 있어서, 실제로 그려진 높이를 다시 재서 맞춘다 (넘치면 줄이고, 남으면 늘림)
+    const zMax = Math.min(pageW / w, 1);
+    for (let i = 0; i < 6; i++) {
+      document.body.style.zoom = z;
+      page.style.height = '';
+      const vh = page.getBoundingClientRect().height; // 확대·축소가 적용된 실제 높이
+      if (vh > pageH + 0.5 || (vh < pageH - 3 && z < zMax - 0.001)) z = Math.min(zMax, z * pageH / vh * (vh > pageH ? 0.998 : 1)); else break;
+    }
     document.body.style.zoom = z;
-    // 바닥글을 엑셀처럼 종이 맨 아래에. 높이를 고정하고 넘치는 부분은 자르지 않고(맞춤 계산이 이미 한 장) 2쪽이 생기지 않게 막는다
-    page.style.height = Math.ceil(Math.max(h, pageH / z)) + 'px'; page.style.overflow = 'hidden';
+    // 바닥글을 엑셀처럼 종이 맨 아래에. 높이를 고정해서 넘치는 부분이 2쪽을 만들지 못하게 막는다
+    page.style.height = Math.ceil(pageH / z) + 'px'; page.style.overflow = 'hidden';
     placeThisWeekBox();
   }
   function unfitPrint() {
