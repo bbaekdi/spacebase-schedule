@@ -395,7 +395,7 @@ body.phone:not(.printing) .page { -webkit-user-select: none; user-select: none; 
 body.phone:not(.printing) .sheet-wrap { padding-left: 0; } body.phone:not(.printing) .memo, body.phone:not(.printing) .etc-memo, body.phone:not(.printing) .bottom { margin-left: 0; }
 
 /* 휴대폰: 옆으로 밀리지 않게 (위아래 스크롤만). 내용이 화면 너비보다 넓으면 줄바꿈하거나 잘라서 안으로 넣는다 */
-html:has(body.phone), body.phone { overflow-x: hidden; max-width: 100%; touch-action: pan-y; overscroll-behavior-x: none; }
+html:has(body.phone), body.phone { overflow-x: hidden; max-width: 100%; touch-action: manipulation; overscroll-behavior-x: none; } /* 손가락으로 벌려 확대는 됨 (원래 크기에서는 옆으로 안 밀림) */
 body.phone:not(.printing) .page { overflow-x: hidden; max-width: 100%; box-sizing: border-box; }
 body.phone:not(.printing) .memo, body.phone:not(.printing) .etc-memo, body.phone:not(.printing) .bottom, body.phone:not(.printing) .etc-row, body.phone:not(.printing) .memo-cols { min-width: 0; max-width: 100%; box-sizing: border-box; }
 body.phone:not(.printing) .mlist, body.phone:not(.printing) .etc-col, body.phone:not(.printing) .members, body.phone:not(.printing) .notice-box { min-width: 0; max-width: 100%; overflow-x: hidden; }
