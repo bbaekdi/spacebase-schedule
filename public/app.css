@@ -51,6 +51,7 @@ button { font-family: inherit; font-size: inherit; }
   body.has-wsbottom { padding-bottom: 64px; }
 }
 @media print { .wsbottom { display: none !important; } }
+body.printing.has-wsbottom { padding-bottom: 0 !important; } @media print { body.has-wsbottom { padding-bottom: 0 !important; } } /* 폰 하단 메뉴 자리(64px)가 인쇄 때 쪽 높이를 넘겨 빈 2쪽을 만들던 것 */
 .brand { font-weight: 800; letter-spacing: .6px; font-size: 15px; }
 .weeknav { display: flex; align-items: center; gap: 4px; }
 .weeknav button, .menu button, .menu a {

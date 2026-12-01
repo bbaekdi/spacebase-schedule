@@ -34,6 +34,7 @@ const pages = (f) => +(execFileSync('pdfinfo', [f]).toString().match(/Pages:\s+(
   const geoN = await p.evaluate(() => { const r = [...document.querySelectorAll('#mlWeek .mi')].map((e) => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), l: Math.round(b.left) }; }); return r; });
   log(geoN.length >= 4 && geoN[3].t === geoN[0].t && geoN[3].l > geoN[0].l, '좁은 미리보기 창(640px)에서도 주간업무 리스트가 가로로 이어짐');
   await p.pdf({ path: SH + '/print-narrow.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+  log(await p.evaluate(() => getComputedStyle(document.body).paddingBottom) === '0px', '좁은 창에서도 인쇄할 때 아래 메뉴 자리(여백 64px)가 없음 (있으면 빈 2쪽이 생김)');
   log(pages(SH + '/print-narrow.pdf') === 1, '좁은 미리보기 창에서도 A4 가로 한 장: ' + pages(SH + '/print-narrow.pdf') + '쪽');
   await p.evaluate(() => window.__unfitPrint && window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
   // 쪽 밖 아래로 삐져나간 요소(보이지 않는 팝업 등)가 있어도 빈 2쪽이 생기지 않는지
