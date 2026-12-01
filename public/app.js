@@ -1191,7 +1191,7 @@
       const sv = splitGet('sb_split_work'); // 내가 끌어서 정해 둔 너비가 있으면 그것을 씀
       cols.style.setProperty('--lw', sv ? sv + '%' : cols._lw + 'px');
     }
-    const er = $('.etc-row'); if (er) { const sv = splitGet('sb_split_etc'); if (sv) er.style.setProperty('--ep', sv + '%'); }
+    const er = $('.etc-row'); if (er) { const sv = splitGet('sb_split_etc'); if (sv) { er.style.setProperty('--ep', sv + '%'); const bt = $('.bottom'); if (bt) bt.style.setProperty('--ep', sv + '%'); } }
     initSplits();
   }
   // ---------- 칸 너비를 끌어서 조절 (공무업무|주간업무, 기타 메모|AX 스케줄) ----------
@@ -1205,11 +1205,11 @@
       box.appendChild(h);
       h.addEventListener('pointerdown', (e) => {
         e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on');
-        const move = (ev) => { const r = box.getBoundingClientRect(); const pct = Math.min(85, Math.max(15, (ev.clientX - r.left) / r.width * 100)); box.style.setProperty(varName, pct.toFixed(1) + '%'); box._pct = pct; };
+        const move = (ev) => { const r = box.getBoundingClientRect(); const pct = Math.min(85, Math.max(15, (ev.clientX - r.left) / r.width * 100)); box.style.setProperty(varName, pct.toFixed(1) + '%'); if (varName === '--ep') { const bt = $('.bottom'); if (bt) bt.style.setProperty(varName, pct.toFixed(1) + '%'); } box._pct = pct; };
         const up = () => { h.classList.remove('on'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (box._pct) { try { localStorage.setItem(key, box._pct.toFixed(1)); } catch {} } };
         h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
       });
-      h.addEventListener('dblclick', () => { try { localStorage.removeItem(key); } catch {} box._pct = 0; box.style.removeProperty(varName); renderMemo(); });
+      h.addEventListener('dblclick', () => { try { localStorage.removeItem(key); } catch {} box._pct = 0; box.style.removeProperty(varName); if (varName === '--ep') { const bt = $('.bottom'); if (bt) bt.style.removeProperty(varName); } renderMemo(); });
     });
   }
   function addItem(list, afterId) {

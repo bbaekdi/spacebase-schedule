@@ -127,7 +127,7 @@ button.link.danger { color: #c33; }
 
 /* ---------- 메모 ---------- */
 .memo, .etc-memo { margin-top: 14px; margin-left: 80px; width: var(--tw, auto); max-width: none; } /* 표 오른쪽 끝까지 꽉 차게 (너비는 JS 가 --tw 로 알려 줌) */
-.bottom { margin-left: 80px; }
+.bottom { margin-left: 80px; width: var(--tw, auto); } /* 기타 메모·AX 스케줄 줄과 같은 너비 */
 .memo-title { font-weight: 700; margin-bottom: 4px; }
 .memo-cols { position: relative; display: grid; grid-template-columns: var(--lw, 40%) minmax(0, 1fr); border-top: 1px solid #000; } /* 왼쪽 칸 너비는 글 길이에 맞춰 JS 가 --lw 로 정함: 주간업무 리스트가 바짝 붙음 */
 .memo textarea.memo-notice { display: block; border-bottom: 1px solid #000; }
@@ -183,7 +183,9 @@ body.printing .mlist .mi-t { width: auto !important; }
 .mi-w.empty { color: #999; background: #fff; border-style: dashed; }
 
 /* ---------- 범례 + 담당자 ---------- */
-.bottom { display: flex; gap: 80px; margin-top: 16px; flex-wrap: wrap; align-items: flex-start; }
+.bottom { display: grid; grid-template-columns: calc(var(--ep, 50%) - 9px) minmax(0, 1fr); gap: 0 18px; margin-top: 16px; align-items: start; } /* 구성원 | 공지사항: 위의 기타 메모 | AX 스케줄과 같은 열 */
+body.printing .bottom { display: block; }
+@media (max-width: 720px) { body:not(.printing) .bottom { grid-template-columns: minmax(0, 1fr); gap: 10px 0; } }
 .legend { min-width: 300px; }
 .legend .row { display: flex; align-items: center; gap: 6px; height: 22px; }
 .legend .sw { width: 44px; height: 20px; border: 1px solid #000; cursor: pointer; padding: 0; position: relative; overflow: hidden; }
@@ -284,8 +286,8 @@ body.printing { --grid-light: #8c8c8c; }
 body.printing .thisweek-box { border-width: 3.5px; }
 
 /* ---------- 구성원 ---------- */
-.members { flex: 1 1 560px; min-width: 0; }
-.notice-box { flex: 0 0 280px; }
+.members { min-width: 0; }
+.notice-box { min-width: 0; }
 .notice-box .memo-title small { font-size: 11px; font-weight: 400; color: #888; margin-left: 6px; }
 .notice-box textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; border: 1px solid #bbb; resize: none; font: inherit; line-height: 1.6; padding: 6px 8px; outline: none; background: #fffdf5; color: #000; }
 .notice-box textarea:focus { box-shadow: inset 0 0 0 1px var(--sel); }
