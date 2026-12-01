@@ -1166,12 +1166,6 @@
       cols._lw = Math.min(Math.max(w + 2, 200), Math.floor(cols.clientWidth * 0.6));
       cols.style.setProperty('--lw', cols._lw + 'px');
     }
-    const row = $('.etc-row'), ec = $('#mlEtc');
-    if (row && ec) {
-      ec.style.width = 'max-content';
-      const w2 = ec.offsetWidth; ec.style.width = '';
-      row.style.setProperty('--ew', Math.min(Math.max(w2 + 2, 260), Math.floor(row.clientWidth * 0.55)) + 'px');
-    }
   }
   function addItem(list, afterId) {
     const L = itemsOf(list); let o;
