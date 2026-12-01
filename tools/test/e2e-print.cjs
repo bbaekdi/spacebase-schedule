@@ -43,6 +43,12 @@ const pages = (f) => +(execFileSync('pdfinfo', [f]).toString().match(/Pages:\s+(
   await p.pdf({ path: SH + '/print-stray.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
   log(pages(SH + '/print-stray.pdf') === 1, '쪽 밖으로 삐져나간 요소가 있어도 A4 가로 한 장: ' + pages(SH + '/print-stray.pdf') + '쪽');
   await p.evaluate(() => { document.getElementById('stray').remove(); window.__unfitPrint && window.__unfitPrint(); }); await p.emulateMedia({ media: 'screen' });
+  // 프린터마다 아래 여백이 더 클 수 있음 (위 7mm, 아래 15mm 로 뽑아도 한 장)
+  await p.setViewportSize({ width: 1500, height: 900 }); await p.waitForTimeout(300);
+  await p.emulateMedia({ media: 'print' }); await p.evaluate(() => window.__fitPrint && window.__fitPrint()); await p.waitForTimeout(800);
+  await p.pdf({ path: SH + '/print-margin.pdf', format: 'A4', landscape: true, printBackground: true, margin: { top: '7mm', bottom: '15mm', left: '7mm', right: '7mm' } });
+  log(pages(SH + '/print-margin.pdf') === 1, '아래 여백 15mm 프린터에서도 A4 가로 한 장: ' + pages(SH + '/print-margin.pdf') + '쪽');
+  await p.evaluate(() => window.__unfitPrint && window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
   log(errs.length === 0, '페이지 오류: ' + (errs.join(' | ') || '없음'));
   await br.close(); console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('시험 중단:', e.message); process.exit(1); });

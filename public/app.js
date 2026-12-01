@@ -1396,7 +1396,7 @@
   // A4 가로 한 장에 맞게 자동 축소
   let printK = 1;
   function fitPrint() {
-    const pageW = 1066, pageH = 718; // A4 가로(여백 제외)를 화면 픽셀로 환산한 값에서 약 3% 여유 (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
+    const pageW = 1066, pageH = 680; // A4 가로(여백 제외, 약 741px)에서 약 8% 여유: 프린터마다 위·아래 여백이 더 커서 아래가 잘리면 빈 2쪽이 생김 (브라우저·프린터마다 조금씩 달라서 모자라면 2장이 됨)
     document.body.classList.add('printing');
     sel = null; paintSel();
     renderLists();
