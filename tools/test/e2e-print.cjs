@@ -36,6 +36,13 @@ const pages = (f) => +(execFileSync('pdfinfo', [f]).toString().match(/Pages:\s+(
   await p.pdf({ path: SH + '/print-narrow.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
   log(pages(SH + '/print-narrow.pdf') === 1, '좁은 미리보기 창에서도 A4 가로 한 장: ' + pages(SH + '/print-narrow.pdf') + '쪽');
   await p.evaluate(() => window.__unfitPrint && window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
+  // 쪽 밖 아래로 삐져나간 요소(보이지 않는 팝업 등)가 있어도 빈 2쪽이 생기지 않는지
+  await p.setViewportSize({ width: 1900, height: 900 }); await p.waitForTimeout(300);
+  await p.evaluate(() => { const d = document.createElement('div'); d.id = 'stray'; d.style.cssText = 'position:absolute;top:3000px;left:10px;width:50px;height:50px;visibility:hidden'; document.body.appendChild(d); });
+  await p.emulateMedia({ media: 'print' }); await p.evaluate(() => window.__fitPrint && window.__fitPrint()); await p.waitForTimeout(800);
+  await p.pdf({ path: SH + '/print-stray.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+  log(pages(SH + '/print-stray.pdf') === 1, '쪽 밖으로 삐져나간 요소가 있어도 A4 가로 한 장: ' + pages(SH + '/print-stray.pdf') + '쪽');
+  await p.evaluate(() => { document.getElementById('stray').remove(); window.__unfitPrint && window.__unfitPrint(); }); await p.emulateMedia({ media: 'screen' });
   log(errs.length === 0, '페이지 오류: ' + (errs.join(' | ') || '없음'));
   await br.close(); console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('시험 중단:', e.message); process.exit(1); });
