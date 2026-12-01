@@ -305,14 +305,8 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const { p: m } = await user('a@test.com', '김테스트', false, { ...devices['iPhone 13'] });
   await m.waitForSelector('.st-head h1'); await m.waitForTimeout(500);
   log(await m.locator('#pick').isVisible(), '휴대폰: 현장 고르기 칸');
-  log((await m.locator('.gt').count()) === 1 && (await m.locator('.gt.drag').count()) === 0 && (await m.locator('.gt.edit').count()) === 1, '휴대폰: 같은 공정표 (끌기 없음, 칸 누르기)');
-  const mf = fId;
-  await m.locator(`tr[data-t="${mf}"] td.d[data-day="${TODAY}"]`).scrollIntoViewIfNeeded();
-  await m.locator(`tr[data-t="${mf}"] td.d[data-day="${TODAY}"]`).tap(); await new Promise((r) => setTimeout(r, 700));
-  const mf1 = await get(`site/p1/tasks/${mf}`);
-  log(mf1.start === TODAY && mf1.end === TODAY, '휴대폰 칸 누르기: 일정 없는 공정은 그날로 시작');
-  await m.locator(`tr[data-t="${mf}"] [data-clear]`).first().tap(); await new Promise((r) => setTimeout(r, 700));
-  log(!(await get(`site/p1/tasks/${mf}/start`)), '휴대폰: ✕ 로 일정 지우기');
+  log((await m.locator('.gt-pc').isVisible()) && /PC에서 확인/.test(await m.locator('.gt-pc').innerText()) && !(await m.locator('.gt-scroll').isVisible()), '휴대폰: 공정표는 가려지고 "PC에서 확인" 안내만 보임');
+  log(!(await m.locator('.gt-card [data-std], .gt-card [data-print]').first().isVisible().catch(() => false)), '휴대폰: 공정표 카드의 버튼도 숨김');
   log((await m.locator('.st-wk').count()) === 3 && (await m.locator('.st-seg.drag').count()) === 0 && (await m.locator('.st-seg').count()) > 0, '휴대폰: 3주 캘린더는 보기만');
   await m.screenshot({ path: SH + '/s3-mobile.png', fullPage: true });
   // 현장 공정 전체 삭제 (+ Ctrl+Z 로 한 번에 복구)

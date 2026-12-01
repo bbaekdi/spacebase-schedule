@@ -339,3 +339,12 @@ body.st-dragging .nmw .x { display: none !important; }
 /* 머리(월·일·요일·기간)와 공정 줄 사이의 진한 선: 표를 내려도 머리와 함께 늘 보임 */
 .gt thead th.dp, .gt thead th.cat, .gt thead th.nm { box-shadow: inset 0 -2px 0 #222; }
 .gt thead th.dp.td { box-shadow: inset 2px 0 0 #f1bf52, inset -2px 0 0 #f1bf52, inset 0 -2px 0 #222; }
+
+/* 휴대폰(너비 720px 이하): 공정표는 가리고 "PC에서 확인" 안내만 보여 준다 */
+.gt-pc { display: none; }
+@media (max-width: 720px) {
+  .gt-card > :not(.card-h):not(.gt-pc) { display: none !important; }
+  .gt-card .card-h > :not(h2) { display: none !important; }
+  .gt-pc { display: block; text-align: center; padding: 28px 12px; color: var(--sub); font-size: 15px; font-weight: 700; border: 1px dashed var(--line); border-radius: 10px; }
+}
+@media print { .gt-pc { display: none !important; } }
