@@ -353,6 +353,8 @@ body.printing .sheet tbody tr.spacer:last-child td { --sb: var(--pl); --cb: #000
 body.printing .memo, body.printing .memo-cols { position: relative; }
 body.printing .memo-cols { border-top: 0; }
 body.printing .memo-cols .mlist + .mlist, body.printing .memo textarea.memo-notice { border: 0; }
+@media print { .memo textarea.memo-notice { display: none !important; } }
+body.printing .memo textarea.memo-notice { display: none !important; } /* 공지사항은 나만 보는 메모라 인쇄에는 안 나옴 */
 body.printing .memo-cols::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo-cols::after { content: ''; position: absolute; top: calc(var(--pl) / 2); bottom: 0; left: var(--lw, 40%); width: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
 body.printing .memo::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--pl) / 2); height: 0; box-shadow: 0 0 0 calc(var(--pl) / 2) #000; z-index: 1; }
