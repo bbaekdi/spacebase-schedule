@@ -472,11 +472,12 @@
     const dayW = printing ? Math.round(34 * K) : 56; // 화면: 글씨 0.5pt 키운 만큼(약 5%) 칸도 키움
     const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57].map((x) => Math.round(x * K)) : [88, 70, 188, 88, 102, 186, 70, 70];
     const noteW = printing ? Math.round(80 * K) : 132;
-    const tableW = cols.reduce((a, b) => a + b, 0) + days.length * dayW + noteW;
+    const phone = !printing && document.body.classList.contains('phone'); // 휴대폰: 이번 주(빨간 점선) 날짜 열만 보임
+    const tableW = cols.reduce((a, b) => a + b, 0) + (phone ? 7 : days.length) * dayW + noteW;
     $('#sheet').style.width = tableW + 'px'; // 표가 화면에 맞춰 줄어들지 않게 고정
     $('#sheetTitle').style.width = tableW + 'px'; // 제목은 표 가운데에
     $('#pageFoot').style.width = tableW + 'px';
-    let h = '<colgroup>' + cols.map((w) => `<col style="width:${w}px">`).join('') + days.map(() => `<col style="width:${dayW}px">`).join('') + `<col style="width:${noteW}px"></colgroup>`;
+    let h = '<colgroup>' + cols.map((w) => `<col style="width:${w}px">`).join('') + days.map((d, i) => `<col style="width:${dayW}px${phone && (i < 7 || i > 13) ? ';visibility:collapse' : ''}">`).join('') + `<col style="width:${noteW}px"></colgroup>`;
 
     // 헤더 3줄
     const months = [];
@@ -1393,6 +1394,19 @@
   $('#nextWeek').addEventListener('click', () => { focusMonday = addDays(focusMonday, 7); closePop(); renderSheet(); });
   $('#thisWeek').addEventListener('click', () => { focusMonday = mondayOf(new Date()); closePop(); renderSheet(); });
   $('#printBtn').addEventListener('click', () => (window.sbDesktop ? window.sbDesktop.printPreview() : window.print()));
+  // 휴대폰(너비 720px 이하): 주간 스케줄은 보기만 되고(수정 막음), 표는 이번 주 열만 보인다
+  const PHONE_LOCK = ['#sheet', '.memo', '.etc-memo', '.members'];
+  function applyPhone() {
+    const printing = document.body.classList.contains('printing');
+    const on = !printing && window.innerWidth <= 720;
+    if (document.body.classList.contains('phone') === on) return;
+    document.body.classList.toggle('phone', on);
+    PHONE_LOCK.forEach((q) => { const e = $(q); if (e) { if (on) e.setAttribute('inert', ''); else e.removeAttribute('inert'); } });
+    if (on) { try { document.activeElement && document.activeElement.blur(); } catch {} }
+    if (db) { renderSheet(); fitScreen(); placeThisWeekBox(); }
+  }
+  window.addEventListener('resize', applyPhone);
+  applyPhone();
   // A4 가로 한 장에 맞게 자동 축소
   let printK = 1;
   function fitPrint() {
