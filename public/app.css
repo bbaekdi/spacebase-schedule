@@ -171,7 +171,7 @@ body.printing .mlist .mi-t { width: auto !important; }
 .mi-pop input { font: inherit; padding: 4px 6px; border: 1px solid #bbb; }
 .mi-pop-b { display: flex; justify-content: space-between; gap: 8px; }
 .mi-pop-b button { border: 0; background: transparent; font: inherit; cursor: pointer; color: #1a56b8; padding: 2px 0; }
-@media (max-width: 720px) { body:not(.printing) .etc-row { grid-template-columns: minmax(0, 1fr); gap: 10px 0; } body:not(.printing) .memo-cols { grid-template-columns: minmax(0, 1fr); } body:not(.printing) .memo-cols .mlist + .mlist { border-left: 0; border-top: 1px solid #000; } .ml-grid { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; } .mlist .mi-t { max-width: none; } }
+@media (max-width: 720px) { body:not(.printing) .etc-row { grid-template-columns: minmax(0, 1fr); gap: 10px 0; } body:not(.printing) .memo-cols { grid-template-columns: minmax(0, 1fr); } body:not(.printing) .memo-cols .mlist + .mlist { border-left: 0; border-top: 1px solid #000; } body:not(.printing) .ml-grid { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; } body:not(.printing) .mlist .mi-t { max-width: none; } }
 .memo-flow:focus { outline: none; background: #fbfdf9; box-shadow: inset 0 0 0 1px var(--sel); }
 .etc-memo .memo-flow { border: 1px solid #000; min-height: 90px; }
 .etc-memo .etc-list { border: 1px solid #000; min-height: 90px; }

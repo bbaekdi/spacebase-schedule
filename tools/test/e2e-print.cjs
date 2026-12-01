@@ -28,6 +28,14 @@ const pages = (f) => +(execFileSync('pdfinfo', [f]).toString().match(/Pages:\s+(
   await p.pdf({ path: SH + '/print-big.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
   log(pages(SH + '/print-big.pdf') === 1, '구성원 25명 + 메모 항목 30개여도 A4 가로 한 장: ' + pages(SH + '/print-big.pdf') + '쪽');
   await p.evaluate(() => window.__unfitPrint && window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
+  // 인쇄 미리보기 창이 좁아도(720px 이하) 주간업무 리스트가 화면처럼 3개씩 가로로 이어지고 한 장에 들어가는지
+  await p.setViewportSize({ width: 640, height: 800 }); await p.waitForTimeout(300);
+  await p.emulateMedia({ media: 'print' }); await p.evaluate(() => window.__fitPrint && window.__fitPrint()); await p.waitForTimeout(800);
+  const geoN = await p.evaluate(() => { const r = [...document.querySelectorAll('#mlWeek .mi')].map((e) => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), l: Math.round(b.left) }; }); return r; });
+  log(geoN.length >= 4 && geoN[3].t === geoN[0].t && geoN[3].l > geoN[0].l, '좁은 미리보기 창(640px)에서도 주간업무 리스트가 가로로 이어짐');
+  await p.pdf({ path: SH + '/print-narrow.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+  log(pages(SH + '/print-narrow.pdf') === 1, '좁은 미리보기 창에서도 A4 가로 한 장: ' + pages(SH + '/print-narrow.pdf') + '쪽');
+  await p.evaluate(() => window.__unfitPrint && window.__unfitPrint()); await p.emulateMedia({ media: 'screen' });
   log(errs.length === 0, '페이지 오류: ' + (errs.join(' | ') || '없음'));
   await br.close(); console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('시험 중단:', e.message); process.exit(1); });
