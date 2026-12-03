@@ -169,7 +169,7 @@
     }).join('')).join('');
     const foot = `<tr class="ft"><td colspan="3" class="hb">비 &nbsp;고</td><td colspan="${days.length}" class="note">※ 자재수급 및 현장 조건에 따라 일정의 변화가 있을 수 있습니다.</td><td class="bg"></td></tr>`;
     return `<div class="gp" aria-hidden="true"><div class="gp-in" style="--r:${nRows}"><h1 class="gp-t">INTERIOR PROGRESS SCHEDULE</h1><div class="gp-n">공 사 명 : &nbsp;${esc(s.name)}</div>
-      <table class="gpt"><colgroup><col class="c-cat"><col class="c-nm"><col class="c-lb">${days.map(() => '<col>').join('')}<col class="c-bg"></colgroup><thead>${head}</thead><tbody>${rows || `<tr class="g1"><td class="cat"></td><td class="nm"></td><td class="lb"></td>${days.map((d) => `<td class="d ${moStart.has(d) ? 'ms' : ''}"></td>`).join('')}<td class="bg"></td></tr>`}</tbody><tfoot>${foot}</tfoot></table></div></div>`;
+      <div class="gp-tw"><table class="gpt"><colgroup><col class="c-cat"><col class="c-nm"><col class="c-lb">${days.map(() => '<col>').join('')}<col class="c-bg"></colgroup><thead>${head}</thead><tbody>${rows || `<tr class="g1"><td class="cat"></td><td class="nm"></td><td class="lb"></td>${days.map((d) => `<td class="d ${moStart.has(d) ? 'ms' : ''}"></td>`).join('')}<td class="bg"></td></tr>`}</tbody><tfoot>${foot}</tfoot></table><div class="gp-f"><span>SPACEBASE SCHEDULE</span><span>스페이스베이스</span></div></div></div></div>`;
   }
   function stdForm(s, tl) {
     return `<form class="gt-std"><b>표준 공정표 넣기</b><span>회사 공정표의 공정 ${S.STD_TASKS.length}개를 착공일부터 36일 일정으로 넣어요.${tl.length ? ' 이름이 같은 공정은 날짜만 바꾸고, 다른 공정은 그대로 둬요.' : ''}</span>
