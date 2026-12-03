@@ -580,10 +580,20 @@
 
   // 화면: 창 너비(100%)에 표 전체(NOTE 칸까지)가 다 보이게 화면 내용만 같이 줄인다. 인쇄할 때는 쓰지 않음.
   let screenZoom = 1;
+  // 휴대폰: 화면 맞춤은 CSS zoom 대신 transform(scale) 로 한다. zoom 은 기종·아이폰 버전마다 글씨 크기와 선 굵기가 다르게 나왔음.
+  // 겉 상자(#phoneBox)가 줄어든 높이를 차지하고, 페이지는 표 너비 그대로 그려진 뒤 통째로 줄어든다.
+  function phoneUnbox() {
+    const pb = $('#phoneBox'), page = $('.page');
+    if (pb) { pb.parentNode.insertBefore(page, pb); pb.remove(); }
+    ['transform', 'transformOrigin', 'width', 'maxWidth', 'boxSizing'].forEach((k) => (page.style[k] = ''));
+  }
+  const syncPhoneBox = () => { const pb = $('#phoneBox'); if (pb && screenZoom) pb.style.height = Math.ceil($('.page').offsetHeight * screenZoom) + 'px'; };
+  if (window.ResizeObserver) new ResizeObserver(syncPhoneBox).observe($('.page'));
   function fitScreen() {
     const page = $('.page');
-    if (document.body.classList.contains('printing')) { page.style.zoom = ''; screenZoom = 1; page.style.removeProperty('--tw'); return; }
+    if (document.body.classList.contains('printing')) { phoneUnbox(); page.style.zoom = ''; screenZoom = 1; page.style.removeProperty('--tw'); return; }
     page.style.zoom = '';
+    if (!document.body.classList.contains('phone')) phoneUnbox();
     const cs = getComputedStyle(page);
     const phoneNow = document.body.classList.contains('phone');
     // 휴대폰: 표 너비는 이미 알고 있으니(renderSheet 가 정함) 화면에서 재지 않고 그 값으로 계산한다 (아이폰 사파리는 숨긴 칸 너비를 다르게 재서 화면이 기종마다 달랐음)
@@ -596,8 +606,15 @@
     }
     const z = natural > avail ? Math.max(document.body.classList.contains('phone') ? 0.3 : 0.6, avail / natural) : 1; // 너무 좁은 창(휴대폰)은 0.6배까지만, 나머지는 옆으로 밀어서
     screenZoom = z;
-    page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000);
+    if (phoneNow) {
+      let pb = $('#phoneBox');
+      if (!pb) { pb = document.createElement('div'); pb.id = 'phoneBox'; page.parentNode.insertBefore(pb, page); pb.appendChild(page); }
+      pb.style.cssText = `width:${Math.floor(avail)}px;overflow:hidden;position:relative`;
+      page.style.boxSizing = 'border-box'; page.style.maxWidth = 'none'; page.style.width = Math.ceil(natural) + 'px';
+      page.style.transformOrigin = '0 0'; page.style.transform = z === 1 ? '' : `scale(${z})`;
+    } else page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000);
     const tb = $('#sheetWrap .sheet'); page.style.setProperty('--tw', tb ? tb.offsetWidth + 'px' : ''); // 메모 칸을 표 너비에 꽉 맞춤
+    syncPhoneBox();
   }
   window.addEventListener('resize', () => { if (db && !document.body.classList.contains('printing')) { fitScreen(); placeThisWeekBox(); } });
   // 휴대폰: 주소창·방향이 바뀌거나 화면이 늦게 자리잡을 때도 다시 맞춤
@@ -1428,6 +1445,7 @@
   function fitPrint() {
     const pageW = 1066, pageH = 714; // A4 가로(여백 제외) 인쇄 영역은 약 1070x741px. 아래 약 4% 여유를 둠 (프린터마다 조금씩 달라서 모자라면 2장이 됨)
     document.body.classList.add('printing');
+    phoneUnbox();
     sel = null; paintSel();
     renderLists();
     document.body.style.zoom = 1;
