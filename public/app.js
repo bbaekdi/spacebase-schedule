@@ -580,7 +580,7 @@
 
   // 화면: 창 너비(100%)에 표 전체(NOTE 칸까지)가 다 보이게 화면 내용만 같이 줄인다. 인쇄할 때는 쓰지 않음.
   // 구성원 칸 너비: 글자 수만큼 직접 정한다. (CSS field-sizing 은 새 아이폰에서만 되고 예전 아이폰에서는 칸이 넓게 벌어졌음)
-  const APP_VER = '1.0.80'; // package.json 의 version 과 같게 (tools/check.sh 가 확인) — 화면 위쪽에 작게 보여 줘서 폰에 새 화면이 왔는지 알 수 있게
+  const APP_VER = '1.0.81'; // package.json 의 version 과 같게 (tools/check.sh 가 확인) — 화면 위쪽에 작게 보여 줘서 폰에 새 화면이 왔는지 알 수 있게
   { const v = document.getElementById('appVer'); if (v) v.textContent = 'v' + APP_VER; }
   const emW = (v, min) => { let w = 0; for (const ch of String(v || '')) w += ch.charCodeAt(0) < 128 ? 0.62 : 1.08; return Math.max(min, +(w + 0.5).toFixed(2)); };
   document.addEventListener('input', (e) => {
@@ -603,32 +603,35 @@
     const page = $('.page');
     if (document.body.classList.contains('printing')) { phoneUnbox(); page.style.zoom = ''; screenZoom = 1; page.style.removeProperty('--tw'); return; }
     page.style.zoom = '';
-    if (!document.body.classList.contains('phone')) phoneUnbox();
-    const cs = getComputedStyle(page);
     const phoneNow = document.body.classList.contains('phone');
+    // 태블릿(터치 화면, 720px 넘음)도 휴대폰처럼 표를 같은 너비로 그린 뒤 통째로 줄여서 가로가 한 번에 다 보이게 한다. 마우스 쓰는 PC 창은 예전 방식 그대로.
+    const tablet = !phoneNow && window.innerWidth > 720 && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    const boxed = phoneNow || tablet;
+    if (!boxed) phoneUnbox();
+    const cs = getComputedStyle(page);
     // 휴대폰: 표 너비는 이미 알고 있으니(renderSheet 가 정함) 화면에서 재지 않고 그 값으로 계산한다 (아이폰 사파리는 숨긴 칸 너비를 다르게 재서 화면이 기종마다 달랐음)
-    const tw0 = phoneNow ? parseFloat($('#sheet').style.width) || 0 : 0;
-    const natural = (phoneNow && tw0 ? tw0 + parseFloat(getComputedStyle($('#sheetWrap')).paddingLeft || 0) : $('#sheetWrap').scrollWidth) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // 표가 들어 있는 칸(옆으로 넘친 부분 포함)
+    const tw0 = boxed ? parseFloat($('#sheet').style.width) || 0 : 0;
+    const natural = (boxed && tw0 ? tw0 + parseFloat(getComputedStyle($('#sheetWrap')).paddingLeft || 0) : $('#sheetWrap').scrollWidth) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // 표가 들어 있는 칸(옆으로 넘친 부분 포함)
     let avail = document.documentElement.clientWidth;
-    if (phoneNow) { // 눈에 보이는 폭: 사파리가 레이아웃 폭을 넓게 알려 줘도 실제 화면 폭 이하로
+    if (boxed) { // 눈에 보이는 폭: 사파리가 레이아웃 폭을 넓게 알려 줘도 실제 화면 폭 이하로
       avail = Math.min(avail, window.innerWidth || avail);
-      if (window.innerHeight >= window.innerWidth && screen.width) avail = Math.min(avail, screen.width);
+      if (phoneNow && window.innerHeight >= window.innerWidth && screen.width) avail = Math.min(avail, screen.width);
     }
-    const z = natural > avail ? Math.max(document.body.classList.contains('phone') ? 0.3 : 0.6, avail / natural) : 1; // 너무 좁은 창(휴대폰)은 0.6배까지만, 나머지는 옆으로 밀어서
+    const z = natural > avail ? Math.max(boxed ? 0.3 : 0.6, avail / natural) : 1; // 너무 좁은 창(휴대폰)은 0.6배까지만, 나머지는 옆으로 밀어서
     screenZoom = z;
-    if (phoneNow) {
+    if (boxed && z < 1) {
       let pb = $('#phoneBox');
       if (!pb) { pb = document.createElement('div'); pb.id = 'phoneBox'; page.parentNode.insertBefore(pb, page); pb.appendChild(page); }
       pb.style.cssText = `width:${Math.floor(avail)}px;overflow:hidden;position:relative`;
       page.style.boxSizing = 'border-box'; page.style.maxWidth = 'none'; page.style.width = Math.ceil(natural) + 'px';
       page.style.transformOrigin = '0 0'; page.style.transform = z === 1 ? '' : `scale(${z})`;
-    } else page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000);
+    } else { phoneUnbox(); page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000); }
     const tb = $('#sheetWrap .sheet'); page.style.setProperty('--tw', tb ? tb.offsetWidth + 'px' : ''); // 메모 칸을 표 너비에 꽉 맞춤
     syncPhoneBox();
   }
   window.addEventListener('resize', () => { if (db && !document.body.classList.contains('printing')) { fitScreen(); placeThisWeekBox(); } });
   // 휴대폰: 주소창·방향이 바뀌거나 화면이 늦게 자리잡을 때도 다시 맞춤
-  const refit = () => { if (db && !document.body.classList.contains('printing') && document.body.classList.contains('phone')) { fitScreen(); placeThisWeekBox(); } };
+  const refit = () => { if (db && !document.body.classList.contains('printing') && (document.body.classList.contains('phone') || matchMedia('(pointer: coarse)').matches)) { fitScreen(); placeThisWeekBox(); } };
   window.addEventListener('orientationchange', () => setTimeout(refit, 300));
   window.addEventListener('load', () => { setTimeout(refit, 300); setTimeout(refit, 1500); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (Math.abs(window.visualViewport.scale - 1) < 0.01) refit(); });
