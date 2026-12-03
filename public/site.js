@@ -112,7 +112,7 @@
     const help = !edit ? '보기만 (수정: 소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
     return `<div class="card gt-card"><div class="card-h"><h2>공정표</h2><span class="st-ro">${help}</span>
         <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<select class="gt-paper" data-paper aria-label="인쇄 용지" title="인쇄 용지 크기"><option value="A3"${paper() === 'A3' ? ' selected' : ''}>A3 가로</option><option value="A4"${paper() === 'A4' ? ' selected' : ''}>A4 가로</option></select><button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
-      <div class="gt-pc">PC에서 확인해 주세요${shareOk() ? '<br><button type="button" class="btn" data-share style="margin-top:12px">PDF 공유</button>' : ''}</div>
+      <div class="gt-pc">PC에서 확인해 주세요${shareOk() ? '<br><button type="button" class="btn" data-share title="PDF 공유" aria-label="PDF 공유" style="margin-top:12px;padding:7px 11px;line-height:0"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/></svg></button>' : ''}</div>
       ${stdOpen && edit ? stdForm(s, tl) : ''}
       ${gpSheet(s, tl)}
       <div class="gt-scroll">${gtTable(s, withPreview(tl), edit)}</div>
