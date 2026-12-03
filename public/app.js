@@ -580,6 +580,8 @@
 
   // 화면: 창 너비(100%)에 표 전체(NOTE 칸까지)가 다 보이게 화면 내용만 같이 줄인다. 인쇄할 때는 쓰지 않음.
   // 구성원 칸 너비: 글자 수만큼 직접 정한다. (CSS field-sizing 은 새 아이폰에서만 되고 예전 아이폰에서는 칸이 넓게 벌어졌음)
+  const APP_VER = '1.0.78'; // package.json 의 version 과 같게 (tools/check.sh 가 확인) — 화면 위쪽에 작게 보여 줘서 폰에 새 화면이 왔는지 알 수 있게
+  { const v = document.getElementById('appVer'); if (v) v.textContent = 'v' + APP_VER; }
   const emW = (v, min) => { let w = 0; for (const ch of String(v || '')) w += ch.charCodeAt(0) < 128 ? 0.62 : 1.08; return Math.max(min, +(w + 0.5).toFixed(2)); };
   document.addEventListener('input', (e) => {
     const t = e.target, c = t.classList; if (!c) return;

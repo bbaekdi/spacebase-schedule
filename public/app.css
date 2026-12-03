@@ -403,3 +403,6 @@ body.phone:not(.printing) .mlist .mi-t { white-space: pre-wrap; overflow-wrap: a
 body.phone:not(.printing) .page-foot, body.phone:not(.printing) .sheet-title { max-width: 100%; }
 body.phone:not(.printing) .sheet-wrap { overflow-x: hidden; }
 body.phone:not(.printing) .notice-box textarea { max-width: 100%; }
+
+.appver { font-size: 10px; color: #999; align-self: center; }
+@media print { .appver { display: none; } } body.printing .appver { display: none; }

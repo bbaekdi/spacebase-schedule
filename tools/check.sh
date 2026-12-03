@@ -29,4 +29,7 @@ echo "[3] 버전 / 릴리즈 노트"
 v=$(node -p "require('./package.json').version")
 if grep -q "^## $v" RELEASE-NOTES.md; then echo "  OK ($v)"; else echo "  ✗ RELEASE-NOTES.md 에 '## $v' 항목이 없음"; fail=1; fi
 
+av=$(grep -o "APP_VER = '[0-9.]*'" public/app.js | grep -o "[0-9][0-9.]*")
+if [ "$av" = "$v" ]; then echo "  OK (화면 버전 표시 $av)"; else echo "  ✗ public/app.js 의 APP_VER($av) 가 package.json 버전($v) 과 다름"; fail=1; fi
+
 [ $fail = 0 ] && echo "검토 통과" || { echo "검토 실패 — 고친 뒤 다시 실행"; exit 1; }
