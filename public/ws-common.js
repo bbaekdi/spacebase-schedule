@@ -19,13 +19,20 @@
     TABS.push({ href: 'site.html', key: 'site', label: 'Site', ic: '<svg class="si" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>' });
   }
   const page = document.body.dataset.page || 'home';
+  // 홈 오른쪽 위: 회사 홈페이지·블로그·인스타그램 (바탕화면 캘린더 프로그램과 같은 아이콘, 글자 없이)
+  const ico = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const TOPLINKS = `<nav class="toplinks" aria-label="회사 바로가기">
+    <a href="https://www.spacebase.co.kr/ko" target="_blank" rel="noopener" title="스페이스베이스 홈페이지" aria-label="홈페이지">${ico('<path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5.5h4V20"/>')}</a>
+    <a href="https://www.spacebase.co.kr/ko/blog" target="_blank" rel="noopener" title="스페이스베이스 블로그" aria-label="블로그">${ico('<path d="M5 3.5h10l4 4V20.5H5z"/><path d="M14.5 3.5v4.5H19"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/>')}</a>
+    <a href="https://www.instagram.com/sbe_spacebase/" target="_blank" rel="noopener" title="인스타그램 @sbe_spacebase" aria-label="인스타그램">${ico('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/>')}</a>
+  </nav>`;
   const tab = (t) => `<a href="${t.href}" class="${t.key === page ? 'on' : ''}">`;
 
   const top = document.createElement('header');
   top.className = 'topbar';
   top.innerHTML = `<a class="logo" href="./" title="SPACEBASE 홈"><img src="logo.svg" alt="SPACEBASE"></a>
     <nav class="tabs">${TABS.map((t) => tab(t) + t.label + '</a>').join('')}</nav>
-    <div class="spacer"></div>
+    <div class="spacer"></div>${page === 'home' ? TOPLINKS : ''}
     <div class="user"><span class="name" id="wsName"></span><a href="logout" id="wsLogout">로그아웃</a></div>`;
   document.body.prepend(top);
   const bottom = document.createElement('nav');
