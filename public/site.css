@@ -217,8 +217,7 @@ body.st-dragging .nmw .x { display: none !important; }
   .nmw .x { display: block; width: 20px; height: 20px; line-height: 20px; }
   .nmw .acts button { padding: 4px 6px; }
 }
-/* 인쇄: A4 가로 한 장, 표만 */
-@page { size: A4 landscape; margin: 8mm; }
+/* 인쇄: 표만 (용지 크기 @page 는 site.js 가 A3/A4 고른 대로 넣음) */
 @media print {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
   .topbar, .bottomnav, .extbar, .st-side, .st-pick, .st-head, .st-stats, .card-h, .gt-std, .st-none, .homelink, .wsnav { display: none !important; }
@@ -326,7 +325,6 @@ body.st-dragging .nmw .x { display: none !important; }
 .gt-btns .btn.danger:hover { background: #fdeeee; }
 @media print { .gt-btns { display: none !important; } }
 /* 인쇄·PDF: 공정표를 종이 한가운데에 (가로·세로 모두) */
-@page { size: A4 landscape; margin: 0; }
 @media print {
   html, body { margin: 0; padding: 0; }
   .wrap.st { display: block !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
@@ -350,3 +348,58 @@ body.st-dragging .nmw .x { display: none !important; }
   .gt-pc { display: block; text-align: center; padding: 28px 12px; color: var(--sub); font-size: 15px; font-weight: 700; border: 1px dashed var(--line); border-radius: 10px; }
 }
 @media print { .gt-pc { display: none !important; } }
+
+/* ===== 인쇄 전용 공정표 (.gp): 회사 엑셀 공정표 PDF(A3 가로)와 같은 크기·선·글씨 =====
+   --p = 종이 위 1pt. 6.25배 크게 그린 뒤 transform 으로 줄여서 1px 선 = 0.12pt 점선, 2px = 0.24pt, 4px = 0.48pt, 6px 두 줄 = 0.24pt 두 줄.
+   (크롬은 1px 보다 가는 테두리를 1px 로 올려 버려서, 크게 그리고 줄이는 방법을 씀) */
+.gp, .gt-paper { display: none; }
+@media (pointer: fine) and (min-width: 721px) { .gt-paper { display: inline-block; border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; font: inherit; font-size: 12px; background: #fff; } }
+@media print {
+  .gt-paper { display: none !important; }
+  .st-main > :not(.gt-card), .gt-card > :not(.gp) { display: none !important; }
+  .st-main { display: block !important; min-height: 0 !important; padding: 0 !important; }
+  .gp { display: block; position: relative; width: 420mm; height: 296.4mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  html[data-gp-paper="A4"] .gp { width: 297mm; height: 209.6mm; }
+  .gp-in { --p: 6.25pt; --rh: calc(min(13.68pt, calc(601.5pt / var(--r))) * 6.25); position: absolute; left: 0; top: 0; width: calc(1191 * var(--p)); height: calc(842 * var(--p)); transform: scale(0.16); transform-origin: 0 0;
+    font-family: 'Malgun Gothic', '맑은 고딕', 'SB Noto Sans KR', 'Noto Sans KR', sans-serif; color: #000; background: #fff; }
+  html[data-gp-paper="A4"] .gp-in { transform: scale(0.113137); }
+  .gp-t { position: absolute; left: 0; right: 0; top: calc(66.4 * var(--p)); margin: 0; text-align: center; font-size: calc(13.44 * var(--p)); line-height: 1.2; font-weight: 700; letter-spacing: 0; }
+  .gp-n { position: absolute; left: calc(44.1 * var(--p)); top: calc(88.4 * var(--p)); font-size: calc(6.72 * var(--p)); line-height: 1.18; white-space: nowrap; }
+  .gpt { position: absolute; left: calc(42.8 * var(--p)); top: calc(99 * var(--p)); width: calc(1104.6 * var(--p)); border-collapse: collapse; table-layout: fixed; background: #fff; }
+  .gpt col.c-cat { width: calc(50.5 * var(--p)); } .gpt col.c-nm { width: calc(109.7 * var(--p)); } .gpt col.c-lb { width: calc(17.5 * var(--p)); } .gpt col.c-bg { width: calc(45.6 * var(--p)); }
+  .gpt th, .gpt td { padding: 0; border: 1px dotted #bfbfbf; text-align: center; vertical-align: middle; white-space: nowrap; overflow: hidden; font-weight: 400; font-size: calc(5.64 * var(--p)); line-height: 1; color: #000; background: #fff; }
+  /* 머리: 월 · 일 · 요일 · 기간 (13.7pt 씩), 가는 검은 선, 맨 위·월 아래 굵은 선, 맨 아래 두 줄 */
+  .gpt thead tr { height: calc(13.7 * var(--p)); }
+  .gpt thead th { border: 2px solid #000; font-size: calc(5.04 * var(--p)); }
+  .gpt thead .h1 th { border-top: 4px solid #000; border-bottom: 4px solid #000; }
+  .gpt thead .h4 th, .gpt thead th.hb { border-bottom: 6px double #000; }
+  .gpt th.hb, .gpt td.hb, .gpt th.mo { font-size: calc(6.72 * var(--p)); }
+  .gpt th.lb { font-size: calc(5.64 * var(--p)); }
+  .gpt th.red { color: #f00; } .gpt th.blue { color: #5b9bd5; }
+  /* 몸통: 공정 줄 높이는 회사 양식(13.68pt), 줄이 많으면 한 장에 들어가게 줄임 */
+  .gpt tbody tr { height: var(--rh); }
+  .gpt td.cat { border-right: 2px solid #000; }
+  .gpt td.nm { border-right: 2px solid #000; }
+  .gpt td.sm { font-size: calc(5.04 * var(--p)); }
+  .gpt td.lb, .gpt th.lb { border-right: 4px solid #000; }
+  .gpt .cat, .gpt td.ft-l { border-left: 4px solid #000; }
+  .gpt .ms { border-left: 4px solid #000; }
+  .gpt .bg { border-left: 4px solid #000; border-right: 4px solid #000; }
+  .gpt tbody tr.g1 td { border-top: 6px double #000; }
+  .gpt tbody tr:last-child td { border-bottom: 4px solid #000; }
+  .gpt td.d { position: relative; overflow: visible; }
+  .gpt td.d.on { background: #d0cece; }
+  .gpt td.d.jg { background: #ffcccc; border-left: 4px dashed #f00; border-right: 4px dashed #f00; }
+  .gpt tbody tr.g1 td.d.jg { border-top-color: #ffcccc; }
+  /* 준공 · 공휴일 세로 글씨 (표 몸통 높이 가운데) */
+  .gpt .vt { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--r) * var(--rh)); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1; pointer-events: none; }
+  .gpt .vt i { font-style: normal; line-height: 1; }
+  .gpt .vt.jgt i { font-size: calc(6.72 * var(--p)); font-weight: 700; margin: calc(11.5 * var(--p)) 0; }
+  .gpt .vt.hol { justify-content: space-evenly; }
+  .gpt .vt.hol i { font-size: calc(5.64 * var(--p)); color: rgba(0, 0, 0, .35); }
+  /* 맨 아래 비고 줄 */
+  .gpt tfoot tr { height: calc(35.8 * var(--p)); }
+  .gpt tfoot td { border: 4px solid #000; }
+  .gpt tfoot td.hb { border-left: 4px solid #000; }
+  .gpt tfoot td.note { text-align: right; vertical-align: top; color: #f00; font-size: calc(6.96 * var(--p)); padding: calc(4.6 * var(--p)) calc(1 * var(--p)) 0 0; }
+}

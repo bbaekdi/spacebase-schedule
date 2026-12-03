@@ -111,15 +111,57 @@
     const tl = tlRaw, drag = edit && canDrag();
     const help = !edit ? '보기만 (수정: 소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
     return `<div class="card gt-card"><div class="card-h"><h2>공정표</h2><span class="st-ro">${help}</span>
-        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<button type="button" class="btn" data-print>인쇄</button></span></div>
+        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<select class="gt-paper" data-paper aria-label="인쇄 용지" title="인쇄 용지 크기"><option value="A3"${paper() === 'A3' ? ' selected' : ''}>A3 가로</option><option value="A4"${paper() === 'A4' ? ' selected' : ''}>A4 가로</option></select><button type="button" class="btn" data-print>인쇄</button></span></div>
       <div class="gt-pc">PC에서 확인해 주세요</div>
       ${stdOpen && edit ? stdForm(s, tl) : ''}
-      <div class="gt-ptitle"><b>INTERIOR PROGRESS SCHEDULE</b><span>공 사 명 : ${esc(s.name)}</span></div>
+      ${gpSheet(s, tl)}
       <div class="gt-scroll">${gtTable(s, withPreview(tl), edit)}</div>
       ${edit && drag ? catList(tl) : ''}
       ${edit && !tl.length ? '<button type="button" class="btn" data-addfirst style="margin-top:10px">+ 첫 공정 줄 추가</button>' : ''}
       ${!tl.length ? `<div class="st-none" style="margin-top:10px">아직 공정이 없어요. ${edit ? '"표준 공정표 넣기"를 누르면 회사 공정표의 공종·공정이 착공일 기준 날짜로 들어가요.' : ''}</div>` : ''}
     </div>`;
+  }
+  // ---------- 인쇄 전용 공정표 (회사 엑셀 공정표 PDF 와 같은 모양) ----------
+  // 화면에서는 숨기고 인쇄할 때만 보인다. 회사 PDF(A3 가로)의 크기를 pt 그대로 쓰고, 6.25배 크게 그린 뒤 줄여서
+  // 1px 선 = 0.12pt(점선), 2px = 0.24pt(가는 검은 선), 4px = 0.48pt(굵은 선)이 되게 한다. A4 는 전체를 70.7% 로 줄임.
+  const PAPER_KEY = 'sb_site_paper';
+  const paper = () => { try { return localStorage.getItem(PAPER_KEY) === 'A4' ? 'A4' : 'A3'; } catch { return 'A3'; } };
+  function setPaper(v) {
+    try { localStorage.setItem(PAPER_KEY, v); } catch {}
+    let st = document.getElementById('gpPage');
+    if (!st) { st = document.createElement('style'); st.id = 'gpPage'; document.head.append(st); }
+    st.textContent = `@page { size: ${v} landscape; margin: 0; }`;
+    document.documentElement.dataset.gpPaper = v;
+  }
+  setPaper(paper());
+  const MO_FILL = ['#d9e1f2', '#b4c6e7', '#8eaadb'];
+  // 글자 폭 어림 (한글 1, 영문·숫자 0.56): 칸보다 길면 글씨를 한 단계 작게 (엑셀 "셀에 맞춤"처럼)
+  const textW = (t) => [...String(t)].reduce((w, c) => w + (/[\u3131-\uD79D]/.test(c) ? 1 : c === ' ' ? 0.3 : 0.56), 0);
+  function gpSheet(s, tl) {
+    const days = daysRange(s, tl), jg = s.en, n0 = s.st;
+    const groups = groupsOf(tl), nRows = Math.max(1, tl.length);
+    const months = []; days.forEach((d) => { const m = +d.slice(5, 7); if (!months.length || months[months.length - 1].m !== m) months.push({ m, n: 0 }); months[months.length - 1].n++; });
+    const moStart = new Set(months.reduce((a, m, i) => { a.push(i ? a[i - 1] + months[i - 1].n : 0); return a; }, []).map((i) => days[i]));
+    const dc = (d) => [dayCls(d), moStart.has(d) ? 'ms' : '', d === jg ? 'jg' : ''].join(' ');
+    const head = `<tr class="h1"><th rowspan="4" class="cat hb">공 종</th><th rowspan="4" class="nm hb">공종 상세</th><th class="lb">월</th>${months.map((m, i) => `<th colspan="${m.n}" class="mo ms" style="background:${MO_FILL[i % 3]}">${m.m}월</th>`).join('')}<th rowspan="4" class="bg hb">비 고</th></tr>
+      <tr class="h2"><th class="lb">일</th>${days.map((d) => `<th class="${dc(d)}">${+d.slice(8)}</th>`).join('')}</tr>
+      <tr class="h3"><th class="lb">요일</th>${days.map((d) => `<th class="${dc(d)}">${WD[S.parse(d).getDay()]}</th>`).join('')}</tr>
+      <tr class="h4"><th class="lb">기간</th>${days.map((d) => { const n = n0 ? S.diffDays(n0, d) + 1 : 0; return `<th class="${dc(d).replace(/red|blue/, '')}">${n > 0 ? n : ''}</th>`; }).join('')}</tr>`;
+    let first = true;
+    const rows = groups.map(([cat, ts]) => ts.map((t, k) => {
+      const isFirst = first; first = false;
+      const cells = days.map((d) => {
+        let tx = '';
+        if (isFirst && d === jg) tx = '<span class="vt jgt"><i>준</i><i>공</i></span>';
+        else if (isFirst && H()[d]) tx = `<span class="vt hol">${[...H()[d]].filter((c) => c.trim()).map((c) => `<i>${esc(c)}</i>`).join('')}</span>`;
+        return `<td class="d ${S.activeOn(t, d) ? 'on' : ''} ${moStart.has(d) ? 'ms' : ''} ${d === jg ? 'jg' : ''}">${tx}</td>`;
+      }).join('');
+      const nmSm = textW(t.name) > 18.5 ? ' sm' : '', catSm = textW(cat) > 8.5 ? ' sm' : '';
+      return `<tr class="${k === 0 ? 'g1' : ''}">${k === 0 ? `<td class="cat${catSm}" rowspan="${ts.length}">${esc(cat)}</td>` : ''}<td class="nm${nmSm}">${esc(t.name)}</td><td class="lb"></td>${cells}<td class="bg"></td></tr>`;
+    }).join('')).join('');
+    const foot = `<tr class="ft"><td colspan="3" class="hb">비 &nbsp;고</td><td colspan="${days.length}" class="note">※ 자재수급 및 현장 조건에 따라 일정의 변화가 있을 수 있습니다.</td><td class="bg"></td></tr>`;
+    return `<div class="gp" aria-hidden="true"><div class="gp-in" style="--r:${nRows}"><h1 class="gp-t">INTERIOR PROGRESS SCHEDULE</h1><div class="gp-n">공 사 명 : &nbsp;${esc(s.name)}</div>
+      <table class="gpt"><colgroup><col class="c-cat"><col class="c-nm"><col class="c-lb">${days.map(() => '<col>').join('')}<col class="c-bg"></colgroup><thead>${head}</thead><tbody>${rows || `<tr class="g1"><td class="cat"></td><td class="nm"></td><td class="lb"></td>${days.map((d) => `<td class="d ${moStart.has(d) ? 'ms' : ''}"></td>`).join('')}<td class="bg"></td></tr>`}</tbody><tfoot>${foot}</tfoot></table></div></div>`;
   }
   function stdForm(s, tl) {
     return `<form class="gt-std"><b>표준 공정표 넣기</b><span>회사 공정표의 공정 ${S.STD_TASKS.length}개를 착공일부터 36일 일정으로 넣어요.${tl.length ? ' 이름이 같은 공정은 날짜만 바꾸고, 다른 공정은 그대로 둬요.' : ''}</span>
@@ -407,6 +449,7 @@
     if (std) { e.preventDefault(); if (cur && canEdit(cur) && std.st.value) putStd(std.st.value); return; }
   });
   document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-paper]')) return setPaper(e.target.value);
     if (!cur || !canEdit(cur)) return;
     const tr = e.target.closest('tr[data-t]'); if (!tr) return;
     const t = tasksOf(cur.id)[tr.dataset.t]; if (!t) return;
