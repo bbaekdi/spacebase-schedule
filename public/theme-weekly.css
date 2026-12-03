@@ -1,0 +1,15 @@
+/* 주간 스케줄 화면 디자인: 바탕화면 캘린더 프로그램(V5)과 같은 위쪽 줄·버튼 (밝은 화면)
+   표·인쇄 모양과 표 글꼴은 그대로 두려고 모두 @media screen 안, 색은 직접 적는다 (app.css 의 --line 등과 섞이지 않게). */
+@import url("fonts/noto-sans-kr.css");
+@media screen {
+  .wsnav { background: #f3f5f8; border-bottom: 1px solid #050403; font-family: "SB Noto Sans KR", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; }
+  .wsnav nav a { color: #8a8987; letter-spacing: .02em; border-bottom-width: 2px; }
+  .wsnav nav a:hover { color: #050403; }
+  .wsnav nav a.on { color: #050403; border-bottom-color: #050403; }
+  .wsbottom { background: #f3f5f8; border-top: 1px solid #050403; font-family: "SB Noto Sans KR", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; }
+  .wsbottom a.on { color: #050403; box-shadow: inset 0 2px 0 #050403; }
+  .toolbar { line-height: 1.35; background: #f3f5f8; border-bottom: 1px solid #dddee1; font-family: "SB Noto Sans KR", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; }
+  .toolbar .brand { font-weight: 800; letter-spacing: .06em; }
+  .toolbar button, .toolbar a.homelink, .toolbar .menu a { border: 1px solid #050403 !important; border-radius: 0; background: transparent; color: #050403; font-weight: 700; font-family: "SB Noto Sans KR", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; }
+  .toolbar button:hover, .toolbar .menu a:hover { background: rgba(5,4,3,.06); }
+}

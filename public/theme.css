@@ -1,0 +1,131 @@
+/* 화면 디자인: 바탕화면 캘린더 프로그램(V5)과 같은 모양 (밝은 화면)
+   - 각 화면의 스타일 다음에 불러와서 색·글꼴·버튼·카드 모양만 덮어쓴다.
+   - 인쇄 모양(주간 스케줄 표, 현장 공정표 표)은 건드리지 않는다: 주간 스케줄 쪽은 모두 @media screen 안에만 둔다. */
+@import url("fonts/noto-sans-kr.css");
+
+:root {
+  --bg: #f3f5f8; --card: #fff; --line: #dddee1; --ink: #050403; --sub: #8a8987;
+  --soft: rgba(5, 4, 3, .14); --hover: rgba(5, 4, 3, .06); --wkend: #e9ebee; --chipbg: #dcd9d4;
+  --accent: #f6bf26; --accent-hover: #e8b10f; --accent-ink: #050403; --accent-text: #8a6200; --accent-soft: #fdf1cc;
+  --today: #d9432f;
+  --font: "SB Noto Sans KR", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+  --num: "SB Noto Sans KR", Arial, sans-serif;
+}
+
+/* ===== 워크스페이스 화면 (홈·캘린더·Band·Site·회원) ===== */
+body { background: var(--bg); color: var(--ink); font-family: var(--font); letter-spacing: -.005em; }
+
+/* 위쪽 줄: 바탕과 같은 색 + 아래 검은 선, 메뉴는 굵은 글자 + 검은 밑줄 */
+.topbar { background: var(--bg); border-bottom: 1px solid var(--ink); }
+.tabs a { color: var(--sub); font-weight: 700; letter-spacing: .02em; border-bottom-width: 2px; }
+.tabs a:hover { color: var(--ink); }
+.tabs a.on { color: var(--ink); border-bottom-color: var(--ink); }
+.user a { border: 1px solid var(--ink); border-radius: 0; font-weight: 700; color: var(--ink); background: transparent; }
+.user a:hover { background: var(--hover); }
+.bottomnav { background: var(--bg); border-top: 1px solid var(--ink); }
+.bottomnav a.on { color: var(--ink); box-shadow: inset 0 2px 0 var(--ink); }
+
+/* 카드: 테두리 없이 흰 면, 둥근 모서리 */
+.card { border: 0; border-radius: 12px; box-shadow: none; }
+.card h2 { font-weight: 800; letter-spacing: -.01em; }
+.card h2 .more { color: var(--sub); }
+
+/* 버튼: 각진 네모 + 검은 테두리, 주 버튼은 노랑 */
+.btn { border-radius: 0; border: 1px solid var(--ink); background: transparent; color: var(--ink); font-weight: 700; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.danger { color: #c22; border-color: #c22; }
+
+/* 입력 칸: 각진 모서리, 연한 선 */
+.dlg-body input, .dlg-body textarea, .dlg-body select, .gate-card input,
+.todo form input, .todo select, .calbar input[type=search], .st-add input,
+.bd-f input, .bd-f select, .bd-f textarea, .bd-extra > input, .bd-extra input[type=text], .bd-extra input:not([type]), .bd-extra select,
+.bd-dlg textarea, .bd-date, .bd-asrow select, .bd-cform input, .bd-search, .bd-ownbox, .bd-doc {
+  border-radius: 0; border-color: var(--soft);
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 1px solid var(--ink); outline-offset: 0; }
+
+/* 팝업 */
+dialog, .sb-guide, .bd-dlg { border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.dlg-head h3 { font-weight: 800; }
+.gate-card { border: 0; border-radius: 12px; }
+.warn { border-radius: 0; background: #fff8de; border-color: #f0d890; }
+
+/* 일정 목록: 왼쪽 세로줄 카드처럼 */
+.events li { border-top-color: var(--line); }
+.events .when { font-family: var(--num); font-weight: 600; }
+
+/* 스위치(켜기/끄기): 켜면 검정 */
+.tg i { background: #cfd0d3; }
+.tg input:checked + i { background: var(--ink); }
+
+/* 할 일 */
+.todo h2 { letter-spacing: .14em; font-size: 12px; }
+.todo .day { font-family: var(--num); font-weight: 800; letter-spacing: -.01em; }
+.todo .dnav button { border-radius: 0; border-color: var(--ink); color: var(--ink); background: transparent; font-weight: 700; }
+.todo .dnav button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.todo li { border-top-color: var(--line); }
+.todo li input { accent-color: var(--ink); }
+
+/* 아래쪽 안내 띠 */
+.extbar { background: var(--ink); border-radius: 0; }
+
+/* ----- 홈 ----- */
+.profile .avatar { box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); }
+.profile h1 { font-weight: 800; letter-spacing: -.02em; }
+.profile .acts a { border-radius: 0; border-color: var(--ink); font-weight: 700; }
+.profile .acts .si { stroke: var(--ink); }
+.app { border: 0; }
+.app:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+.app .ico { border-radius: 0; }
+.app b { font-weight: 800; letter-spacing: -.01em; }
+.links a { border-radius: 0; border-color: var(--soft); }
+.links a:hover { border-color: var(--ink); background: transparent; }
+.links .lk svg { stroke: var(--ink); }
+.mails li a, .bdnew li + li { border-top-color: var(--line); }
+.bd-chip, .bd-as, .bd-new, .bd-docchip, .bd-site { border-radius: 2px; }
+
+/* ----- 캘린더 (V5 월 보기) ----- */
+.calbar h1 { font-family: var(--num); font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+.seg { border: 1px solid var(--ink); border-radius: 0; background: transparent; }
+.seg button { color: var(--ink); }
+.seg button.on { background: var(--ink); color: #fff; }
+.calbar input[type=search] { background: transparent; border-width: 0 0 1px; border-color: var(--ink); }
+.month { background: transparent; border-radius: 0; border-top: 1px solid var(--line); }
+.wk.head div { text-align: left; padding: 6px 10px; color: var(--sub); font-weight: 600; border-bottom-color: var(--line); }
+.wk.head div:first-child { color: var(--today); }
+.wk.head div:last-child { color: var(--sub); }
+.cell { border-right-color: var(--line); border-bottom-color: var(--line); padding: 6px 8px; background: var(--bg); }
+.cell.sun, .cell.sat { background: var(--wkend); }
+.cell.other { background: var(--bg); }
+.cell.other.sun, .cell.other.sat { background: var(--wkend); }
+.cell .num { font-family: var(--num); font-size: 15px; font-weight: 700; display: inline-flex; align-items: baseline; min-width: 0; height: auto; border-radius: 0; }
+.cell.sat .num { color: var(--ink); }
+.cell.sel { background: #fff; box-shadow: inset 0 0 0 1px var(--ink); }
+.cell.today { background: var(--ink); color: #fff; }
+.cell.today .num { background: none; color: #fff !important; }
+.cell.today .num::after { content: 'TODAY'; margin-left: 8px; font-size: 10px; letter-spacing: .14em; color: var(--accent); vertical-align: 2px; }
+.cell.today .chip.timed, .cell.today .more { color: #fff; }
+.chip { border-radius: 4px; background: var(--chipbg); color: var(--ink); }
+.chip.web { background: var(--chipbg); color: var(--ink); box-shadow: inset 3px 0 0 var(--web); }
+.chip.timed, .chip.timed.web, .chip.timed.gc { background: none; box-shadow: none; color: var(--ink); }
+.toggles { border-top-color: var(--line); }
+.layout > .side, .layout > .todo { border-radius: 12px; }
+@media (max-width: 720px) {
+  .calbar h1 { font-size: 24px; }
+  .cell { padding: 3px 1px; }
+  .cell .num { justify-content: center; font-size: 13px; }
+  .cell.today .num::after { content: none; }
+}
+
+/* ----- Band ----- */
+.bd-cats button, .bd-pick span, .bd-owners span, .bd-bell, .bd-rxb { border-radius: 0; border-color: var(--soft); }
+.bd-post, .bd-sitecard { border: 0; border-radius: 12px; }
+.bd-write { border-radius: 0; }
+
+/* ----- Site (공정표 표 모양은 그대로, 바깥 틀만) ----- */
+.st-side, .st-stat { border: 0; border-radius: 12px; }
+.st-nav button, .st-lg { border-radius: 0; border-color: var(--ink); color: var(--ink); background: transparent; }
+.st-badge { border-radius: 2px; background: var(--ink); }
+
