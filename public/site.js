@@ -111,8 +111,8 @@
     const tl = tlRaw, drag = edit && canDrag();
     const help = !edit ? '보기만 (수정: 소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
     return `<div class="card gt-card"><div class="card-h"><h2>공정표</h2><span class="st-ro">${help}</span>
-        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<select class="gt-paper" data-paper aria-label="인쇄 용지" title="인쇄 용지 크기"><option value="A3"${paper() === 'A3' ? ' selected' : ''}>A3 가로</option><option value="A4"${paper() === 'A4' ? ' selected' : ''}>A4 가로</option></select><button type="button" class="btn" data-print>인쇄</button></span></div>
-      <div class="gt-pc">PC에서 확인해 주세요</div>
+        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<select class="gt-paper" data-paper aria-label="인쇄 용지" title="인쇄 용지 크기"><option value="A3"${paper() === 'A3' ? ' selected' : ''}>A3 가로</option><option value="A4"${paper() === 'A4' ? ' selected' : ''}>A4 가로</option></select><button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
+      <div class="gt-pc">PC에서 확인해 주세요${shareOk() ? '<br><button type="button" class="btn" data-share style="margin-top:12px">PDF 공유</button>' : ''}</div>
       ${stdOpen && edit ? stdForm(s, tl) : ''}
       ${gpSheet(s, tl)}
       <div class="gt-scroll">${gtTable(s, withPreview(tl), edit)}</div>
@@ -124,6 +124,14 @@
   // ---------- 인쇄 전용 공정표 (회사 엑셀 공정표 PDF 와 같은 모양) ----------
   // 화면에서는 숨기고 인쇄할 때만 보인다. 회사 PDF(A3 가로)의 크기를 pt 그대로 쓰고, 6.25배 크게 그린 뒤 줄여서
   // 1px 선 = 0.12pt(점선), 2px = 0.24pt(가는 검은 선), 4px = 0.48pt(굵은 선)이 되게 한다. A4 는 전체를 70.7% 로 줄임.
+  // PDF 공유 버튼: 손가락으로 쓰는 기기(휴대폰·태블릿) + 파일 공유가 되는 브라우저에서만
+  const shareOk = () => !!window.SBSharePdf && SBSharePdf.canShareFiles() && (matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0);
+  function sharePdf() {
+    if (!cur) return;
+    SBSharePdf.sharePdf({ name: '공정표_' + cur.name, title: cur.name + ' 공정표', paper: paper(), scale: 0.45, fill: true,
+      prepare: () => { document.documentElement.classList.add('gp-cap'); return document.querySelector('.gp-in'); },
+      cleanup: () => document.documentElement.classList.remove('gp-cap') });
+  }
   const PAPER_KEY = 'sb_site_paper';
   const paper = () => { try { return localStorage.getItem(PAPER_KEY) === 'A4' ? 'A4' : 'A3'; } catch { return 'A3'; } };
   function setPaper(v) {
@@ -152,8 +160,8 @@
       const isFirst = first; first = false;
       const cells = days.map((d) => {
         let tx = '';
-        if (isFirst && d === jg) tx = '<span class="vt jgt"><i>준</i><i>공</i></span>';
-        else if (isFirst && H()[d]) tx = `<span class="vt hol">${[...H()[d]].filter((c) => c.trim()).map((c) => `<i>${esc(c)}</i>`).join('')}</span>`;
+        if (isFirst && d === jg) tx = '<div class="vw"><span class="vt jgt"><i>준</i><i>공</i></span></div>';
+        else if (isFirst && H()[d]) tx = `<div class="vw"><span class="vt hol">${[...H()[d]].filter((c) => c.trim()).map((c) => `<i>${esc(c)}</i>`).join('')}</span></div>`;
         return `<td class="d ${S.activeOn(t, d) ? 'on' : ''} ${moStart.has(d) ? 'ms' : ''} ${d === jg ? 'jg' : ''}">${tx}</td>`;
       }).join('');
       const nmSm = textW(t.name) > 18.5 ? ' sm' : '', catSm = textW(cat) > 8.5 ? ' sm' : '';
@@ -420,6 +428,7 @@
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#side, #main')) return;
     if (e.target.closest('[data-print]')) return window.print();
+    if (e.target.closest('[data-share]')) return sharePdf();
     const wk = e.target.closest('[data-wk]');
     if (wk) { weekBase = +wk.dataset.wk ? S.addDays(weekBase, +wk.dataset.wk) : home(); return renderCal(); }
     if (!cur || !canEdit(cur)) return;

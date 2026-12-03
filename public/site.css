@@ -360,7 +360,12 @@ body.st-dragging .nmw .x { display: none !important; }
   .st-main { display: block !important; min-height: 0 !important; padding: 0 !important; }
   .gp { display: block; position: relative; width: 420mm; height: 296.4mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
   html[data-gp-paper="A4"] .gp { width: 297mm; height: 209.6mm; }
-  .gp-in { --p: 6.25pt; --rh: calc(min(13.68pt, calc(601.5pt / var(--r))) * 6.25); position: absolute; left: 0; top: 0; width: calc(1191 * var(--p)); height: calc(842 * var(--p)); transform: scale(0.16); transform-origin: 0 0;
+}
+/* 아래 .gp-in · .gpt 모양은 인쇄와 "PDF 공유"(html.gp-cap) 둘 다 쓴다. 화면에서는 .gp 가 숨어 있어서 보이지 않음 */
+html.gp-cap .gt-card > .gp { display: block !important; position: fixed; left: 0; top: 0; z-index: 2147482000; width: auto; height: auto; overflow: visible; }
+html.gp-cap .gp-in { position: relative; transform: none !important; }
+html.gp-cap body { overflow: hidden; }
+.gp-in { --p: 6.25pt; --rh: calc(min(13.68pt, calc(601.5pt / var(--r))) * 6.25); position: absolute; left: 0; top: 0; width: calc(1191 * var(--p)); height: calc(842 * var(--p)); transform: scale(0.16); transform-origin: 0 0;
     font-family: 'Malgun Gothic', '맑은 고딕', 'SB Noto Sans KR', 'Noto Sans KR', sans-serif; color: #000; background: #fff; }
   html[data-gp-paper="A4"] .gp-in { transform: scale(0.113137); }
   .gp-t { position: absolute; left: 0; right: 0; top: calc(66.4 * var(--p)); margin: 0; text-align: center; font-size: calc(13.44 * var(--p)); line-height: 1.2; font-weight: 700; letter-spacing: 0; }
@@ -387,7 +392,9 @@ body.st-dragging .nmw .x { display: none !important; }
   .gpt .bg { border-left: 4px solid #000; border-right: 4px solid #000; }
   .gpt tbody tr.g1 td { border-top: 6px double #000; }
   .gpt tbody tr:last-child td { border-bottom: 4px solid #000; }
-  .gpt td.d { position: relative; overflow: visible; }
+  /* 칸(td)에 position 을 주면 크롬 인쇄에서 칸 바탕이 선을 덮어 선이 사라진다 → 칸 안의 높이 0 상자(.vw)만 기준점으로 */
+  .gpt td.d { overflow: visible; vertical-align: top; }
+  .gpt .vw { position: relative; height: 0; }
   .gpt td.d.on { background: #d0cece; }
   .gpt td.d.jg { background: #ffcccc; border-left: 4px dashed #f00; border-right: 4px dashed #f00; }
   .gpt tbody tr.g1 td.d.jg { border-top-color: #ffcccc; }
@@ -402,4 +409,3 @@ body.st-dragging .nmw .x { display: none !important; }
   .gpt tfoot td { border: 4px solid #000; }
   .gpt tfoot td.hb { border-left: 4px solid #000; }
   .gpt tfoot td.note { text-align: right; vertical-align: top; color: #f00; font-size: calc(6.96 * var(--p)); padding: calc(4.6 * var(--p)) calc(1 * var(--p)) 0 0; }
-}

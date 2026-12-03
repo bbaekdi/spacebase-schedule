@@ -66,7 +66,8 @@ body.printing.has-wsbottom { padding-bottom: 0 !important; } @media print { body
 .status.bad::before { content: "●"; color: #d33; margin-right: 4px; }
 .people { display: flex; gap: 2px; }
 .people span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 9px; font-weight: 700; letter-spacing: -.5px; background-size: cover; background-position: center; border: 2px solid #fff; }
-.menu { display: flex; align-items: center; gap: 6px; }
+.menu { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.menu > * { white-space: nowrap; }
 .me { font-size: 12px; color: #444; margin: 0 4px; }
 
 /* ---------- 시트 ---------- */

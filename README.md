@@ -25,7 +25,7 @@ PC, 태블릿, 휴대폰에서 같은 주소로 쓰고, 여러 직원이 동시�
 | 웹 배포 | GitHub Pages (`.github/workflows/pages.yml`) |
 | 중계 서버 | Cloudflare Workers (`worker/`): 밴드 iCal 중계, 구글 OAuth, 네이버웍스 메일 |
 | 확장 프로그램 | (더 안 씀) `extension/` 밴드 '일정 만들기' 자동 입력. 일정을 사이트에서만 만들게 되어 설치 배너·안내 페이지는 없앰 |
-| 기타 | `public/vendor/ical.min.js` + 공용 파서 `public/band-ics.js`, 공휴일 표 `public/holidays.js` (2025–2028) |
+| 기타 | `public/vendor/ical.min.js` + 공용 파서 `public/band-ics.js`, 공휴일 표 `public/holidays.js` (2025–2028), PDF 공유 `public/share-pdf.js` (+ `public/vendor/html2canvas.min.js`, `jspdf.umd.min.js`, MIT, 버튼 누를 때만 불러옴) |
 
 ## 2. 구조
 ```
