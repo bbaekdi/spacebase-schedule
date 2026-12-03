@@ -365,12 +365,12 @@ body.st-dragging .nmw .x { display: none !important; }
 html.gp-cap .gt-card > .gp { display: block !important; position: fixed; left: 0; top: 0; z-index: 2147482000; width: auto; height: auto; overflow: visible; }
 html.gp-cap .gp-in { position: relative; transform: none !important; }
 html.gp-cap body { overflow: hidden; }
-.gp-in { --p: 6.25pt; --rh: calc(min(13.68pt, calc(601.5pt / var(--r))) * 6.25); position: absolute; left: 0; top: 0; width: calc(1191 * var(--p)); height: calc(842 * var(--p)); transform: scale(0.16); transform-origin: 0 0;
+.gp-in { --p: 6.25pt; --rr: min(30pt, calc(601.5pt / var(--r))); --rh: calc(var(--rr) * 6.25); --off: calc((601.5pt - var(--r) * var(--rr)) / 2 * 6.25); position: absolute; left: 0; top: 0; width: calc(1191 * var(--p)); height: calc(842 * var(--p)); transform: scale(0.16); transform-origin: 0 0;
     font-family: 'Malgun Gothic', '맑은 고딕', 'SB Noto Sans KR', 'Noto Sans KR', sans-serif; color: #000; background: #fff; }
   html[data-gp-paper="A4"] .gp-in { transform: scale(0.113137); }
-  .gp-t { position: absolute; left: 0; right: 0; top: calc(66.4 * var(--p)); margin: 0; text-align: center; font-size: calc(13.44 * var(--p)); line-height: 1.2; font-weight: 700; letter-spacing: 0; }
-  .gp-n { position: absolute; left: calc(44.1 * var(--p)); top: calc(88.4 * var(--p)); font-size: calc(6.72 * var(--p)); line-height: 1.18; white-space: nowrap; }
-  .gpt { position: absolute; left: calc(42.8 * var(--p)); top: calc(99 * var(--p)); width: calc(1104.6 * var(--p)); border-collapse: collapse; table-layout: fixed; background: #fff; }
+  .gp-t { position: absolute; left: 0; right: 0; top: calc(66.4 * var(--p) + var(--off)); margin: 0; text-align: center; font-size: calc(13.44 * var(--p)); line-height: 1.2; font-weight: 700; letter-spacing: 0; }
+  .gp-n { position: absolute; left: calc(44.1 * var(--p)); top: calc(88.4 * var(--p) + var(--off)); font-size: calc(6.72 * var(--p)); line-height: 1.18; white-space: nowrap; }
+  .gpt { position: absolute; left: calc(42.8 * var(--p)); top: calc(99 * var(--p) + var(--off)); width: calc(1104.6 * var(--p)); border-collapse: collapse; table-layout: fixed; background: #fff; }
   .gpt col.c-cat { width: calc(50.5 * var(--p)); } .gpt col.c-nm { width: calc(109.7 * var(--p)); } .gpt col.c-lb { width: calc(17.5 * var(--p)); } .gpt col.c-bg { width: calc(45.6 * var(--p)); }
   .gpt th, .gpt td { padding: 0; border: 1px dotted #bfbfbf; text-align: center; vertical-align: middle; white-space: nowrap; overflow: hidden; font-weight: 400; font-size: calc(5.64 * var(--p)); line-height: 1; color: #000; background: #fff; }
   /* 머리: 월 · 일 · 요일 · 기간 (13.7pt 씩), 가는 검은 선, 맨 위·월 아래 굵은 선, 맨 아래 두 줄 */
@@ -381,7 +381,7 @@ html.gp-cap body { overflow: hidden; }
   .gpt th.hb, .gpt td.hb, .gpt th.mo { font-size: calc(6.72 * var(--p)); }
   .gpt th.lb { font-size: calc(5.64 * var(--p)); }
   .gpt th.red { color: #f00; } .gpt th.blue { color: #5b9bd5; }
-  /* 몸통: 공정 줄 높이는 회사 양식(13.68pt), 줄이 많으면 한 장에 들어가게 줄임 */
+  /* 몸통: 공정 줄은 종이 세로를 꽉 채우게 (회사 양식: 44줄 = 13.68pt). 줄이 아주 적으면 30pt 까지만 늘리고 종이 가운데로 */
   .gpt tbody tr { height: var(--rh); }
   .gpt td.cat { border-right: 2px solid #000; }
   .gpt td.nm { border-right: 2px solid #000; }
