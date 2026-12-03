@@ -127,7 +127,10 @@ dialog, .sb-guide, .bd-dlg { border-radius: 12px; box-shadow: 0 10px 30px rgba(0
 /* ----- Site (공정표 표 모양은 그대로, 바깥 틀만) ----- */
 .st-side, .st-stat { border: 0; border-radius: 12px; }
 .st-nav button, .st-lg { border-radius: 0; border-color: var(--ink); color: var(--ink); background: transparent; }
-.st-badge { border-radius: 2px; background: var(--ink); }
+.st-badge { border-radius: 0; background: var(--ink); }
+/* 현장 머리 오른쪽: "진행 중" 표시와 "일정 등록" 버튼을 같은 크기로 */
+.st-attend .st-badge, .st-attend .btn { box-sizing: border-box; width: 112px; height: 42px; padding: 0 10px; justify-content: center; font-size: 14px; font-weight: 700; }
+@media (max-width: 720px) { .st-attend .st-badge, .st-attend .btn { width: 100%; } }
 
 
 /* 홈 오른쪽 위 회사 바로가기 아이콘 (V5 위쪽 줄 아이콘과 같은 모양) */
