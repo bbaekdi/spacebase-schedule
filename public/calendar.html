@@ -23,12 +23,15 @@
   .legend { display: flex; gap: 14px; font-size: 12px; color: var(--sub); align-items: center; margin: -4px 0 12px; flex-wrap: wrap; }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
 
-  body[data-page="calendar"] .wrap { max-width: 1560px; }
+  body[data-page="calendar"] .wrap { max-width: none; } /* 넓은 화면도 좌우 빈 곳 없이 꽉 차게 */
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "main side" "main todo"; grid-template-rows: auto 1fr; gap: 14px; align-items: start; }
   .layout > .month, .layout > .listview { grid-area: main; }
   .layout > .side { grid-area: side; }
-  .layout > .todo { grid-area: todo; }
-  @media (min-width: 1440px) { .layout { grid-template-columns: minmax(0, 1fr) 300px 300px; grid-template-areas: "main side todo"; grid-template-rows: auto; } }
+  .layout > .todo { grid-area: todo; align-self: stretch; } /* 오른쪽 아래까지 채움 */
+  @media (min-width: 1440px) {
+    .layout { grid-template-columns: minmax(0, 1fr) minmax(300px, 22%) minmax(300px, 22%); grid-template-areas: "main side todo"; grid-template-rows: auto; align-items: stretch; }
+    .cell { min-height: max(104px, calc((100vh - 300px) / 6)); } /* 달력이 화면 높이를 채우게 */
+  }
   .month { padding: 0; overflow: hidden; }
   .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .wk.head div { padding: 8px; font-size: 12px; font-weight: 700; color: var(--sub); text-align: center; border-bottom: 1px solid var(--line); }
