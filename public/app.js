@@ -579,6 +579,14 @@
   }
 
   // 화면: 창 너비(100%)에 표 전체(NOTE 칸까지)가 다 보이게 화면 내용만 같이 줄인다. 인쇄할 때는 쓰지 않음.
+  // 구성원 칸 너비: 글자 수만큼 직접 정한다. (CSS field-sizing 은 새 아이폰에서만 되고 예전 아이폰에서는 칸이 넓게 벌어졌음)
+  const emW = (v, min) => { let w = 0; for (const ch of String(v || '')) w += ch.charCodeAt(0) < 128 ? 0.62 : 1.08; return Math.max(min, +(w + 0.5).toFixed(2)); };
+  document.addEventListener('input', (e) => {
+    const t = e.target, c = t.classList; if (!c) return;
+    if (c.contains('m-abbr')) t.style.width = emW(t.value, 1.4) + 'em'; else if (c.contains('m-name') || c.contains('mt-name')) t.style.width = emW(t.value, 3) + 'em';
+  });
+  const rankW = (v) => +(emW(v || "직급", 1.6) + 1.7).toFixed(2); // 선택 칸 너비도 글자에 맞춤 (안 그러면 가장 긴 항목 '직급 목록 편집…' 폭으로 넓어짐)
+  document.addEventListener('change', (e) => { const t = e.target; if (t.classList && t.classList.contains('m-rank') && t.value !== '__edit') t.style.width = rankW(t.value) + 'em'; });
   let screenZoom = 1;
   // 휴대폰: 화면 맞춤은 CSS zoom 대신 transform(scale) 로 한다. zoom 은 기종·아이폰 버전마다 글씨 크기와 선 굵기가 다르게 나왔음.
   // 겉 상자(#phoneBox)가 줄어든 높이를 차지하고, 페이지는 표 너비 그대로 그려진 뒤 통째로 줄어든다.
@@ -1171,7 +1179,7 @@
     el.innerHTML = '<span class="mi-n"></span>' + (list === 'week' ? '<button type="button" class="mi-d" title="날짜 고르기">날짜</button>' : '') + (list === 'week' || list === 'ax' ? '<select class="mi-w" title="담당"><option value="">담당</option>' + WHO.map((n) => '<option>' + n + '</option>').join('') + '</select>' : '') + '<textarea class="mi-t" rows="1" spellcheck="false" placeholder="내용"></textarea><span class="mi-rz" title="좌우로 끌어서 이 문장의 너비 조절 (더블클릭: 자동)"></span><button type="button" class="mi-x" title="항목 지우기" aria-label="항목 지우기">✕</button>';
     const ta = el.querySelector('.mi-t');
     const save = () => { if (!ta._dirty) return; ta._dirty = false; const c = itemOf(list, id), v = ta.value.trim().slice(0, 200); if ((c.t || '') !== v) putItem(list, id, Object.assign({}, c, { t: v })); };
-    ta.addEventListener('input', () => { ta._dirty = true; debounced('mi' + id, save); });
+    ta.addEventListener('input', () => { ta._dirty = true; fitTa(ta); debounced('mi' + id, save); });
     ta.addEventListener('blur', save);
     ta.addEventListener('keydown', (e) => {
       if (e.isComposing) return;
@@ -1211,7 +1219,7 @@
           ws_.value = names.includes(it.w) ? it.w : ''; ws_.classList.toggle('empty', !ws_.value);
         }
         const ta = el.querySelector('.mi-t'); if (document.activeElement !== ta || !ta._dirty) ta.value = it.t || '';
-        { const fx = it.wd >= 100; el.classList.toggle('fixw', fx); ta.style.width = fx ? it.wd + 'px' : ''; }
+        { const fx = it.wd >= 100; el.classList.toggle('fixw', fx); ta.style.width = fx ? it.wd + 'px' : ''; fitTa(ta); }
         el.classList.toggle('blank', !it.t && !pt);
       });
       have.forEach((el) => el.remove());
@@ -1279,6 +1287,12 @@
   document.querySelectorAll('.ml-add').forEach((b) => b.addEventListener('click', () => addItem(b.closest('.mlist').dataset.list, null)));
   // 메모 칸 높이를 내용에 맞춤 (최신 브라우저/프로그램은 CSS field-sizing 으로 자동)
   const FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
+  // field-sizing 을 모르는 브라우저(예전 아이폰)에서는 메모 문장 칸의 너비·높이를 직접 맞춘다
+  function fitTa(ta) {
+    if (FIELD_SIZING) return;
+    if (!(ta.parentNode && ta.parentNode.classList.contains('fixw'))) ta.style.width = Math.min(24, emW(ta.value, 8)) + 'em';
+    ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px';
+  }
   function autoGrow(t) { if (FIELD_SIZING) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
   const timers = {};
   function debounced(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 500); }
@@ -1331,13 +1345,13 @@
     const ranks = ranksOf();
     let h = '';
     (db.mteams || []).forEach((t) => {
-      h += `<div class="mteam" data-team="${t.id}"><div class="mt-head"><input class="mt-name" data-k="t|${t.id}" value="${esc(t.name)}" placeholder="팀 이름"><button class="mt-del tool" title="팀 삭제">✕</button></div>`;
+      h += `<div class="mteam" data-team="${t.id}"><div class="mt-head"><input class="mt-name" data-k="t|${t.id}" value="${esc(t.name)}" placeholder="팀 이름" style="width:${emW(t.name, 3)}em"><button class="mt-del tool" title="팀 삭제">✕</button></div>`;
       h += '<div class="mrows">';
       (db.members || []).filter((m) => m.teamId === t.id).forEach((m) => {
         const opts = ranks.includes(m.rank) || !m.rank ? ranks : [m.rank, ...ranks];
-        h += `<div class="mrow${m.abbr || m.name ? '' : ' empty'}" data-id="${m.id}"><span class="m-ab">[<input class="m-abbr" data-k="m|${m.id}|abbr" value="${esc(m.abbr)}" placeholder="약칭">]</span>`
-          + `<select class="m-rank" data-k="m|${m.id}|rank"><option value=""${m.rank ? '' : ' selected'}>직급</option>${opts.map((r) => `<option${r === m.rank ? ' selected' : ''}>${esc(r)}</option>`).join('')}<option value="__edit">직급 목록 편집…</option></select>`
-          + `<input class="m-name" data-k="m|${m.id}|name" value="${esc(m.name)}" placeholder="이름">`
+        h += `<div class="mrow${m.abbr || m.name ? '' : ' empty'}" data-id="${m.id}"><span class="m-ab">[<input class="m-abbr" data-k="m|${m.id}|abbr" value="${esc(m.abbr)}" placeholder="약칭" style="width:${emW(m.abbr, 1.4)}em">]</span>`
+          + `<select class="m-rank" data-k="m|${m.id}|rank" style="width:${rankW(m.rank)}em"><option value=""${m.rank ? '' : ' selected'}>직급</option>${opts.map((r) => `<option${r === m.rank ? ' selected' : ''}>${esc(r)}</option>`).join('')}<option value="__edit">직급 목록 편집…</option></select>`
+          + `<input class="m-name" data-k="m|${m.id}|name" value="${esc(m.name)}" placeholder="이름" style="width:${emW(m.name, 3)}em">`
           + `<span class="m-tools"><button class="tool" data-mact="up" title="위로">▲</button><button class="tool" data-mact="down" title="아래로">▼</button><button class="tool danger" data-mact="del" title="삭제">✕</button></span></div>`;
       });
       h += `</div><button class="m-add link">＋ 구성원 추가</button></div>`;
