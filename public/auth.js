@@ -63,6 +63,7 @@
 
   // 카카오톡·밴드 등 앱 안의 브라우저에서는 구글이 로그인을 막는다 → 바깥 브라우저로 열기
   const ua = navigator.userAgent;
+  const appMode = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; // 홈 화면에 설치한 앱으로 연 경우
   const inApp = /KAKAOTALK|NAVER\(inapp|BAND\/|Line\/|Instagram|FBAN|FBAV|everytimeApp|DaumApps/i.test(ua);
   function showInApp() {
     const url = location.href;
@@ -88,8 +89,11 @@
     c.innerHTML = `${head}<h2>로그인</h2><p>회사 구글 계정 또는 본인 구글 계정으로<br>로그인해 주세요.</p>
       ${lsGet('sb_invite') ? '<p><b>초대 링크로 들어오셨어요.</b> 로그인하면 바로 가입돼요.</p>' : ''}
       <button class="primary" id="sbG">${G_ICON}Google 로 로그인</button><div class="err">${esc(err || '')}</div>
-      <p style="font-size:12px;color:#999">관리자가 받아 준 사람만 들어올 수 있어요.</p>`;
+      <p style="font-size:12px;color:#999">관리자가 받아 준 사람만 들어올 수 있어요.</p>
+      ${appMode && /Android/i.test(ua) ? '<p style="font-size:12px;color:#666;margin-top:14px">앱에서 구글 화면에 "문제가 발생했습니다"가 뜨면:<br>아래 버튼으로 <b>크롬</b>에서 로그인해 주세요.<br>크롬에서 로그인하면 앱에도 로그인돼요. (그 뒤 앱을 껐다 켜기)</p><button id="sbChrome">크롬에서 로그인하기</button>' : ''}`;
     c.querySelector('#sbG').onclick = signIn;
+    const ch = c.querySelector('#sbChrome');
+    if (ch) ch.onclick = () => { location.href = 'intent://' + location.href.replace(/^https?:\/\//, '').replace(/#.*$/, '') + '#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;end'; };
   }
   async function signIn() {
     const p = new firebase.auth.GoogleAuthProvider();
