@@ -217,8 +217,8 @@ body.st-dragging .nmw .x { display: none !important; }
   .nmw .x { display: block; width: 20px; height: 20px; line-height: 20px; }
   .nmw .acts button { padding: 4px 6px; }
 }
-/* 인쇄: 표만. 가로, 여백 0 (용지 크기는 인쇄 창에서 고름: A3 = 회사 파일과 같은 크기, A4 = 같은 모양 작게) */
-@page { size: landscape; margin: 0; }
+/* 인쇄: 표만. 여백 0. 용지 크기·방향은 인쇄 창에서 고른 대로 (A3 = 회사 파일과 같은 크기, A4 = 같은 모양 작게) */
+@page { margin: 0; }
 @media print {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
   .topbar, .bottomnav, .extbar, .st-side, .st-pick, .st-head, .st-stats, .card-h, .gt-std, .st-none, .homelink, .wsnav { display: none !important; }
@@ -343,7 +343,7 @@ body.st-dragging .nmw .x { display: none !important; }
 
 /* 휴대폰(너비 720px 이하): 공정표는 가리고 "PC에서 확인" 안내만 보여 준다 */
 .gt-pc { display: none; }
-@media (max-width: 720px) {
+@media screen and (max-width: 720px) {
   .gt-card > :not(.card-h):not(.gt-pc) { display: none !important; }
   .gt-card .card-h > :not(h2) { display: none !important; }
   .gt-pc { display: block; text-align: center; padding: 28px 12px; color: var(--sub); font-size: 15px; font-weight: 700; border: 1px dashed var(--line); border-radius: 10px; }
@@ -358,8 +358,16 @@ body.st-dragging .nmw .x { display: none !important; }
   .st-main > :not(.gt-card), .gt-card > :not(.gp) { display: none !important; }
   .st-main { display: block !important; min-height: 0 !important; padding: 0 !important; }
   /* 종이 크기는 인쇄 창의 "용지 크기"(A3/A4)를 따른다. 표는 종이 너비(100cqw = .gp 너비)에 맞춰 같은 모양으로 커지고 작아짐 */
-  .gp { display: block; position: relative; width: 100%; aspect-ratio: 1191 / 840; container-type: inline-size; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
-  .gp > .gp-in { --p: calc(100cqw * 0.00524769); }
+  /* --L = 공정표 긴 변 = 종이 긴 변. 크롬은 @page 에 크기를 적으면 프린터 용지를 바꿔도 그 크기로만 그려서(여백이 남음),
+     크기는 적지 않고 인쇄 창의 용지(A3/A4)·방향을 그대로 따른다. 세로로 고르면 표를 90도 돌려 종이를 꽉 채운다. */
+  .gt-card { container-type: inline-size; }
+  .gp { --L: 100cqw; display: block; position: relative; width: var(--L); height: calc(var(--L) * 0.70528); overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .gp > .gp-in { --p: calc(var(--L) * 0.00524769); }
+}
+/* 인쇄 창에서 "세로"를 고르면: 표를 90도 돌려 세로 종이를 꽉 채움 */
+@media print and (orientation: portrait) {
+  .gt-card > .gp { --L: calc(100cqw * 1.41421); width: 100cqw; height: calc(100cqw * 1.41421 - 2px); }
+  .gt-card > .gp > .gp-in { transform: translateX(100cqw) rotate(90deg) scale(0.16); }
 }
 /* 아래 .gp-in · .gpt 모양은 인쇄와 "PDF 공유"(html.gp-cap) 둘 다 쓴다. 화면에서는 .gp 가 숨어 있어서 보이지 않음 */
 html.gp-cap .gt-card > .gp { display: block !important; position: fixed; left: 0; top: 0; z-index: 2147482000; width: auto; height: auto; overflow: visible; }
