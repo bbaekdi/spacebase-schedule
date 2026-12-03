@@ -129,3 +129,9 @@ dialog, .sb-guide, .bd-dlg { border-radius: 12px; box-shadow: 0 10px 30px rgba(0
 .st-nav button, .st-lg { border-radius: 0; border-color: var(--ink); color: var(--ink); background: transparent; }
 .st-badge { border-radius: 2px; background: var(--ink); }
 
+
+/* 홈 오른쪽 위 회사 바로가기 아이콘 (V5 위쪽 줄 아이콘과 같은 모양) */
+.toplinks { display: flex; align-items: center; gap: 2px; margin-right: 4px; }
+.toplinks a { display: grid; place-items: center; width: 36px; height: 36px; color: var(--ink); text-decoration: none; }
+.toplinks a:hover { background: var(--hover); }
+@media (max-width: 720px) { .toplinks { margin-right: 0; } .toplinks a { width: 32px; height: 32px; } }
