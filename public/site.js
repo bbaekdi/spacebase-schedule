@@ -111,7 +111,7 @@
     const tl = tlRaw, drag = edit && canDrag();
     const help = !edit ? '보기만 (수정: 소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
     return `<div class="card gt-card"><div class="card-h"><h2>공정표</h2><span class="st-ro">${help}</span>
-        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<select class="gt-paper" data-paper aria-label="인쇄 용지" title="인쇄 용지 크기"><option value="A3"${paper() === 'A3' ? ' selected' : ''}>A3 가로</option><option value="A4"${paper() === 'A4' ? ' selected' : ''}>A4 가로</option></select><button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
+        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
       <div class="gt-pc">PC에서 확인해 주세요${shareOk() ? '<br><button type="button" class="btn" data-share title="PDF 공유" aria-label="PDF 공유" style="margin-top:12px;padding:7px 11px;line-height:0"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/></svg></button>' : ''}</div>
       ${stdOpen && edit ? stdForm(s, tl) : ''}
       ${gpSheet(s, tl)}
@@ -123,25 +123,15 @@
   }
   // ---------- 인쇄 전용 공정표 (회사 엑셀 공정표 PDF 와 같은 모양) ----------
   // 화면에서는 숨기고 인쇄할 때만 보인다. 회사 PDF(A3 가로)의 크기를 pt 그대로 쓰고, 6.25배 크게 그린 뒤 줄여서
-  // 1px 선 = 0.12pt(점선), 2px = 0.24pt(가는 검은 선), 4px = 0.48pt(굵은 선)이 되게 한다. A4 는 전체를 70.7% 로 줄임.
+  // 1px 선 = 0.12pt(점선), 2px = 0.24pt(가는 검은 선), 4px = 0.48pt(굵은 선)이 되게 한다. 인쇄는 종이 너비에 맞춤(A3 = 회사 파일과 같은 크기, A4 = 70.7%).
   // PDF 공유 버튼: 손가락으로 쓰는 기기(휴대폰·태블릿) + 파일 공유가 되는 브라우저에서만
   const shareOk = () => !!window.SBSharePdf && SBSharePdf.canShareFiles() && (matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0);
   function sharePdf() {
     if (!cur) return;
-    SBSharePdf.sharePdf({ name: '공정표_' + cur.name, title: cur.name + ' 공정표', paper: paper(), scale: 0.45, fill: true,
+    SBSharePdf.sharePdf({ name: '공정표_' + cur.name, title: cur.name + ' 공정표', paper: 'A3', scale: 0.45, fill: true,
       prepare: () => { document.documentElement.classList.add('gp-cap'); return document.querySelector('.gp-in'); },
       cleanup: () => document.documentElement.classList.remove('gp-cap') });
   }
-  const PAPER_KEY = 'sb_site_paper';
-  const paper = () => { try { return localStorage.getItem(PAPER_KEY) === 'A4' ? 'A4' : 'A3'; } catch { return 'A3'; } };
-  function setPaper(v) {
-    try { localStorage.setItem(PAPER_KEY, v); } catch {}
-    let st = document.getElementById('gpPage');
-    if (!st) { st = document.createElement('style'); st.id = 'gpPage'; document.head.append(st); }
-    st.textContent = `@page { size: ${v} landscape; margin: 0; }`;
-    document.documentElement.dataset.gpPaper = v;
-  }
-  setPaper(paper());
   if (shareOk()) SBSharePdf.preload();
   const MO_FILL = ['#d9e1f2', '#b4c6e7', '#8eaadb'];
   // 글자 폭 어림 (한글 1, 영문·숫자 0.56): 칸보다 길면 글씨를 한 단계 작게 (엑셀 "셀에 맞춤"처럼)
@@ -459,7 +449,6 @@
     if (std) { e.preventDefault(); if (cur && canEdit(cur) && std.st.value) putStd(std.st.value); return; }
   });
   document.addEventListener('change', (e) => {
-    if (e.target.matches('[data-paper]')) return setPaper(e.target.value);
     if (!cur || !canEdit(cur)) return;
     const tr = e.target.closest('tr[data-t]'); if (!tr) return;
     const t = tasksOf(cur.id)[tr.dataset.t]; if (!t) return;

@@ -217,7 +217,8 @@ body.st-dragging .nmw .x { display: none !important; }
   .nmw .x { display: block; width: 20px; height: 20px; line-height: 20px; }
   .nmw .acts button { padding: 4px 6px; }
 }
-/* 인쇄: 표만 (용지 크기 @page 는 site.js 가 A3/A4 고른 대로 넣음) */
+/* 인쇄: 표만. 가로, 여백 0 (용지 크기는 인쇄 창에서 고름: A3 = 회사 파일과 같은 크기, A4 = 같은 모양 작게) */
+@page { size: landscape; margin: 0; }
 @media print {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
   .topbar, .bottomnav, .extbar, .st-side, .st-pick, .st-head, .st-stats, .card-h, .gt-std, .st-none, .homelink, .wsnav { display: none !important; }
@@ -352,22 +353,20 @@ body.st-dragging .nmw .x { display: none !important; }
 /* ===== 인쇄 전용 공정표 (.gp): 회사 엑셀 공정표 PDF(A3 가로)와 같은 크기·선·글씨 =====
    --p = 종이 위 1pt. 6.25배 크게 그린 뒤 transform 으로 줄여서 1px 선 = 0.12pt 점선, 2px = 0.24pt, 4px = 0.48pt, 6px 두 줄 = 0.24pt 두 줄.
    (크롬은 1px 보다 가는 테두리를 1px 로 올려 버려서, 크게 그리고 줄이는 방법을 씀) */
-.gp, .gt-paper { display: none; }
-@media (pointer: fine) and (min-width: 721px) { .gt-paper { display: inline-block; border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; font: inherit; font-size: 12px; background: #fff; } }
+.gp { display: none; }
 @media print {
-  .gt-paper { display: none !important; }
   .st-main > :not(.gt-card), .gt-card > :not(.gp) { display: none !important; }
   .st-main { display: block !important; min-height: 0 !important; padding: 0 !important; }
-  .gp { display: block; position: relative; width: 420mm; height: 296.4mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
-  html[data-gp-paper="A4"] .gp { width: 297mm; height: 209.6mm; }
+  /* 종이 크기는 인쇄 창의 "용지 크기"(A3/A4)를 따른다. 표는 종이 너비(100cqw = .gp 너비)에 맞춰 같은 모양으로 커지고 작아짐 */
+  .gp { display: block; position: relative; width: 100%; aspect-ratio: 1191 / 840; container-type: inline-size; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .gp > .gp-in { --p: calc(100cqw * 0.00524769); }
 }
 /* 아래 .gp-in · .gpt 모양은 인쇄와 "PDF 공유"(html.gp-cap) 둘 다 쓴다. 화면에서는 .gp 가 숨어 있어서 보이지 않음 */
 html.gp-cap .gt-card > .gp { display: block !important; position: fixed; left: 0; top: 0; z-index: 2147482000; width: auto; height: auto; overflow: visible; }
 html.gp-cap .gp-in { position: relative; transform: none !important; }
 html.gp-cap body { overflow: hidden; }
-.gp-in { --p: 6.25pt; --rr: min(30pt, calc(601.5pt / var(--r))); --rh: calc(var(--rr) * 6.25); --off: calc((601.5pt - var(--r) * var(--rr)) / 2 * 6.25); position: absolute; left: 0; top: 0; width: calc(1191 * var(--p)); height: calc(842 * var(--p)); transform: scale(0.16); transform-origin: 0 0;
+.gp-in { --p: 6.25pt; --rr: min(30, calc(601.5 / var(--r))); --rh: calc(var(--rr) * var(--p)); --off: calc((601.5 - var(--r) * var(--rr)) / 2 * var(--p)); position: absolute; left: 0; top: 0; width: calc(1191 * var(--p)); height: calc(842 * var(--p)); transform: scale(0.16); transform-origin: 0 0;
     font-family: 'Malgun Gothic', '맑은 고딕', 'SB Noto Sans KR', 'Noto Sans KR', sans-serif; color: #000; background: #fff; }
-  html[data-gp-paper="A4"] .gp-in { transform: scale(0.113137); }
   .gp-t { position: absolute; left: 0; right: 0; top: calc(66.4 * var(--p) + var(--off)); margin: 0; text-align: center; font-size: calc(13.44 * var(--p)); line-height: 1.2; font-weight: 700; letter-spacing: 0; }
   .gp-n { position: absolute; left: calc(44.1 * var(--p)); top: calc(88.4 * var(--p) + var(--off)); font-size: calc(6.72 * var(--p)); line-height: 1.18; white-space: nowrap; }
   .gp-tw { position: absolute; left: calc(42.8 * var(--p)); top: calc(99 * var(--p) + var(--off)); width: calc(1104.6 * var(--p)); }
