@@ -142,6 +142,7 @@
     document.documentElement.dataset.gpPaper = v;
   }
   setPaper(paper());
+  if (shareOk()) SBSharePdf.preload();
   const MO_FILL = ['#d9e1f2', '#b4c6e7', '#8eaadb'];
   // 글자 폭 어림 (한글 1, 영문·숫자 0.56): 칸보다 길면 글씨를 한 단계 작게 (엑셀 "셀에 맞춤"처럼)
   const textW = (t) => [...String(t)].reduce((w, c) => w + (/[\u3131-\uD79D]/.test(c) ? 1 : c === ' ' ? 0.3 : 0.56), 0);

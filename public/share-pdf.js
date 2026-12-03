@@ -1,6 +1,7 @@
 // PDF 로 공유: 휴대폰·태블릿에서 표를 인쇄 모양 그대로 PDF 파일로 만들어 "공유" 창(굿노트 등)으로 보낸다.
 // 쓰는 곳: Site 공정표, 주간 스케줄. 도구(html2canvas, jsPDF)는 버튼을 처음 누를 때만 불러온다 (public/vendor, MIT 라이선스).
-// 공유 창은 사용자가 직접 누른 순간에만 열 수 있어서, PDF 를 다 만든 뒤 "공유하기" 버튼을 한 번 더 누르게 한다.
+// PDF 를 다 만들면 바로 공유 창을 연다. 브라우저가 "누른 지 오래됐다"며 막을 때만 "공유하기" 버튼을 한 번 더 누르게 한다.
+// 빨리 만들도록 도구는 버튼이 보일 때 미리 불러 둔다 (preload).
 (function () {
   const load = (src) => new Promise((ok, no) => {
     if (document.querySelector(`script[data-sp="${src}"]`)) return ok();
@@ -42,6 +43,11 @@
       if (h > ah) { h = ah; w = (canvas.width / canvas.height) * ah; }
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, opts.fill ? m : (ph - h) / 2, w, h, undefined, 'FAST');
       const file = new File([pdf.output('blob')], (opts.name || 'SPACEBASE').replace(/[\\/:*?"<>|]/g, '_') + '.pdf', { type: 'application/pdf' });
+      // 바로 공유 창 열기. 만드는 시간이 길어 브라우저가 막으면(NotAllowedError) 아래 "공유하기" 버튼 창으로 대신함
+      if (canShareFiles()) {
+        try { await navigator.share({ files: [file], title: opts.title || file.name }); return close(); }
+        catch (e) { if (e && e.name === 'AbortError') return close(); }
+      }
       msg.textContent = 'PDF 가 준비됐어요.';
       const go = btn('공유하기', true), save = btn('저장'), no = btn('닫기');
       go.onclick = async () => { try { await navigator.share({ files: [file], title: opts.title || file.name }); close(); } catch (e) { if (e && e.name !== 'AbortError') msg.textContent = '공유가 안 돼요. "저장"을 눌러 주세요.'; } };
@@ -56,5 +62,6 @@
       console.warn('[share-pdf]', e);
     }
   }
-  window.SBSharePdf = { sharePdf, canShareFiles };
+  const preload = () => setTimeout(() => { load('vendor/html2canvas.min.js').catch(() => {}); load('vendor/jspdf.umd.min.js').catch(() => {}); }, 3000);
+  window.SBSharePdf = { sharePdf, canShareFiles, preload };
 })();
