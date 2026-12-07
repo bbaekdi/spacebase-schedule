@@ -67,6 +67,20 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? '✓
   await signIn(d, 'uidD', 'd@test.com', 'Dee');
   await d.waitForFunction(() => /이미 사용한 초대 링크/.test(document.body.innerText));
   log(true, '같은 초대 링크 두 번째 사람 → 막히고 승인 대기');
+  // 이미 승인 대기에 걸린 E: 받은 초대 링크를 붙여 넣으면 바로 들어감
+  const Ec = await ctx(); const e = await Ec.newPage();
+  await e.goto(B + 'portal.html'); await e.waitForSelector('#sbG');
+  await signIn(e, 'uidE', 'e@test.com', 'Eee');
+  await e.waitForFunction(() => /승인을 기다리고/.test(document.body.innerText));
+  await a.selectOption('.invName', '김테스트'); await a.click('#mkInv');
+  await a.waitForFunction((old) => { const t = document.querySelector('#newInv .link'); return t && !t.innerText.includes(old); }, link);
+  const link2 = (await a.locator('#newInv .link').innerText()).split('\n').pop().trim();
+  await e.fill('#sbInv input', 'zzz'); await e.click('#sbInv button');
+  await e.waitForFunction(() => /통째로 붙여/.test(document.body.innerText));
+  await e.fill('#sbInv input', link2); await e.screenshot({ path: SH + '/02b-pending-paste.png' });
+  await e.click('#sbInv button');
+  await e.waitForSelector('#wsName:has-text("김테스트")', { timeout: 15000 });
+  log(true, '승인 대기 화면에 초대 링크 붙여 넣기 → 바로 가입 (김테스트)');
   await a.waitForTimeout(800); await a.screenshot({ path: SH + '/05-members-all.png', fullPage: true });
 
   // 4) 주간 스케줄·캘린더 (회원)
@@ -94,6 +108,12 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? '✓
   await k.goto(B + 'portal.html'); await k.waitForFunction(() => /다른 브라우저로/.test(document.body.innerText));
   await k.screenshot({ path: SH + '/08-kakao.png' });
   log(true, '카카오톡 안에서 열면 바깥 브라우저 안내');
+  // 카카오톡에서 초대 링크를 열면, 바깥 브라우저로 넘기는 주소에 초대 코드가 그대로 남아야 한다
+  const K2 = await ctx({ ...devices['Galaxy S9+'], userAgent: devices['Galaxy S9+'].userAgent + ' KAKAOTALK 10.4.5', permissions: ['clipboard-read', 'clipboard-write'] }, false); const k2 = await K2.newPage();
+  await k2.goto(B + 'portal.html?invite=TESTCODE_abcdefghijklmnop'); await k2.waitForFunction(() => /다른 브라우저로/.test(document.body.innerText));
+  await k2.click('#sbCopy'); await k2.waitForTimeout(300);
+  const copied = await k2.evaluate(() => navigator.clipboard.readText());
+  log(/[?&]invite=TESTCODE_abcdefghijklmnop/.test(copied), '카카오톡 → 바깥 브라우저 주소에 초대 코드 유지: ' + copied);
   await Bc.close();
   // 7) 비밀번호 방식(구글 로그인 꺼짐) 그대로 동작
   const P = await ctx({}, false); const pp = await P.newPage();

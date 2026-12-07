@@ -65,8 +65,17 @@
   const ua = navigator.userAgent;
   const appMode = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; // 홈 화면에 설치한 앱으로 연 경우
   const inApp = /KAKAOTALK|NAVER\(inapp|BAND\/|Line\/|Instagram|FBAN|FBAV|everytimeApp|DaumApps/i.test(ua);
+  // 바깥 브라우저로 넘길 주소: 초대 코드(또는 구글 로그인 켜기)를 다시 붙인다.
+  // (주소창에서 ?invite= 를 지웠기 때문에, 그대로 넘기면 바깥 브라우저에서 초대 링크가 사라져 "승인 대기"가 떴다)
+  function outUrl() {
+    const u = new URL(location.href);
+    const code = lsGet('sb_invite');
+    if (code) u.searchParams.set('invite', code);
+    else if (lsGet('sb_auth') === 'google') u.searchParams.set('login', 'google');
+    return u.href;
+  }
   function showInApp() {
-    const url = location.href;
+    const url = outUrl();
     const isKakao = /KAKAOTALK/i.test(ua), isAndroid = /Android/i.test(ua);
     const c = box();
     c.innerHTML = `${head}<h2>다른 브라우저로 열어 주세요</h2>
@@ -113,10 +122,21 @@
       <p>가입 신청을 보냈어요.<br>관리자가 승인하면 이 화면이 저절로 넘어가요.</p>
       <p style="font-size:13px">빨리 들어가야 하면 관리자에게<br><b>초대 링크</b>를 달라고 해 주세요.</p>
       <div class="err">${esc(err || '')}</div>
+      <form id="sbInv" autocomplete="off"><input name="link" placeholder="받은 초대 링크를 여기에 붙여 넣기">
+      <button class="primary">초대 링크로 들어가기</button></form>
       <button class="link" id="sbAdmin">관리자 비밀번호가 있어요</button>
       <div class="who">${esc(user.email || '')} · <button class="link" id="sbOut" style="display:inline;width:auto">다른 계정으로 로그인</button></div>`;
     c.querySelector('#sbOut').onclick = signOut;
     c.querySelector('#sbAdmin').onclick = () => showAdminJoin(user);
+    const f = c.querySelector('#sbInv');
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const v = f.link.value.trim(), m = v.match(/[?&]invite=([A-Za-z0-9_-]{20,40})/) || v.match(/^([A-Za-z0-9_-]{20,40})$/);
+      if (!m) return showPending(user, '초대 링크를 통째로 붙여 넣어 주세요.');
+      joining = true;
+      try { await useInvite(user, m[1]); location.reload(); }
+      catch (e) { joining = false; showPending(user, e.message || '초대 링크를 쓰지 못했어요.'); }
+    };
   }
   let joining = false; // 관리자 비밀번호로 들어가는 중 (틀렸을 때 화면이 잠깐 넘어가지 않게)
   function showAdminJoin(user, err, typed) {
