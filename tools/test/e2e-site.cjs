@@ -210,10 +210,10 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const after = (await projects()).find((x) => x.id === 'p1');
   log(after.period === dot(plus(-12)) + '-' + dot(plus(30)) && after.name === before.name && after.build === before.build && (await projects()).length === 4, `착공·준공 고치기 → 주간 스케줄 공사기간 "${after.period}" (다른 칸·다른 현장은 그대로)`);
   log((await a.locator('table.gt td.d[data-day]').last().getAttribute('data-day')) === plus(30) && (await a.locator('thead th.dp.jg').innerText()) === '준공', '표 날짜 범위가 새 착공~준공으로 바뀜');
-  // 일정 등록: 회사 캘린더에 현장 이름으로 한 건 (다시 눌러도 한 건)
+  // 일정 등록: 회사 캘린더에 현장 이름으로 오늘 하루(종일) 한 건 (다시 눌러도 한 건)
   await a.click('[data-calreg]'); await a.waitForSelector('.st-flash'); await new Promise((r) => setTimeout(r, 500));
-  const items1 = (await get(`spaces/${SPACE}/calendar/items`)) || {}, ci = items1['site-p1'];
-  log(!!ci && ci.title === '테스트 오피스' && ci.allDay === true && ci.start === new Date(`${plus(-12)}T00:00:00+09:00`).toISOString() && ci.end === new Date(`${plus(31)}T00:00:00+09:00`).toISOString() && ci.by === '김테스트', '일정 등록 → 회사 캘린더에 현장 이름·공사기간 한 건');
+  const items1 = (await get(`spaces/${SPACE}/calendar/items`)) || {}, ci = items1['site-p1-' + TODAY.replace(/-/g, '')];
+  log(!!ci && ci.title === '테스트 오피스' && ci.allDay === true && ci.start === new Date(`${TODAY}T00:00:00+09:00`).toISOString() && ci.end === new Date(`${plus(1)}T00:00:00+09:00`).toISOString() && ci.by === '김테스트', '일정 등록 → 회사 캘린더에 현장 이름으로 오늘 하루(종일) 한 건 (공사기간 전체 아님)');
   await a.click('[data-calreg]'); await new Promise((r) => setTimeout(r, 700));
   log(Object.keys((await get(`spaces/${SPACE}/calendar/items`)) || {}).filter((k) => k.startsWith('site-')).length === 1, '다시 눌러도 같은 일정 한 건 (중복 없음)');
   await a.goto(B + 'calendar.html'); await a.waitForFunction(() => /테스트 오피스/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
@@ -376,8 +376,14 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const did = decodeURIComponent(new URL(a.url()).hash.replace('#s=', ''));
   await a.click('[data-addfirst]'); await a.waitForFunction(() => document.querySelectorAll('tr[data-t]').length === 1); await a.keyboard.press('Enter'); await a.waitForTimeout(400);
   log(Object.keys((await get(`site/${did}/tasks`)) || {}).length === 1, '기간 없이 등록한 현장에 줄 추가');
+  // 기간 없는 현장도 오늘 하루 일정 등록 됨 → 현장 삭제하면 그 일정도 같이 지워짐 (예전 공사기간 한 건 포함, 다른 현장 일정은 그대로)
+  const dck = did.replace(/[.#$\[\]\/]/g, '_');
+  await put(`spaces/${SPACE}/calendar/items/site-${dck}`, { title: '지울 현장', start: '2026-01-01T00:00:00.000Z', allDay: true });
+  await a.click('[data-calreg]'); await a.waitForTimeout(700);
+  log(!!((await get(`spaces/${SPACE}/calendar/items`)) || {})[`site-${dck}-${TODAY.replace(/-/g, '')}`], '기간 없는 현장도 오늘 하루 일정 등록');
   globalThis.PROMPT = '지울 현장'; await a.click('[data-delsite]');
-  await a.waitForFunction(() => !/지울 현장/.test(document.querySelector('#side').textContent));
+  await a.waitForFunction(() => !/지울 현장/.test(document.querySelector('#side').textContent)); await a.waitForTimeout(700);
+  { const ks = Object.keys((await get(`spaces/${SPACE}/calendar/items`)) || {}); log(!ks.some((k) => k.startsWith(`site-${dck}`)) && ks.includes('site-p1-' + TODAY.replace(/-/g, '')), '현장 삭제 → 그 현장 캘린더 일정만 지워짐 (다른 현장 일정은 그대로)'); }
   log((await get(`site/${did}`)) === null && Object.keys((await get('site/p3/tasks')) || {}).length === 37 && Object.keys((await get('site/p1/tasks')) || {}).length > 10, '현장 삭제 → 그 현장과 공정만 지워짐 (다른 현장은 그대로)');
   // 휴대폰에도 등록 버튼
   log(await m.locator('#main [data-newsite]').isVisible(), '휴대폰: "현장 직접 등록" 버튼');
