@@ -60,8 +60,9 @@ const safeName = (s, fb) => String(s || '').replace(/[\u0000-\u001f\\/:*?"<>|]/g
 const qs = (v) => v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 const FOLDER = "mimeType='application/vnd.google-apps.folder'";
 // 사진을 여러 장 동시에 올리면 폴더를 서로 못 보고 둘 다 새로 만들어서 같은 이름 폴더가 두 개 생기던 문제를 막는다:
-// (1) 같은 폴더를 동시에 부르면 한 번만 만들고 결과를 같이 쓴다  (2) 만든 뒤 같은 이름이 둘 이상이면 먼저 만든 폴더를 쓰고 내가 만든 것은 지운다
-const folderPending = new Map();
+// 만든 뒤 같은 이름이 둘 이상이면 먼저 만든 폴더를 쓰고 내가 만든 것은 지운다.
+// (예전에는 "만드는 중" 약속(promise)을 다른 요청과 같이 썼는데, 그 요청이 먼저 끝나면 Cloudflare 가
+//  "This promise was created by a request that has since ended" 오류를 내며 사진 올리기가 계속 실패했다. 이제 요청끼리 약속을 나누지 않는다.)
 async function listNamed(env, name, parent) {
   const q = `name='${qs(name)}' and '${parent}' in parents and ${FOLDER} and trashed=false`;
   const r = await gfetch(env, '/drive/v3/files?' + new URLSearchParams({ q, orderBy: 'createdTime', pageSize: '10', fields: 'files(id,createdTime)' }));
@@ -81,13 +82,12 @@ async function makeFolder(env, name, parent) {
   }
   return id;
 }
-function ensureFolder(env, name, parent) {
+async function ensureFolder(env, name, parent) {
   const key = parent + '/' + name;
-  if (folders.has(key)) return Promise.resolve(folders.get(key));
-  if (folderPending.has(key)) return folderPending.get(key);
-  const pr = makeFolder(env, name, parent).then((id) => { folders.set(key, id); return id; }).finally(() => folderPending.delete(key));
-  folderPending.set(key, pr);
-  return pr;
+  if (folders.has(key)) return folders.get(key); // 폴더 번호(글자)만 기억 — 요청끼리 나눠도 안전
+  const id = await makeFolder(env, name, parent);
+  folders.set(key, id);
+  return id;
 }
 // 이미 생긴 중복 폴더 합치기: 같은 위치의 같은 이름 폴더가 여럿이면 먼저 만든 것에 내용을 옮기고(파일 번호는 그대로라 Band 글의 사진은 계속 보임) 나머지는 휴지통으로
 async function tidyFolders(env, root) {
