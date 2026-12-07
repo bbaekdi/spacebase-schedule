@@ -656,6 +656,8 @@
     showPhotoBox(editing);
     fW.text.classList.toggle('hidden', form);
     fW.title.classList.toggle('hidden', !(c === 'notice' || c === 'anon' || c === 'request'));
+    // 현장 사진 새 글: 내용칸에 '금일 작업종료' 를 미리 채움 (이미 쓴 글은 건드리지 않고, 다른 분류로 바꾸면 자동 문구만 지움)
+    if (!editing) { const v = fW.text.value.trim(); if (c === 'photo' && !v) fW.text.value = AUTO_END; else if (c !== 'photo' && v === AUTO_END) fW.text.value = ''; }
     fW.text.placeholder = c === 'anon' ? '익명으로 올릴 내용을 써 주세요' : c === 'project' ? '어떤 프로젝트인지 써 주세요' : c === 'as' ? 'A/S 내용을 써 주세요' : '내용을 써 주세요';
     // A/S: 현장을 고르면 발주처 담당자·연락처를 프로젝트에서 채움 (비어 있을 때만), 직접 입력 칸 보이기
     if ((c === 'as' || c === 'photo') && fW.site) fW.site.onchange = () => {
@@ -668,6 +670,7 @@
       if (fW.f_phone && !fW.f_phone.value && pf.phone) { const [pre, rest] = splitPhone(pf.phone); fW.f_phonePre.value = pre; fW.f_phone.value = rest; }
     };
   }
+  const AUTO_END = '금일 작업종료';
   function openWrite(p) {
     editing = p || null;
     $('#wTitle').textContent = p ? '글 수정' : '글쓰기';
