@@ -44,6 +44,7 @@
   };
   const authorName = (p) => (p.cat === 'anon' ? '익명' : p.name);
   let sched = { projects: [], groups: [] }; // 주간 스케줄(= Site 에 등록된 현장) 읽기만
+  let folderSort = 'at', photoPosts = [], photoRef = null, folderName = null, wantPhoto = false; // 현장 사진 폴더 보기
   let projects = {}, staff = [], site = null, sitePosts = [], siteRef = null, asOpenOnly = false;
   try { cat = sessionStorage.getItem('bd_cat') || ''; asOpenOnly = sessionStorage.getItem('bd_asopen') === '1'; } catch {}
 
@@ -259,7 +260,7 @@
   }
   $('#cats').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    cat = b.dataset.k; if (!site) try { sessionStorage.setItem('bd_cat', cat); } catch {}
+    cat = b.dataset.k; folderName = null; if (!site) try { sessionStorage.setItem('bd_cat', cat); } catch {}
     drawCats(); drawList();
   };
   let qt = 0;
@@ -280,8 +281,9 @@
 
   function drawList() {
     if (trash) return drawTrash();
+    if (!site && cat === 'photo' && !query && !folderName) return drawFolders();
     const q = query.toLowerCase();
-    const base = site ? sitePosts : posts;
+    const base = site ? sitePosts : folderName != null && cat === 'photo' ? photoPosts.filter((x) => (x.siteName || '') === folderName && !x.site) : posts;
     const shown = base.filter((p) => !p.deleted && (cat ? p.cat === cat : p.cat !== 'attend') && !(cat === 'as' && asOpenOnly && asStatus(p) === 'done')
       && (!q || ((p.title || '') + ' ' + (p.text || '') + ' ' + (p.name || '') + ' ' + (p.siteName || '') + ' ' + ((p.asState && p.asState.owner) || '')).toLowerCase().includes(q)));
     $('#msg').textContent = query ? `"${query}" 찾은 글 ${shown.length}개` + (!site && posts.length >= limit ? ' (최근 글에서 찾았어요. 아래 "이전 글 더 보기"를 누르면 더 찾아요)' : '') : '';
@@ -291,10 +293,70 @@
       $('#list').innerHTML = `<div class="bd-empty">${query ? '찾는 글이 없어요.' : cat === 'as' && asOpenOnly ? '안 끝난 A/S 가 없어요. 👍' : `${where} 아직 글이 없어요.<br>오른쪽 아래 <b>글쓰기</b>로 첫 글을 올려 보세요.`}</div>`;
       return;
     }
+    if (cat === 'photo' && !query && (site || folderName != null)) return drawAlbum(shown);
     $('#list').innerHTML = shown.map(card).join('');
     hydrate($('#list'));
   }
+  const ym = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월`; };
+  const dayLabel = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${'일월화수목금토'[d.getUTCDay()]})`; };
+  // 현장 폴더 안: 사진 / 문서 / 글 (밴드 사진첩처럼 모아보기)
+  let albTab = 'p', albPh = [];
+  function drawAlbum(shown) {
+    const ph = [], dc = [];
+    shown.forEach((p) => { phList(p).forEach((x) => ph.push({ x, p })); docList(p).forEach((x) => dc.push({ x, p })); });
+    albPh = ph.map((o) => o.x);
+    const tabs = [['p', `사진 ${ph.length}`], ['d', `문서 ${dc.length}`], ['t', `글 ${shown.length}`]];
+    let last = '', body = '';
+    const day = (t) => { const d = dayLabel(t), h = d !== last ? `<div class="bd-day">${d}</div>` : ''; last = d; return h; };
+    if (albTab === 'p') {
+      body = ph.length ? ph.map((o, i) => (i && o.p === ph[i - 1].p ? '' : (i ? '</div>' : '') + day(o.p.at) + '<div class="bd-agrid">') + `<button type="button" class="bd-phi" data-ai="${i}" aria-label="사진 크게 보기"><img data-ph="${esc(o.x.id)}" alt=""></button>`).join('') + '</div>' : '<div class="bd-empty">아직 올린 사진이 없어요.</div>';
+    } else if (albTab === 'd') {
+      body = dc.length ? dc.map((o) => day(o.p.at) + `<div class="bd-docrow"><button type="button" class="bd-doc" data-doc="${esc(o.x.id)}" data-n="${esc(o.x.n)}" title="눌러서 받기">📎 <span>${esc(o.x.n)}</span>${o.x.s ? `<small>${kbs(+o.x.s)}</small>` : ''}</button><small class="who">${esc(o.p.name || '')}</small></div>`).join('') : '<div class="bd-empty">올라온 문서(엑셀)가 없어요.</div>';
+    } else body = shown.map((p) => day(p.at) + card(p)).join('');
+    $('#list').innerHTML = (!site ? '<button type="button" class="bd-link bd-fback" data-fback>‹ 현장 폴더로</button>' : '')
+      + `<div class="bd-atabs">${tabs.map((t) => `<button type="button" data-at="${t[0]}" class="${t[0] === albTab ? 'on' : ''}">${t[1]}</button>`).join('')}</div>` + body;
+    hydrate($('#list'));
+  }
+  // 현장 사진 탭: 현장별 폴더 (사진 올리면 자동으로 그 현장 폴더에 모임)
+  function drawFolders() {
+    $('#msg').textContent = ''; $('#more').classList.add('hidden');
+    const g = new Map();
+    photoPosts.forEach((p) => {
+      if (p.deleted) return;
+      const k = p.site || 'n:' + (p.siteName || ''), o = g.get(k) || { id: p.site || '', name: p.siteName || '현장 미지정', n: 0, ph: 0, dc: 0, at: 0, thumb: '', tat: 0 };
+      o.n++; const L = phList(p); o.ph += L.length; o.dc += docList(p).length;
+      if (p.at > o.at) o.at = p.at;
+      if (L.length && p.at > o.tat) { o.tat = p.at; o.thumb = L[0].id; }
+      if (p.site && p.siteName) o.name = p.siteName;
+      g.set(k, o);
+    });
+    const arr = [...g.values()].sort((a, b) => (folderSort === 'name' ? a.name.localeCompare(b.name, 'ko') : b.at - a.at));
+    if (!arr.length) { $('#list').innerHTML = '<div class="bd-empty">아직 현장 사진 글이 없어요.<br>오른쪽 아래 <b>글쓰기</b>로 사진을 올리면 현장별 폴더가 만들어져요.</div>'; return; }
+    $('#list').innerHTML = `<div class="bd-fhead"><b>현장 앨범 ${arr.length}</b><span class="bd-fsort"><button type="button" data-fsort="at" class="${folderSort === 'at' ? 'on' : ''}">업데이트 순</button><button type="button" data-fsort="name" class="${folderSort === 'name' ? 'on' : ''}">이름 순</button></span></div><div class="bd-folders">${arr.map((o) => `<button type="button" class="bd-folder" data-fid="${esc(o.id)}" data-fname="${esc(o.id ? '' : o.name === '현장 미지정' ? '' : o.name)}">
+      <span class="fth">${o.thumb ? `<img data-ph="${esc(o.thumb)}" alt="">` : '<span class="fic">📁</span>'}</span>
+      <span class="fnm">${esc(o.name)}</span><span class="fmeta">${ym(o.at)} · ${o.ph}장${o.dc ? ` · 문서 ${o.dc}` : ''}</span></button>`).join('')}</div>`;
+    hydrate($('#list'));
+  }
+  function listenPhotos() {
+    if (photoRef) photoRef.off();
+    photoRef = db.ref('board/posts').orderByChild('cat').equalTo('photo');
+    photoRef.on('value', (s) => {
+      const out = []; s.forEach((c) => { out.push({ id: c.key, ...c.val() }); });
+      photoPosts = out.sort((a, b) => b.at - a.at);
+      if (!site && cat === 'photo') drawList();
+    });
+  }
   $('#list').onclick = (e) => {
+    const at = e.target.closest('[data-at]'); if (at) { albTab = at.dataset.at; drawList(); return; }
+    const ai = e.target.closest('[data-ai]'); if (ai) return openLB({ photos: albPh }, +ai.dataset.ai);
+    const so = e.target.closest('[data-fsort]'); if (so) { folderSort = so.dataset.fsort; drawFolders(); return; }
+    const fb = e.target.closest('[data-fback]'); if (fb) { folderName = null; drawList(); window.scrollTo(0, 0); return; }
+    const fo = e.target.closest('.bd-folder');
+    if (fo) {
+      if (fo.dataset.fid) { wantPhoto = true; albTab = 'p'; location.hash = '#site=' + encodeURIComponent(fo.dataset.fid); }
+      else { folderName = fo.dataset.fname || ''; albTab = 'p'; drawList(); window.scrollTo(0, 0); }
+      return;
+    }
     const tb = e.target.closest('[data-tr]'); if (tb) return trashAct(tb.dataset.tr, tb.closest('.bd-post').dataset.id);
     if (trash) return;
     if (e.target.closest('a')) return; // 현장 칩·현장 방 링크
@@ -357,7 +419,7 @@
     if (s !== site) {
       if (siteRef) { siteRef.off(); siteRef = null; }
       site = s || null; sitePosts = []; query = ''; $('#q').value = '';
-      if (site) { cat = ''; }
+      if (site) { cat = wantPhoto ? 'photo' : ''; wantPhoto = false; }
       else { try { cat = sessionStorage.getItem('bd_cat') || ''; } catch {} }
       document.body.classList.toggle('bd-insite', !!site);
       $('#siteHead').innerHTML = '';
@@ -1097,6 +1159,7 @@
     }).catch(() => {});
     ['projects', 'groups'].forEach((k) => db.ref('spaces/' + a.spaceKey + '/data/' + k).on('value', (s) => { sched[k] = window.SBSite ? SBSite.list(s.val()) : []; if (dW.open) refreshSiteSel(); if (site) drawSiteHead(); }));
     listenProjects();
+    listenPhotos();
     listen();
     route();
   });
