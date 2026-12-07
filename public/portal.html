@@ -77,6 +77,14 @@
   .bdnew .empty { color: var(--sub); padding: 8px 0; }
   .bd-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); }
   .bd-chip.anon { background: #2b2b28; color: #fff; } .bd-chip.photo { background: #e6f1fb; color: #1f5f9e; } .bd-chip.as { background: #fde8e8; color: #b42318; } .bd-chip.request { background: #e8f5ec; color: #1e7a3c; } .bd-chip.project { background: #e7f6ec; color: #1e7a3c; }
+  .regf { display: grid; gap: 10px; }
+  .regf label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var(--sub); }
+  .regf select, .regf textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 14px; font-weight: 400; padding: 8px 10px; }
+  .regf textarea { min-height: 84px; resize: vertical; line-height: 1.5; }
+  .regf .regday { font-weight: 400; }
+  .regbt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .regbt .regst { font-size: 12px; color: var(--sub); }
+  .regbt .regst.ok { color: #1e7a3c; font-weight: 700; }
   @media (max-width: 720px) { .apps, .apps.three, .apps.four, .grid { grid-template-columns: minmax(0, 1fr); } .app { padding: 16px; } }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -128,6 +136,14 @@
 
       <div class="grid">
         <div class="col">
+          <section class="card hidden" id="regCard">
+            <h2>오늘 공정 등록 <a class="more" id="regOpen" href="site.html">Site ›</a></h2>
+            <form id="regForm" class="regf">
+              <label>내 현장 <select name="site" id="regSite"></select></label>
+              <label><span>오늘 공정 내용 <span class="regday" id="regDay"></span></span><textarea name="note" id="regNote" maxlength="2000" rows="4" placeholder="예) 목공사 - 벽체 합판 보강"></textarea></label>
+              <div class="regbt"><button class="btn primary" type="submit" id="regBtn">일정 등록</button><span class="regst" id="regSt"></span></div>
+            </form>
+          </section>
           <section class="card">
             <h2>오늘 일정 <a class="more" id="bandAdd" href="calendar.html#add">＋ 일정 추가</a><a class="more" href="calendar.html" id="calOpen">전체 ›</a></h2>
             <ul class="events" id="todayList"><li class="empty">불러오는 중…</li></ul>
@@ -196,9 +212,62 @@ function loadSites(db, auth) {
       box.innerHTML = (L.active.length ? `<div class="daygroup">진행 현장</div><ul class="sitelist">${L.active.map(row).join('')}</ul>` : '<div class="empty">지금 공사기간인 현장이 없어요.</div>')
         + (L.undated.length ? `<div class="daygroup">준비 · 기간 미정</div><ul class="sitelist">${L.undated.slice(0, 5).map(row).join('')}</ul>` : '');
     };
-    ['projects', 'groups', 'members'].forEach((k) => base.child(k).on('value', (s) => { sched[k] = S.list(s.val()); got.add(k); draw(); }));
-    db.ref('site').on('value', (s) => { siteData = s.val() || {}; got.add('site'); draw(); }, () => { document.getElementById('siteList').innerHTML = '<div class="empty">현장 목록을 불러오지 못했어요.</div>'; });
+    const reg = regCard(db, auth);
+    ['projects', 'groups', 'members'].forEach((k) => base.child(k).on('value', (s) => { sched[k] = S.list(s.val()); got.add(k); draw(); if (got.size === 4) reg(sched, siteData); }));
+    db.ref('site').on('value', (s) => { siteData = s.val() || {}; got.add('site'); draw(); if (got.size === 4) reg(sched, siteData); }, () => { document.getElementById('siteList').innerHTML = '<div class="empty">현장 목록을 불러오지 못했어요.</div>'; });
   }
+}
+</script>
+<script>
+// 오늘 공정 등록 (Site "일정 등록"과 같은 일): 내가 소장인 현장(진행 현장 + 직접 등록 현장)만, 없으면 카드를 숨김.
+// 회사 캘린더에 현장 이름으로 오늘 하루(종일) 한 건 + 공정 내용(메모). 같은 날 다시 등록하면 내용만 고침.
+function regCard(db, auth) {
+  const S = window.SBSite, esc = WS.esc, card = document.getElementById('regCard'), f = document.getElementById('regForm');
+  const sel = document.getElementById('regSite'), note = document.getElementById('regNote'), st = document.getElementById('regSt'), btn = document.getElementById('regBtn');
+  let mine = [], tasksBy = {}, typed = false, busy = false, seq = 0;
+  const day = S.today();
+  document.getElementById('regDay').textContent = `· ${S.md(day)}`;
+  const cur = () => mine.find((s) => s.id === sel.value);
+  // 고른 현장: 오늘 이미 등록했으면 그 내용, 아니면 공정표의 오늘 공정으로 글칸 채우기 (직접 쓰는 중이면 그대로 둠)
+  async function fill() {
+    const s = cur(); if (!s) return;
+    document.getElementById('regOpen').href = 'site.html#s=' + encodeURIComponent(s.id);
+    const my = ++seq;
+    const ex = await db.ref(S.calKey(auth.spaceKey, s.id, day)).once('value').then((x) => x.val()).catch(() => null);
+    if (my !== seq) return;
+    if (!typed) note.value = ex ? (ex.description || '') : S.dayNote(tasksBy[s.id]);
+    st.className = 'regst' + (ex ? ' ok' : '');
+    st.textContent = ex ? '✓ 오늘 등록됨 · 다시 누르면 내용만 바뀌어요' : '회사 캘린더 오늘 칸에 올라가요';
+    btn.textContent = ex ? '내용 고치기' : '일정 등록';
+  }
+  note.addEventListener('input', () => { typed = true; });
+  sel.addEventListener('change', () => { typed = false; fill(); });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const s = cur(); if (!s || busy) return;
+    busy = true; btn.disabled = true;
+    try {
+      const r = await S.registerCal(db, auth.spaceKey, s, note.value, auth.name, day);
+      typed = false; await fill();
+      st.className = 'regst ok';
+      st.textContent = r === 'new' ? `✓ "${s.name}" 오늘 일정을 등록했어요` : r === 'updated' ? '✓ 공정 내용을 고쳤어요' : '✓ 이미 같은 내용으로 등록돼 있어요';
+    } catch (err) { alert('저장하지 못했어요: ' + err.message); }
+    busy = false; btn.disabled = false;
+  });
+  return (sched, siteData) => {
+    const L = S.sites(sched, S.today(), siteData);
+    tasksBy = Object.fromEntries(Object.entries(siteData || {}).map(([id, v]) => [id, (v && v.tasks) || {}]));
+    const next = [...L.active, ...L.manual].filter((s) => S.isManager(s, sched.members, auth.name));
+    const keep = sel.value, same = next.map((s) => s.id + s.name).join() === mine.map((s) => s.id + s.name).join();
+    mine = next;
+    card.classList.toggle('hidden', !mine.length);
+    if (!mine.length || same) return;
+    sel.innerHTML = mine.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.manual ? ' (수주 전)' : ''}</option>`).join('');
+    sel.disabled = mine.length < 2;
+    if (mine.some((s) => s.id === keep)) sel.value = keep;
+    if (sel.value !== keep) typed = false;
+    fill();
+  };
 }
 </script>
 <script>

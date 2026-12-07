@@ -443,3 +443,7 @@ html.gp-cap body { overflow: hidden; }
 }
 @media print { .st-new, .st-newm, .st-newf { display: none !important; } }
 .st-attend .st-mbtns .btn { white-space: nowrap; }
+/* 일정 등록 글칸 (오늘 공정 내용) */
+.st-calf { align-items: flex-end; }
+.st-calf .st-calnote { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 12px; }
+.st-calf textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 13px; font-weight: 400; background: #fff; line-height: 1.5; }

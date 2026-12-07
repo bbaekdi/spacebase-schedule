@@ -418,7 +418,7 @@
     dlg.querySelector('#evBody').innerHTML = `<div class="meta">${when}</div>
       <div class="meta"><span class="dot ${srcCls(e)}"></span> ${src}</div>
       ${e.location ? `<div>📍 ${esc(e.location)}</div>` : ''}
-      ${e.description ? `<div>${esc(e.description)}</div>` : ''}`;
+      ${e.description ? `<div style="white-space:pre-wrap">${esc(e.description)}</div>` : ''}`;
     const foot = dlg.querySelector('#evFoot');
     foot.innerHTML = '';
     if (e.source === 'google' && /^https:\/\//.test(e.url || '')) { const a = document.createElement('a'); a.className = 'btn'; a.href = e.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '구글 캘린더에서 보기'; foot.append(a); }

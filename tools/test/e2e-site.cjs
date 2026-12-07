@@ -211,11 +211,17 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   log(after.period === dot(plus(-12)) + '-' + dot(plus(30)) && after.name === before.name && after.build === before.build && (await projects()).length === 4, `착공·준공 고치기 → 주간 스케줄 공사기간 "${after.period}" (다른 칸·다른 현장은 그대로)`);
   log((await a.locator('table.gt td.d[data-day]').last().getAttribute('data-day')) === plus(30) && (await a.locator('thead th.dp.jg').innerText()) === '준공', '표 날짜 범위가 새 착공~준공으로 바뀜');
   // 일정 등록: 회사 캘린더에 현장 이름으로 오늘 하루(종일) 한 건 (다시 눌러도 한 건)
-  await a.click('[data-calreg]'); await a.waitForSelector('.st-flash'); await new Promise((r) => setTimeout(r, 500));
+  await a.click('[data-calreg]'); await a.waitForSelector('.st-calf textarea');
+  const pre = await a.inputValue('.st-calf textarea');
+  log(pre.split('\n').length >= 1 && /^[^\n]+ - [^\n]+/.test(pre), `일정 등록 글칸이 열리고 오늘 공정으로 미리 채워짐 (${pre.split('\n').length}줄)`);
+  if (SH) await a.locator('.st-head').screenshot({ path: SH + '/site-calform.png' });
+  await a.fill('.st-calf textarea', '목공사 - 벽체 합판 보강\n전기 배선'); await a.click('.st-calf button[type=submit]');
+  await a.waitForSelector('.st-flash'); await new Promise((r) => setTimeout(r, 500));
   const items1 = (await get(`spaces/${SPACE}/calendar/items`)) || {}, ci = items1['site-p1-' + TODAY.replace(/-/g, '')];
-  log(!!ci && ci.title === '테스트 오피스' && ci.allDay === true && ci.start === new Date(`${TODAY}T00:00:00+09:00`).toISOString() && ci.end === new Date(`${plus(1)}T00:00:00+09:00`).toISOString() && ci.by === '김테스트', '일정 등록 → 회사 캘린더에 현장 이름으로 오늘 하루(종일) 한 건 (공사기간 전체 아님)');
-  await a.click('[data-calreg]'); await new Promise((r) => setTimeout(r, 700));
-  log(Object.keys((await get(`spaces/${SPACE}/calendar/items`)) || {}).filter((k) => k.startsWith('site-')).length === 1, '다시 눌러도 같은 일정 한 건 (중복 없음)');
+  log(!!ci && ci.title === '테스트 오피스' && ci.allDay === true && ci.start === new Date(`${TODAY}T00:00:00+09:00`).toISOString() && ci.end === new Date(`${plus(1)}T00:00:00+09:00`).toISOString() && ci.by === '김테스트' && ci.description === '목공사 - 벽체 합판 보강\n전기 배선', '일정 등록 → 회사 캘린더에 현장 이름으로 오늘 하루(종일) 한 건 + 공정 내용 메모');
+  log((await a.locator('.st-calf').count()) === 0, '등록하면 글칸이 닫힘');
+  await a.click('[data-calreg]'); await a.fill('.st-calf textarea', '도장공사 - 퍼티'); await a.click('.st-calf button[type=submit]'); await new Promise((r) => setTimeout(r, 700));
+  { const its = (await get(`spaces/${SPACE}/calendar/items`)) || {}; log(Object.keys(its).filter((k) => k.startsWith('site-')).length === 1 && its['site-p1-' + TODAY.replace(/-/g, '')].description === '도장공사 - 퍼티' && its['site-p1-' + TODAY.replace(/-/g, '')].start === ci.start, '같은 날 다시 등록 → 같은 일정 한 건, 공정 내용만 바뀜 (중복 없음)'); }
   await a.goto(B + 'calendar.html'); await a.waitForFunction(() => /테스트 오피스/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
   log(/테스트 오피스/.test(await a.locator('body').innerText()), 'Calendar 화면에 현장 일정이 보임');
   await a.goto(B + 'site.html'); await a.waitForSelector('.gt');
@@ -299,6 +305,25 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await a.goto(B + 'portal.html'); await a.waitForSelector('.grid'); await a.waitForTimeout(1500);
   log((await a.locator('#mySiteCard, #mySites').count()) === 0 && !/오늘 내 현장/.test(await a.locator('body').innerText()), '홈에 "오늘 내 현장" 카드가 없음');
   await a.screenshot({ path: SH + '/s2-home.png' });
+  // 홈 "오늘 공정 등록" 카드: 내가 소장인 현장만, 오늘 등록한 내용이 채워져 있고 다시 등록하면 내용만 바뀜
+  await a.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
+  const regOpts = await a.locator('#regSite option').allInnerTexts();
+  log(await a.locator('#regCard').isVisible() && regOpts.join() === '테스트 오피스', `홈: 소장(김테스트)에게 "오늘 공정 등록" 카드, 내가 소장인 진행 현장만 (${regOpts.join(', ')})`);
+  await a.waitForFunction(() => document.getElementById('regNote').value === '도장공사 - 퍼티', null, { timeout: 5000 }).catch(() => {});
+  log((await a.inputValue('#regNote')) === '도장공사 - 퍼티' && (await a.locator('#regBtn').innerText()) === '내용 고치기' && /오늘 등록됨/.test(await a.locator('#regSt').innerText()), '홈: 오늘 이미 등록한 내용이 글칸에 보이고 버튼은 "내용 고치기"');
+  await a.fill('#regNote', '수장공사 - 바닥 마감\n준공 청소'); await a.click('#regBtn'); await a.waitForTimeout(800);
+  { const its = (await get(`spaces/${SPACE}/calendar/items`)) || {}; const it = its['site-p1-' + TODAY.replace(/-/g, '')]; log(Object.keys(its).filter((k) => k.startsWith('site-p1')).length === 1 && it.description === '수장공사 - 바닥 마감\n준공 청소' && it.title === '테스트 오피스', '홈에서 등록 → 같은 일정 한 건, 공정 내용이 바뀜'); }
+  await put(`spaces/${SPACE}/calendar/items/site-p1-${TODAY.replace(/-/g, '')}`, null); await a.reload(); await a.waitForSelector('#regCard:not(.hidden)');
+  await a.waitForFunction(() => document.getElementById('regBtn').textContent === '일정 등록' && document.getElementById('regNote').value.length > 0, null, { timeout: 5000 }).catch(() => {});
+  log(/ - /.test(await a.inputValue('#regNote')) && (await a.locator('#regBtn').innerText()) === '일정 등록', '홈: 아직 등록 안 했으면 공정표의 오늘 공정으로 미리 채움');
+  if (SH) await a.locator('#regCard').screenshot({ path: SH + '/home-regcard.png' });
+  await a.fill('#regNote', '목공사 - 벽체 합판 보강'); await a.click('#regBtn'); await a.waitForTimeout(800);
+  { const it = ((await get(`spaces/${SPACE}/calendar/items`)) || {})['site-p1-' + TODAY.replace(/-/g, '')]; log(!!it && it.allDay && it.by === '김테스트' && it.description === '목공사 - 벽체 합판 보강' && it.start === new Date(`${TODAY}T00:00:00+09:00`).toISOString(), '홈에서 새로 등록 → 오늘 하루 종일 + 공정 내용'); }
+  await a.goto(B + 'calendar.html'); await a.waitForFunction(() => /테스트 오피스/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
+  await a.locator('text=테스트 오피스').first().click().catch(() => {}); await a.waitForTimeout(500);
+  log(/목공사 - 벽체 합판 보강/.test(await a.locator('body').innerText()), 'Calendar: 현장 일정을 누르면 공정 내용이 보임');
+  if (SH) await a.screenshot({ path: SH + '/cal-note.png' });
+  await a.keyboard.press('Escape');
   // 관리자 (소장 아님): 일정 등록 버튼 보임
   const { p: c } = await user('c@test.com', '박관리', true);
   await c.waitForSelector('.st-head h1');
@@ -319,7 +344,10 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const { p: e3 } = await user('e3@test.com', '한관리', false);
   await e3.waitForSelector('.st-head h1'); await e3.waitForTimeout(400);
   log((await e3.locator('[data-std]').count()) === 0 && (await e3.locator('[data-clearall]').count()) === 0 && (await e3.locator('[data-ins]').count()) === 0 && (await e3.locator('.st-seg.drag').count()) === 0 && (await e3.locator('[data-print]').count()) === 1, '관리부(다른 팀): 보기·인쇄만');
-  await shotGt(e3, 's-team-view.png'); await e3.close();
+  await shotGt(e3, 's-team-view.png');
+  await e3.goto(B + 'portal.html'); await e3.waitForSelector('.grid'); await e3.waitForTimeout(2000);
+  log(!(await e3.locator('#regCard').isVisible()), '홈: 소장 현장이 없는 사람은 "오늘 공정 등록" 카드 안 보임');
+  await e3.close();
   // 휴대폰
   const { p: m } = await user('a@test.com', '김테스트', false, { ...devices['iPhone 13'] });
   await m.waitForSelector('.st-head h1'); await m.waitForTimeout(500);
@@ -328,6 +356,10 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   log(!(await m.locator('.gt-card [data-std], .gt-card [data-print]').first().isVisible().catch(() => false)), '휴대폰: 공정표 카드의 버튼도 숨김');
   log((await m.locator('.st-wk').count()) === 3 && (await m.locator('.st-seg.drag').count()) === 0 && (await m.locator('.st-seg').count()) > 0, '휴대폰: 3주 캘린더는 보기만');
   await m.screenshot({ path: SH + '/s3-mobile.png', fullPage: true });
+  await m.goto(B + 'portal.html'); await m.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
+  { const bx = await m.locator('#regCard').boundingBox(); const vw = m.viewportSize().width; log(!!bx && bx.x >= 0 && bx.x + bx.width <= vw + 1 && (await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)), '휴대폰 홈: "오늘 공정 등록" 카드가 화면 폭 안에 들어감 (가로 밀림 없음)'); }
+  if (SH) { await m.locator('#regCard').scrollIntoViewIfNeeded(); await m.screenshot({ path: SH + '/home-mobile.png' }); }
+  await m.goto(B + 'site.html'); await m.waitForSelector('.st-head h1');
   // 현장 공정 전체 삭제 (+ Ctrl+Z 로 한 번에 복구)
   await a.goto(B + 'site.html'); await a.waitForSelector('.gt');
   const nBefore = await a.locator('tr[data-t]').count(), keysBefore = Object.keys((await get('site/p1/tasks')) || {}).length;
@@ -379,7 +411,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // 기간 없는 현장도 오늘 하루 일정 등록 됨 → 현장 삭제하면 그 일정도 같이 지워짐 (예전 공사기간 한 건 포함, 다른 현장 일정은 그대로)
   const dck = did.replace(/[.#$\[\]\/]/g, '_');
   await put(`spaces/${SPACE}/calendar/items/site-${dck}`, { title: '지울 현장', start: '2026-01-01T00:00:00.000Z', allDay: true });
-  await a.click('[data-calreg]'); await a.waitForTimeout(700);
+  await a.click('[data-calreg]'); await a.click('.st-calf button[type=submit]'); await a.waitForTimeout(700);
   log(!!((await get(`spaces/${SPACE}/calendar/items`)) || {})[`site-${dck}-${TODAY.replace(/-/g, '')}`], '기간 없는 현장도 오늘 하루 일정 등록');
   globalThis.PROMPT = '지울 현장'; await a.click('[data-delsite]');
   await a.waitForFunction(() => !/지울 현장/.test(document.querySelector('#side').textContent)); await a.waitForTimeout(700);

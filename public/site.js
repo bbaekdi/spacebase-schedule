@@ -14,7 +14,7 @@
   const H = () => window.SB_HOLIDAYS || {};
   const sundayOf = (d) => S.addDays(d, -S.parse(d).getDay());
   let me = null, db = null, base = null, sched = { projects: [], groups: [], members: [], mteams: [] }, siteData = {}, cur = null, projKeys = {};
-  let stdOpen = false, perOpen = false, newOpen = false, moveOpen = false, scrolledFor = null, focusSel = null, rowDrag = null;
+  let stdOpen = false, perOpen = false, calOpen = false, newOpen = false, moveOpen = false, scrolledFor = null, focusSel = null, rowDrag = null;
   const home = () => S.addDays(sundayOf(S.today()), -7); // 지난주 일요일부터 3주
   let weekBase = home();
   const canDrag = () => matchMedia('(pointer: fine)').matches && innerWidth > 900;
@@ -23,7 +23,7 @@
   const isLive = (id) => !!(preview && preview.tasks[id]);
 
   // 공정표 고치기: 관리자 + 공무팀·시공팀(구성원 표의 팀) + 그 현장 소장 + 직접 등록 현장 만든 사람. 나머지는 보기만
-  const canEdit = (site) => !!me && (me.admin || S.isSiteTeam(sched.members, sched.mteams, me.name) || S.isManager(site, sched.members, me.name) || (site.manual && site.uid === me.uid));
+  const canEdit = (site) => S.canEditSite(site, sched.members, sched.mteams, me);
   // 직접 등록 현장의 정보 고치기·삭제·옮기기: 만든 사람 + 관리자 (규칙도 같음)
   const canManage = (site) => !!me && !!site && site.manual && (me.admin || site.uid === me.uid);
   const canCreate = () => !!me;
@@ -75,9 +75,10 @@
           <div class="st-per"><span class="pd"><small>착공</small><b>${bigDate(s.st)}</b></span><span class="pa">→</span><span class="pd"><small>준공</small><b>${bigDate(s.en)}</b></span>${!s.st && !s.en ? `<span class="pt">공사기간: ${esc(s.period || '미정')}</span>` : ''}${(s.manual ? canManage(s) : canEdit(s)) ? '<button type="button" class="btn st-peredit" data-per>수정</button>' : ''}</div>
           <div class="sub">소장: ${mg.length ? mg.map((m) => esc((m.name + ' ' + m.rank).trim())).join(', ') : s.manual ? '아직 안 정했어요' : '주간 스케줄 "시공 담당"이 비어 있어요'}</div>
           ${perOpen && (s.manual ? canManage(s) : canEdit(s)) ? (s.manual ? infoForm(s) : perForm(s)) : ''}
-          ${moveOpen && canManage(s) ? moveForm(s) : ''}</div>
+          ${moveOpen && canManage(s) ? moveForm(s) : ''}
+          ${calOpen && canEdit(s) ? calForm(s) : ''}</div>
         <div class="st-attend"><span class="st-badge ${state[0]}">${state[1]}</span>
-          ${canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 오늘 하루(종일) 일정을 올려요">일정 등록</button>' : ''}
+          ${canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 오늘 하루(종일) 일정과 오늘 공정 내용을 올려요">일정 등록</button>' : ''}
           ${canManage(s) ? '<span class="st-mbtns"><button class="btn" type="button" data-movesite title="수주되어 주간 스케줄에 현장이 생기면, 이 공정표를 그 현장으로 옮겨요">주간 스케줄로 옮기기</button><button class="btn danger" type="button" data-delsite title="이 현장과 공정표를 모두 지워요">현장 삭제</button></span>' : ''}</div>
       </div>
       <div class="st-stats">
@@ -238,6 +239,13 @@
       <button class="btn primary" type="submit">옮기기</button><button class="btn" type="button" data-moveclose>취소</button>
       <span class="st-ro">공정표가 고른 현장으로 옮겨지고, 이 직접 등록 현장은 목록에서 없어져요. 주간 스케줄에 현장이 아직 없으면 먼저 넣어 주세요.</span></form>`;
   }
+  // 일정 등록 글칸: 오늘 공정 내용 (공정표에 오늘 잡힌 공정으로 미리 채움, 고쳐 쓸 수 있음)
+  function calForm(s) {
+    const note = S.dayNote(tasksOf(s.id));
+    return `<form class="gt-per st-calf"><label class="st-calnote">오늘(${S.md(S.today())}) 공정 내용<textarea name="note" maxlength="2000" rows="3" placeholder="예) 목공사 - 벽체 합판 보강">${esc(note)}</textarea></label>
+      <button class="btn primary" type="submit">캘린더에 등록</button><button class="btn" type="button" data-calclose>취소</button>
+      <span class="st-ro">회사 캘린더 오늘 칸에 "${esc(s.name)}" 종일 일정으로 올라가고, 누르면 이 내용이 보여요. 같은 날 다시 등록하면 내용만 바뀌어요.</span></form>`;
+  }
   function perForm(s) {
     return `<form class="gt-per"><label>착공일 <input type="date" name="st" value="${esc(s.st || '')}" required></label><label>준공일 <input type="date" name="en" value="${esc(s.en || '')}"></label>
       <button class="btn primary" type="submit">저장</button><button class="btn" type="button" data-perclose>취소</button>
@@ -384,8 +392,8 @@
   // ---------- 현장 직접 등록 · 고치기 · 삭제 · 옮기기 (수주 전 현장) ----------
   const iRef = (id) => db.ref('site/' + id + '/info');
   const calItems = () => 'spaces/' + me.spaceKey + '/calendar/items';
-  const calId = (id) => 'site-' + String(id).replace(/[.#$\[\]\/]/g, '_');
-  const calKey = (id, day) => calItems() + '/' + calId(id) + (day ? '-' + day.replace(/-/g, '') : '');
+  const calId = S.calId;
+  const calKey = (id, day) => S.calKey(me.spaceKey, id, day);
   // 이 현장의 캘린더 일정 모두 지우기 (예전 공사기간 한 건 + 날짜별 하루 일정들)
   function removeCal(id) {
     db.ref(calKey(id)).remove().catch(() => {});
@@ -445,15 +453,13 @@
       location.hash = 's=' + encodeURIComponent(tg.id);
     }).catch(fail);
   }
-  // 일정 등록: 회사 캘린더(직접 추가한 일정, 모두에게 공유)에 현장 이름으로 오늘 하루(종일) 한 건. 날마다 따로 쌓이고, 같은 날 다시 누르면 알려만 줌
-  async function registerCal() {
+  // 일정 등록: 회사 캘린더(직접 추가한 일정, 모두에게 공유)에 현장 이름으로 오늘 하루(종일) 한 건 + 오늘 공정 내용(메모). 같은 날 다시 등록하면 내용만 고침
+  async function registerCal(note) {
     const s = cur, day = S.today();
-    const ref = db.ref(calKey(s.id, day));
     try {
-      const ex = (await ref.once('value')).val();
-      if (ex) return flash(`오늘(${S.md(day)}) "${s.name}" 일정은 이미 캘린더에 있어요.`);
-      await ref.set({ title: s.name.slice(0, 100), start: new Date(day + 'T00:00:00+09:00').toISOString(), end: new Date(S.addDays(day, 1) + 'T00:00:00+09:00').toISOString(), allDay: true, description: '현장 일정 (Site 에서 등록)', location: '', by: me.name, updatedAt: new Date().toISOString() });
-      flash(`캘린더에 오늘(${S.md(day)}) "${s.name}" 일정을 등록했어요.`);
+      const r = await S.registerCal(db, me.spaceKey, s, note, me.name, day);
+      calOpen = false; drawMain();
+      flash(r === 'new' ? `캘린더에 오늘(${S.md(day)}) "${s.name}" 일정을 등록했어요.` : r === 'updated' ? `오늘(${S.md(day)}) "${s.name}" 일정의 공정 내용을 고쳤어요.` : `오늘(${S.md(day)}) "${s.name}" 일정은 이미 같은 내용으로 캘린더에 있어요.`);
     } catch (e) { fail(e); }
   }
   // 줄 넣기(＋): 고른 줄 아래에 같은 공종의 새 줄 ("새 공정") — 만들자마자 이름 칸에 커서
@@ -529,7 +535,8 @@
     }
     if (!cur || !canEdit(cur)) return;
     const tasks = tasksOf(cur.id);
-    if (e.target.closest('[data-calreg]')) return registerCal();
+    if (e.target.closest('[data-calreg]')) { calOpen = !calOpen; return drawMain(); }
+    if (e.target.closest('[data-calclose]')) { calOpen = false; return drawMain(); }
     if (e.target.closest('[data-per]')) { perOpen = !perOpen; return drawMain(); }
     if (e.target.closest('[data-perclose]')) { perOpen = false; return drawMain(); }
     if (e.target.closest('[data-clearall]')) return clearAll();
@@ -554,6 +561,8 @@
     if (inf) { e.preventDefault(); if (canManage(cur)) saveInfo(inf); return; }
     const mf = e.target.closest('.st-movef');
     if (mf) { e.preventDefault(); if (canManage(cur) && mf.to.value) moveSite(mf.to.value); return; }
+    const cf = e.target.closest('.st-calf');
+    if (cf) { e.preventDefault(); if (cur && canEdit(cur)) registerCal(cf.note.value); return; }
     const per = e.target.closest('.gt-per');
     if (per) { e.preventDefault(); if (cur && canEdit(cur)) savePeriod(per.st.value, per.en.value); return; }
     const std = e.target.closest('.gt-std');
@@ -669,7 +678,7 @@
     const prev = cur && cur.id;
     cur = L.all.find((s) => s.id === id) || (id ? null : L.active[0] || L.undated[0] || null);
     if (id) newOpen = false;
-    if ((cur && cur.id) !== prev) { stdOpen = false; perOpen = false; moveOpen = false; undoStack = []; redoStack = []; fresh = null; }
+    if ((cur && cur.id) !== prev) { stdOpen = false; perOpen = false; calOpen = false; moveOpen = false; undoStack = []; redoStack = []; fresh = null; }
     drawSide(); drawMain();
   }
   window.addEventListener('hashchange', route);
@@ -677,7 +686,7 @@
   let pending = false;
   function redraw(full) {
     const ae = document.activeElement;
-    if (drag || rowDrag || (ae && ae.matches('.gt-card input[type=text], .gt-card input[type=date], .gt-per input, .st-newf input') && ae.value !== ae.defaultValue)) { pending = true; return; }
+    if (drag || rowDrag || (ae && ae.matches('.gt-card input[type=text], .gt-card input[type=date], .gt-per input, .gt-per textarea, .st-newf input') && ae.value !== ae.defaultValue)) { pending = true; return; }
     pending = false;
     if (cur) cur = lists().all.find((s) => s.id === cur.id) || cur;
     full ? route() : (drawSide(), drawMain());

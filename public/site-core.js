@@ -153,5 +153,25 @@
 
   // 수정할 수 있는 사람: 그 현장 소장님 + 관리자
   const canAttend = (site, members, me) => !!me && (me.admin || isManager(site, members, me.name));
-  window.SBSite = { today, addDays, diffDays, parse, ymdOf, yy, md, periodRange, sites, managers, isManager, teamOf, isSiteTeam, canAttend, activeOn, daysOf, taskList, progress, todayTasks, nextTask, STD_TASKS, stdDates, list, norm };
+  // 공정표를 고칠 수 있는 사람 = 일정 등록도 할 수 있는 사람: 관리자 + 공무팀·시공팀 + 그 현장 소장 + 직접 등록 현장을 만든 사람
+  const canEditSite = (site, members, mteams, me) => !!me && !!site && (!!me.admin || isSiteTeam(members, mteams, me.name) || isManager(site, members, me.name) || (!!site.manual && site.uid === me.uid));
+  // 오늘 공정 글 (공정표에 그날 잡힌 공정 → "공종 - 공정" 한 줄씩). 일정 등록 글칸을 미리 채울 때 씀
+  const dayNote = (tasks, day = today()) => todayTasks(tasks, day).map((t) => (t.cat ? t.cat + ' - ' : '') + String(t.name || '').trim()).filter((x) => x.trim()).join('\n');
+  // 회사 캘린더 일정 키: site-<현장id>-<YYYYMMDD> (현장 이름으로 그날 하루 종일 한 건)
+  const calId = (id) => 'site-' + String(id).replace(/[.#$\[\]\/]/g, '_');
+  const calKey = (spaceKey, id, day) => 'spaces/' + spaceKey + '/calendar/items/' + calId(id) + (day ? '-' + day.replace(/-/g, '') : '');
+  // 일정 등록: 처음이면 새 일정, 같은 날 이미 있으면 공정 내용(메모)만 고침. 결과 'new' | 'updated' | 'same'
+  async function registerCal(db, spaceKey, site, note, who, day = today()) {
+    const ref = db.ref(calKey(spaceKey, site.id, day));
+    const desc = String(note || '').trim().slice(0, 2000);
+    const ex = (await ref.once('value')).val();
+    if (ex) {
+      if ((ex.description || '') === desc) return 'same';
+      await ref.update({ description: desc, by: who, updatedAt: new Date().toISOString() });
+      return 'updated';
+    }
+    await ref.set({ title: String(site.name).slice(0, 100), start: new Date(day + 'T00:00:00+09:00').toISOString(), end: new Date(addDays(day, 1) + 'T00:00:00+09:00').toISOString(), allDay: true, description: desc, location: '', by: who, updatedAt: new Date().toISOString() });
+    return 'new';
+  }
+  window.SBSite = { today, addDays, diffDays, parse, ymdOf, yy, md, periodRange, sites, managers, isManager, teamOf, isSiteTeam, canEditSite, dayNote, calId, calKey, registerCal, canAttend, activeOn, daysOf, taskList, progress, todayTasks, nextTask, STD_TASKS, stdDates, list, norm };
 })();
