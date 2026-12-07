@@ -4,7 +4,7 @@
 // 캘린더(공정표 위, 지난주·이번 주·다음 주): 막대는 "공종 며칠" 만(그 공종 공정이 하나라도 있는 날). 이번 주만 색을 채우고 지난주·다음 주는 속이 빈 점선.
 //   PC 에서 막대를 끌면 그 공종의 모든 공정이 같이 옮겨짐. 넣기·늘리기·지우기·그날 쉬기는 공정표에서만 (같은 기능은 한 가지 방법).
 // 표: PC 빈 칸 끌기 = 일정 넣기(일정 없는 공정), 회색 칸 끌기 = 옮기기, 끝 손잡이 = 늘리기·줄이기, 이름 옆 ✕ = 지우기, 칸 누르기 = 그날 켜고 끄기. 휴대폰은 칸 누르기.
-// 착공·준공 고치기 = 주간 스케줄 공사기간(period 글자)도 같이 바뀜. 일정 등록 = 회사 캘린더(calendar/items/site-<현장id>)에 현장 이름으로 한 건.
+// 착공·준공 고치기 = 주간 스케줄 공사기간(period 글자)도 같이 바뀜. 일정 등록 = 회사 캘린더(calendar/items/site-<현장id>-<YYYYMMDD>)에 현장 이름으로 오늘 하루(종일) 한 건.
 // 현장 직접 등록(수주 전): site/m-<번호>/info {name, st, en, boss, uid, by, at} — 주간 스케줄에는 안 넣음. 회원 누구나 등록, 고치기·삭제·옮기기는 만든 사람·관리자.
 //   삭제 = 현장 이름을 그대로 써야 지워짐(info + 공정 + 캘린더 일정). 수주되면 "주간 스케줄 현장으로 옮기기" = 공정을 그 현장으로 옮기고 직접 등록 현장은 정리.
 (function () {
@@ -77,7 +77,7 @@
           ${perOpen && (s.manual ? canManage(s) : canEdit(s)) ? (s.manual ? infoForm(s) : perForm(s)) : ''}
           ${moveOpen && canManage(s) ? moveForm(s) : ''}</div>
         <div class="st-attend"><span class="st-badge ${state[0]}">${state[1]}</span>
-          ${canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 공사기간 일정을 올려요">일정 등록</button>' : ''}
+          ${canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 오늘 하루(종일) 일정을 올려요">일정 등록</button>' : ''}
           ${canManage(s) ? '<span class="st-mbtns"><button class="btn" type="button" data-movesite title="수주되어 주간 스케줄에 현장이 생기면, 이 공정표를 그 현장으로 옮겨요">주간 스케줄로 옮기기</button><button class="btn danger" type="button" data-delsite title="이 현장과 공정표를 모두 지워요">현장 삭제</button></span>' : ''}</div>
       </div>
       <div class="st-stats">
@@ -379,11 +379,22 @@
     if (en && en < st) return alert('준공일이 착공일보다 빨라요.');
     const dot = (d) => d.replace(/-/g, '.');
     perOpen = false;
-    return base.child('projects/' + key + '/period').set(dot(st) + '-' + (en ? dot(en) : '')).then(() => flash('공사기간을 바꿨어요. 이미 올린 캘린더 일정은 "일정 등록"을 다시 눌러 바꿔요.')).catch(fail);
+    return base.child('projects/' + key + '/period').set(dot(st) + '-' + (en ? dot(en) : '')).then(() => flash('공사기간을 바꿨어요.')).catch(fail);
   }
   // ---------- 현장 직접 등록 · 고치기 · 삭제 · 옮기기 (수주 전 현장) ----------
   const iRef = (id) => db.ref('site/' + id + '/info');
-  const calKey = (id) => 'spaces/' + me.spaceKey + '/calendar/items/site-' + String(id).replace(/[.#$\[\]\/]/g, '_');
+  const calItems = () => 'spaces/' + me.spaceKey + '/calendar/items';
+  const calId = (id) => 'site-' + String(id).replace(/[.#$\[\]\/]/g, '_');
+  const calKey = (id, day) => calItems() + '/' + calId(id) + (day ? '-' + day.replace(/-/g, '') : '');
+  // 이 현장의 캘린더 일정 모두 지우기 (예전 공사기간 한 건 + 날짜별 하루 일정들)
+  function removeCal(id) {
+    db.ref(calKey(id)).remove().catch(() => {});
+    const pre = calId(id) + '-';
+    db.ref(calItems()).orderByKey().startAt(pre).endAt(pre + '\uf8ff').once('value').then((snap) => {
+      const up = {}; snap.forEach((c) => { if (/^\d{8}$/.test(c.key.slice(pre.length))) up[c.key] = null; });
+      if (Object.keys(up).length) return db.ref(calItems()).update(up);
+    }).catch(() => {});
+  }
   function infoOf(f) {
     const name = f.name.value.trim().slice(0, 40), st = f.st.value || null, en = f.en.value || null, boss = f.boss.value.trim().slice(0, 40) || null;
     if (!name) { alert('현장 이름을 넣어 주세요.'); return null; }
@@ -414,7 +425,7 @@
     const up = { ['site/' + s.id + '/info']: null };
     Object.keys(tasksOf(s.id)).forEach((t) => { up['site/' + s.id + '/tasks/' + t] = null; });
     return db.ref().update(up).then(() => {
-      db.ref(calKey(s.id)).remove().catch(() => {}); // 캘린더 일정(있으면)도 정리
+      removeCal(s.id); // 캘린더 일정(있으면)도 정리
       undoStack = []; redoStack = []; fresh = null;
       flash(`"${s.name}" 현장을 지웠어요.`); location.hash = '';
     }).catch(fail);
@@ -428,22 +439,21 @@
     src.forEach((t) => { const { id, ...v } = t; up['site/' + tg.id + '/tasks/' + id] = { ...v, order: base0 + (t.order || 0), by: me.name, at: Date.now() }; up['site/' + s.id + '/tasks/' + id] = null; });
     up['site/' + s.id + '/info'] = null;
     return db.ref().update(up).then(() => {
-      db.ref(calKey(s.id)).remove().catch(() => {});
+      removeCal(s.id);
       undoStack = []; redoStack = []; fresh = null; moveOpen = false;
       flash(`공정표를 "${tg.name}"(으)로 옮겼어요. 캘린더 일정은 거기서 "일정 등록"을 다시 눌러 주세요.`);
       location.hash = 's=' + encodeURIComponent(tg.id);
     }).catch(fail);
   }
-  // 일정 등록: 회사 캘린더(직접 추가한 일정, 모두에게 공유)에 현장 이름으로 공사기간 한 건 (다시 누르면 같은 일정이 새 날짜로 바뀜)
+  // 일정 등록: 회사 캘린더(직접 추가한 일정, 모두에게 공유)에 현장 이름으로 오늘 하루(종일) 한 건. 날마다 따로 쌓이고, 같은 날 다시 누르면 알려만 줌
   async function registerCal() {
-    const s = cur;
-    if (!s.st || !s.en) return alert('착공일과 준공일을 먼저 넣어 주세요. ("기간 고치기")');
-    const ref = db.ref(calKey(s.id));
+    const s = cur, day = S.today();
+    const ref = db.ref(calKey(s.id, day));
     try {
       const ex = (await ref.once('value')).val();
-      if (ex && !confirm(`"${s.name}" 일정이 캘린더에 이미 있어요.\n새 날짜(${S.yy(s.st)} ~ ${S.yy(s.en)})로 바꿀까요?`)) return;
-      await ref.set({ title: s.name.slice(0, 100), start: new Date(s.st + 'T00:00:00+09:00').toISOString(), end: new Date(S.addDays(s.en, 1) + 'T00:00:00+09:00').toISOString(), allDay: true, description: '공사기간 (Site 에서 등록)', location: '', by: me.name, updatedAt: new Date().toISOString() });
-      flash(`캘린더에 "${s.name}" 일정을 ${ex ? '바꿨어요' : '등록했어요'}. (${S.md(s.st)} ~ ${S.md(s.en)})`);
+      if (ex) return flash(`오늘(${S.md(day)}) "${s.name}" 일정은 이미 캘린더에 있어요.`);
+      await ref.set({ title: s.name.slice(0, 100), start: new Date(day + 'T00:00:00+09:00').toISOString(), end: new Date(S.addDays(day, 1) + 'T00:00:00+09:00').toISOString(), allDay: true, description: '현장 일정 (Site 에서 등록)', location: '', by: me.name, updatedAt: new Date().toISOString() });
+      flash(`캘린더에 오늘(${S.md(day)}) "${s.name}" 일정을 등록했어요.`);
     } catch (e) { fail(e); }
   }
   // 줄 넣기(＋): 고른 줄 아래에 같은 공종의 새 줄 ("새 공정") — 만들자마자 이름 칸에 커서
