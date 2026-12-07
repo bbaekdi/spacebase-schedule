@@ -361,7 +361,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await m.screenshot({ path: SH + '/s3-mobile.png', fullPage: true });
   await m.goto(B + 'portal.html'); await m.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
   { const bx = await m.locator('#regCard').boundingBox(); const vw = m.viewportSize().width; log(!!bx && bx.x >= 0 && bx.x + bx.width <= vw + 1 && (await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)), '휴대폰 홈: "오늘 공정 등록" 카드가 화면 폭 안에 들어감 (가로 밀림 없음)'); }
-  if (SH) { await m.locator('#regCard').scrollIntoViewIfNeeded(); await m.screenshot({ path: SH + '/home-mobile.png' }); }
+  if (SH) { await m.evaluate(() => scrollTo(0, 0)); await m.screenshot({ path: SH + '/home-mobile.png' }); }
   await m.goto(B + 'site.html'); await m.waitForSelector('.st-head h1');
   // 현장 공정 전체 삭제 (+ Ctrl+Z 로 한 번에 복구)
   await a.goto(B + 'site.html'); await a.waitForSelector('.gt');

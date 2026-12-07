@@ -77,14 +77,23 @@
   .bdnew .empty { color: var(--sub); padding: 8px 0; }
   .bd-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); }
   .bd-chip.anon { background: #2b2b28; color: #fff; } .bd-chip.photo { background: #e6f1fb; color: #1f5f9e; } .bd-chip.as { background: #fde8e8; color: #b42318; } .bd-chip.request { background: #e8f5ec; color: #1e7a3c; } .bd-chip.project { background: #e7f6ec; color: #1e7a3c; }
-  .regf { display: grid; gap: 10px; }
-  .regf label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var(--sub); }
-  .regf select, .regf textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 14px; font-weight: 400; padding: 8px 10px; }
-  .regf textarea { min-height: 84px; resize: vertical; line-height: 1.5; }
-  .regf .regday { font-weight: 400; }
-  .regbt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .regbt .regst { font-size: 12px; color: var(--sub); }
+  .regbox { margin-top: 14px; display: grid; gap: 6px; min-width: 0; }
+  .regtt { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12px; }
+  .regtt a { color: var(--sub); text-decoration: none; font-size: 11px; white-space: nowrap; }
+  .regf { display: grid; gap: 6px; min-width: 0; }
+  .regf select, .regf textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 13px; padding: 6px 8px; min-width: 0; }
+  .regf textarea { min-height: 62px; resize: vertical; line-height: 1.4; }
+  .regbt { display: grid; gap: 4px; }
+  .regbt .btn { width: 100%; padding: 8px 10px; font-size: 13px; }
+  .regbt .regst { font-size: 11px; color: var(--sub); line-height: 1.35; }
   .regbt .regst.ok { color: #1e7a3c; font-weight: 700; }
+  @media (max-width: 860px) {
+    .profile.hasreg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; align-items: start; }
+    .profile.hasreg > * { grid-column: 1; }
+    .profile.hasreg .regbox { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; }
+    .profile.hasreg .acts { grid-column: 1 / -1; }
+    .profile.hasreg h1 { margin-top: 12px; }
+  }
   @media (max-width: 720px) { .apps, .apps.three, .apps.four, .grid { grid-template-columns: minmax(0, 1fr); } .app { padding: 16px; } }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -97,6 +106,15 @@
         <h1 id="hello">안녕하세요.</h1>
         <div class="meta" id="meta"><span>스페이스베이스</span></div>
         <div class="date" id="today"></div>
+        <div class="regbox hidden" id="regCard">
+          <div class="regtt"><b>오늘 공정 등록</b> <a id="regOpen" href="site.html">Site ›</a></div>
+          <form id="regForm" class="regf">
+            <select name="site" id="regSite" aria-label="현장"></select>
+            <textarea name="note" id="regNote" maxlength="2000" rows="3" aria-label="오늘 공정 내용" placeholder="오늘 공정 내용"></textarea>
+            <span id="regLbl" class="hidden"></span><span id="regDay" class="hidden"></span>
+            <div class="regbt"><button class="btn primary" type="submit" id="regBtn">일정 등록</button><span class="regst" id="regSt"></span></div>
+          </form>
+        </div>
         <div class="acts">
           <a href="schedule.html"><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M7 13h6M10 16.5h7"/></svg>Weekly Schedule</a>
           <a href="calendar.html"><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="14.5" r="1" fill="currentColor"/><circle cx="12" cy="14.5" r="1" fill="currentColor"/><circle cx="16" cy="14.5" r="1" fill="currentColor"/><circle cx="8" cy="18" r="1" fill="currentColor"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>Calendar</a>
@@ -136,14 +154,6 @@
 
       <div class="grid">
         <div class="col">
-          <section class="card hidden" id="regCard">
-            <h2>오늘 공정 등록 <a class="more" id="regOpen" href="site.html">Site ›</a></h2>
-            <form id="regForm" class="regf">
-              <label><span id="regLbl">내 현장</span> <select name="site" id="regSite"></select></label>
-              <label><span>오늘 공정 내용 <span class="regday" id="regDay"></span></span><textarea name="note" id="regNote" maxlength="2000" rows="4" placeholder="예) 목공사 - 벽체 합판 보강"></textarea></label>
-              <div class="regbt"><button class="btn primary" type="submit" id="regBtn">일정 등록</button><span class="regst" id="regSt"></span></div>
-            </form>
-          </section>
           <section class="card">
             <h2>오늘 일정 <a class="more" id="bandAdd" href="calendar.html#add">＋ 일정 추가</a><a class="more" href="calendar.html" id="calOpen">전체 ›</a></h2>
             <ul class="events" id="todayList"><li class="empty">불러오는 중…</li></ul>
@@ -261,7 +271,7 @@ function regCard(db, auth) {
     const keep = sel.value, same = next.map((s) => s.id + s.name).join() === mine.map((s) => s.id + s.name).join();
     mine = next;
     document.getElementById('regLbl').textContent = auth.admin ? '현장 (관리자: 모든 진행 현장)' : '내 현장';
-    card.classList.toggle('hidden', !mine.length);
+    card.classList.toggle('hidden', !mine.length); card.closest('.profile').classList.toggle('hasreg', !!mine.length);
     if (!mine.length || same) return;
     sel.innerHTML = mine.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.manual ? ' (수주 전)' : ''}</option>`).join('');
     sel.disabled = mine.length < 2;

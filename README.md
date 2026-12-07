@@ -96,7 +96,7 @@ Doc/                 기획서·계획 일정표 (Todo / Doing / Done, 기획서
 - 참고 함수: 공사기간 `periodRange`, `isPeriodDates`, `fmtPeriod`, 달력 창 `openPerPop`/`savePeriod`, 인쇄 `fitPrint`/`unfitPrint`.
 
 ### 홈 (`public/portal.html`)
-- 프로필 카드(로고, 직원표의 직급·팀), 앱 카드, "오늘 공정 등록"(#regCard: 내가 소장인 진행 현장 + 소장이 나인 직접 등록 현장만(관리자는 모든 진행·직접 등록 현장), 없으면 숨김, Site "일정 등록"과 같은 SBSite.registerCal), 오늘 일정, 다가오는 일정(7일), TO DO LIST, Quick Links, 메일 카드(`SB_MAIL_API` 가 있을 때만).
+- 프로필 카드(로고, 직원표의 직급·팀), 앱 카드, "오늘 공정 등록"(프로필 카드 안 #regCard, 폰은 오른쪽 빈자리 2열: 내가 소장인 진행 현장 + 소장이 나인 직접 등록 현장만(관리자는 모든 진행·직접 등록 현장), 없으면 숨김, Site "일정 등록"과 같은 SBSite.registerCal), 오늘 일정, 다가오는 일정(7일), TO DO LIST, Quick Links, 메일 카드(`SB_MAIL_API` 가 있을 때만).
 - Quick Links: NAVER WORKS(`https://auth.worksmobile.com/`), NAVER BAND(Secret BAND_URL), NAVER BAND A/S(BAND2_URL), NAVER BAND PROJECT(BAND3_URL), SPACEBASE Website, Blog, Instagram. 아이콘은 선 그림 SVG.
 - BAND2_URL/BAND3_URL 은 `pages.yml` 이 빌드할 때 `_site/band-config.js` 에 `window.SB_BAND2_URL` 등으로 덧붙인다.
 
