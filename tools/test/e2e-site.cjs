@@ -328,6 +328,9 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const { p: c } = await user('c@test.com', '박관리', true);
   await c.waitForSelector('.st-head h1');
   log((await c.locator('[data-calreg]').count()) === 1 && (await c.locator('[data-std]').count()) === 1 && (await c.locator('[data-per]').count()) === 1, '관리자: 일정 등록 · 기간 고치기 · 수정 가능');
+  await c.goto(B + 'portal.html'); await c.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
+  { const o = await c.locator('#regSite option').allInnerTexts(); log(await c.locator('#regCard').isVisible() && o.includes('테스트 오피스') && o.includes('기간 미정 현장') === false && o.length >= 1, `홈: 관리자(소장 아님)도 "오늘 공정 등록" 카드가 보이고 모든 진행 현장을 고름 (${o.join(', ')})`); }
+  if (SH) await c.locator('#regCard').screenshot({ path: SH + '/home-regcard-admin.png' });
   const shotGt = async (pg, f) => { await pg.locator('.gt-card').scrollIntoViewIfNeeded(); const bx = await pg.locator('.gt-card').boundingBox(); await pg.screenshot({ path: SH + '/' + f, clip: { x: bx.x, y: bx.y, width: bx.width, height: Math.min(bx.height, 360) } }); };
   // 공무팀·시공팀: 소장이 아니어도 모든 현장 공정표를 고침 / 관리부(다른 팀)는 보기만
   const { p: e1 } = await user('e1@test.com', '정시공', false);

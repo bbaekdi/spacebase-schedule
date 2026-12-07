@@ -139,7 +139,7 @@
           <section class="card hidden" id="regCard">
             <h2>오늘 공정 등록 <a class="more" id="regOpen" href="site.html">Site ›</a></h2>
             <form id="regForm" class="regf">
-              <label>내 현장 <select name="site" id="regSite"></select></label>
+              <label><span id="regLbl">내 현장</span> <select name="site" id="regSite"></select></label>
               <label><span>오늘 공정 내용 <span class="regday" id="regDay"></span></span><textarea name="note" id="regNote" maxlength="2000" rows="4" placeholder="예) 목공사 - 벽체 합판 보강"></textarea></label>
               <div class="regbt"><button class="btn primary" type="submit" id="regBtn">일정 등록</button><span class="regst" id="regSt"></span></div>
             </form>
@@ -257,9 +257,10 @@ function regCard(db, auth) {
   return (sched, siteData) => {
     const L = S.sites(sched, S.today(), siteData);
     tasksBy = Object.fromEntries(Object.entries(siteData || {}).map(([id, v]) => [id, (v && v.tasks) || {}]));
-    const next = [...L.active, ...L.manual].filter((s) => S.isManager(s, sched.members, auth.name));
+    const next = [...L.active, ...L.manual].filter((s) => auth.admin || S.isManager(s, sched.members, auth.name)); // 관리자는 모든 진행 현장, 나머지는 내가 소장인 현장만
     const keep = sel.value, same = next.map((s) => s.id + s.name).join() === mine.map((s) => s.id + s.name).join();
     mine = next;
+    document.getElementById('regLbl').textContent = auth.admin ? '현장 (관리자: 모든 진행 현장)' : '내 현장';
     card.classList.toggle('hidden', !mine.length);
     if (!mine.length || same) return;
     sel.innerHTML = mine.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.manual ? ' (수주 전)' : ''}</option>`).join('');
