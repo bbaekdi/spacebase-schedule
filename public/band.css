@@ -242,3 +242,30 @@ button.bd-doc { cursor: pointer; }
 button.bd-doc:hover { background: var(--accent-soft, #fdf3dc); }
 button.bd-doc.busy { opacity: .5; cursor: progress; }
 .bd-docchip { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--sub); background: var(--bg); border-radius: 99px; padding: 3px 10px; }
+
+/* 현장 사진 탭: 현장별 폴더 */
+.bd-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.bd-folder { display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 0; border-radius: 12px; padding: 0; cursor: pointer; overflow: hidden; font: inherit; color: var(--ink); }
+.bd-folder:hover .fth { outline: 2px solid var(--accent); }
+.bd-folder .fth { display: block; aspect-ratio: 1 / 1; background: #e6e9ee; margin-bottom: 6px; overflow: hidden; border-radius: 16px; }
+.bd-folder .fth img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bd-folder .fic { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 40px; }
+.bd-folder .fnm { font-weight: 800; font-size: 15px; padding: 0 2px; overflow-wrap: anywhere; }
+.bd-folder .fmeta { font-size: 12px; color: var(--sub); padding: 0 2px; }
+.bd-day { font-weight: 800; font-size: 13px; color: var(--sub); margin: 14px 2px 2px; }
+.bd-day:first-child { margin-top: 2px; }
+.bd-fback { display: block; margin: 0 0 8px; font-size: 13px; }
+@media (max-width: 480px) { .bd-folders { grid-template-columns: 1fr 1fr; gap: 10px; } }
+
+.bd-fhead { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 12px; }
+.bd-fsort button { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 4px 6px; }
+.bd-fsort button.on { color: var(--ink); text-decoration: underline; }
+.bd-atabs { display: flex; border-bottom: 1px solid var(--line); margin: 0 0 4px; }
+.bd-atabs button { flex: 1; border: 0; background: none; padding: 10px 4px; font: inherit; font-weight: 700; color: var(--sub); cursor: pointer; border-bottom: 3px solid transparent; }
+.bd-atabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.bd-agrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 6px; }
+.bd-agrid .bd-phi { aspect-ratio: 1 / 1; }
+@media (min-width: 700px) { .bd-agrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+.bd-docrow { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.bd-docrow .bd-doc { flex: 1; }
+.bd-docrow .who { color: var(--sub); flex: none; }
