@@ -300,12 +300,12 @@
   const ym = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월`; };
   const dayLabel = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${'일월화수목금토'[d.getUTCDay()]})`; };
   // 현장 폴더 안: 사진 / 문서 / 글 (밴드 사진첩처럼 모아보기)
-  let albTab = 'p', albPh = [];
+  let albTab = 't', albPh = [];
   function drawAlbum(shown) {
     const ph = [], dc = [];
     shown.forEach((p) => { phList(p).forEach((x) => ph.push({ x, p })); docList(p).forEach((x) => dc.push({ x, p })); });
     albPh = ph.map((o) => o.x);
-    const tabs = [['p', `사진 ${ph.length}`], ['d', `문서 ${dc.length}`], ['t', `글 ${shown.length}`]];
+    const tabs = [['t', `글 ${shown.length}`], ['p', `사진 ${ph.length}`], ['d', `문서 ${dc.length}`]];
     let last = '', body = '';
     const day = (t) => { const d = dayLabel(t), h = d !== last ? `<div class="bd-day">${d}</div>` : ''; last = d; return h; };
     if (albTab === 'p') {
@@ -353,8 +353,8 @@
     const fb = e.target.closest('[data-fback]'); if (fb) { folderName = null; drawList(); window.scrollTo(0, 0); return; }
     const fo = e.target.closest('.bd-folder');
     if (fo) {
-      if (fo.dataset.fid) { wantPhoto = true; albTab = 'p'; location.hash = '#site=' + encodeURIComponent(fo.dataset.fid); }
-      else { folderName = fo.dataset.fname || ''; albTab = 'p'; drawList(); window.scrollTo(0, 0); }
+      if (fo.dataset.fid) { wantPhoto = true; albTab = 't'; location.hash = '#site=' + encodeURIComponent(fo.dataset.fid); }
+      else { folderName = fo.dataset.fname || ''; albTab = 't'; drawList(); window.scrollTo(0, 0); }
       return;
     }
     const tb = e.target.closest('[data-tr]'); if (tb) return trashAct(tb.dataset.tr, tb.closest('.bd-post').dataset.id);
