@@ -5,6 +5,8 @@
 //   PC 에서 막대를 끌면 그 공종의 모든 공정이 같이 옮겨짐. 넣기·늘리기·지우기·그날 쉬기는 공정표에서만 (같은 기능은 한 가지 방법).
 // 표: PC 빈 칸 끌기 = 일정 넣기(일정 없는 공정), 회색 칸 끌기 = 옮기기, 끝 손잡이 = 늘리기·줄이기, 이름 옆 ✕ = 지우기, 칸 누르기 = 그날 켜고 끄기. 휴대폰은 칸 누르기.
 // 착공·준공 고치기 = 주간 스케줄 공사기간(period 글자)도 같이 바뀜. 일정 등록 = 회사 캘린더(calendar/items/site-<현장id>)에 현장 이름으로 한 건.
+// 현장 직접 등록(수주 전): site/m-<번호>/info {name, st, en, boss, uid, by, at} — 주간 스케줄에는 안 넣음. 회원 누구나 등록, 고치기·삭제·옮기기는 만든 사람·관리자.
+//   삭제 = 현장 이름을 그대로 써야 지워짐(info + 공정 + 캘린더 일정). 수주되면 "주간 스케줄 현장으로 옮기기" = 공정을 그 현장으로 옮기고 직접 등록 현장은 정리.
 (function () {
   const S = SBSite, esc = WS.esc;
   const $ = (s) => document.querySelector(s);
@@ -12,7 +14,7 @@
   const H = () => window.SB_HOLIDAYS || {};
   const sundayOf = (d) => S.addDays(d, -S.parse(d).getDay());
   let me = null, db = null, base = null, sched = { projects: [], groups: [], members: [] }, siteData = {}, cur = null, projKeys = {};
-  let stdOpen = false, perOpen = false, scrolledFor = null, focusSel = null, rowDrag = null;
+  let stdOpen = false, perOpen = false, newOpen = false, moveOpen = false, scrolledFor = null, focusSel = null, rowDrag = null;
   const home = () => S.addDays(sundayOf(S.today()), -7); // 지난주 일요일부터 3주
   let weekBase = home();
   const canDrag = () => matchMedia('(pointer: fine)').matches && innerWidth > 900;
@@ -20,12 +22,15 @@
   const withPreview = (tl) => (preview ? tl.map((t) => (preview.tasks[t.id] ? { ...t, ...preview.tasks[t.id], id: t.id } : t)) : tl);
   const isLive = (id) => !!(preview && preview.tasks[id]);
 
-  const canEdit = (site) => !!me && (me.admin || S.isManager(site, sched.members, me.name));
+  const canEdit = (site) => !!me && (me.admin || S.isManager(site, sched.members, me.name) || (site.manual && site.uid === me.uid));
+  // 직접 등록 현장의 정보 고치기·삭제·옮기기: 만든 사람 + 관리자 (규칙도 같음)
+  const canManage = (site) => !!me && !!site && site.manual && (me.admin || site.uid === me.uid);
+  const canCreate = () => !!me;
   const tasksOf = (id) => (siteData[id] && siteData[id].tasks) || {};
   const dayCls = (d) => { const w = S.parse(d).getDay(); return w === 0 || H()[d] ? 'red' : w === 6 ? 'blue' : ''; };
   // 파스텔 그라데이션 (노랑 → 연두 → 초록 → 민트 → 하늘 → 파랑) 14칸. 옆 공종끼리 색이 멀도록 5칸씩 건너 고름
   const PAL = Array.from({ length: 14 }, (_, i) => { const h = Math.round(48 + i * (170 / 13)); return { fill: `hsl(${h} 70% 76%)`, line: `hsl(${h} 48% 36%)` }; });
-  const lists = () => S.sites(sched);
+  const lists = () => S.sites(sched, undefined, siteData);
   const flash = (msg) => { const d = document.createElement('div'); d.className = 'st-flash'; d.textContent = msg; document.body.append(d); setTimeout(() => d.remove(), 3500); };
   const catOf = (t) => String(t.cat || '').trim() || '기타';
   const bigDate = (d) => (d ? `${d.slice(2, 4)}.${d.slice(5, 7)}.${d.slice(8)}<em>${WD[S.parse(d).getDay()]}</em>` : '<em class="no">미정</em>');
@@ -36,21 +41,24 @@
     const item = (s) => `<a href="#s=${encodeURIComponent(s.id)}" class="${cur && cur.id === s.id ? 'on' : ''}"><span class="dot"></span><span class="nm">${esc(s.name)}</span><span class="pc">${S.progress(tasksOf(s.id))}%</span></a>`;
     return `<h3>진행 현장</h3>${L.active.length ? L.active.map(item).join('') : '<div class="st-none">지금 공사기간인 현장이 없어요.</div>'}
       ${L.undated.length ? `<h3 style="margin-top:14px">준비 · 기간 미정</h3>${L.undated.map(item).join('')}` : ''}
-      ${L.past.length ? `<details><summary>지난 현장 (${L.past.length})</summary>${L.past.map(item).join('')}</details>` : ''}`;
+      ${L.past.length ? `<details><summary>지난 현장 (${L.past.length})</summary>${L.past.map(item).join('')}</details>` : ''}
+      ${L.manual.length ? `<h3 style="margin-top:14px">수주 전 · 직접 등록</h3>${L.manual.map(item).join('')}` : ''}
+      ${canCreate() ? `<button type="button" class="btn st-new" data-newsite>＋ 현장 직접 등록</button>` : ''}`;
   }
   function drawSide() { $('#side').innerHTML = sitesHtml(); }
   function pickHtml() {
     const L = lists();
     const opt = (s) => `<option value="${esc(s.id)}" ${cur && cur.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`;
-    return `<select class="st-pick" id="pick" aria-label="현장 고르기">${L.active.length ? `<optgroup label="진행 현장">${L.active.map(opt).join('')}</optgroup>` : ''}${L.undated.length ? `<optgroup label="준비 · 기간 미정">${L.undated.map(opt).join('')}</optgroup>` : ''}${L.past.length ? `<optgroup label="지난 현장">${L.past.map(opt).join('')}</optgroup>` : ''}</select>`;
+    return `<select class="st-pick" id="pick" aria-label="현장 고르기">${L.active.length ? `<optgroup label="진행 현장">${L.active.map(opt).join('')}</optgroup>` : ''}${L.undated.length ? `<optgroup label="준비 · 기간 미정">${L.undated.map(opt).join('')}</optgroup>` : ''}${L.past.length ? `<optgroup label="지난 현장">${L.past.map(opt).join('')}</optgroup>` : ''}${L.manual.length ? `<optgroup label="수주 전 · 직접 등록">${L.manual.map(opt).join('')}</optgroup>` : ''}</select>${canCreate() ? '<button type="button" class="btn st-newm" data-newsite>＋ 현장 직접 등록</button>' : ''}`;
   }
 
   // ---------- 오른쪽: 현장 머리 + 공정표 ----------
   function drawMain() {
     const L = lists();
+    if (newOpen && canCreate()) { if ($('.st-newf')) return; $('#main').innerHTML = newForm(); const f = $('.st-newf input[name=name]'); if (f && !f.value) f.focus(); return; }
     if (!cur) {
-      $('#main').innerHTML = L.all.length ? '<div class="st-empty">왼쪽에서 현장을 골라 주세요.</div>'
-        : '<div class="st-empty">주간 스케줄 <b>PROJECT</b> 구분에 현장이 없어요.<br>주간 스케줄에 현장과 공사기간을 넣으면 여기에 나와요.</div>';
+      $('#main').innerHTML = (L.all.length ? '<div class="st-empty">왼쪽에서 현장을 골라 주세요.</div>'
+        : '<div class="st-empty">주간 스케줄 <b>PROJECT</b> 구분에 현장이 없어요.<br>주간 스케줄에 현장과 공사기간을 넣으면 여기에 나와요.<br>수주 전 현장은 "＋ 현장 직접 등록"으로 만들 수 있어요.</div>') + (canCreate() ? '<div style="text-align:center"><button type="button" class="btn st-newm" data-newsite style="display:inline-block">＋ 현장 직접 등록</button></div>' : '');
       return;
     }
     const keep = $('.gt-scroll'), sl = keep ? keep.scrollLeft : null;
@@ -62,12 +70,14 @@
     const weekCount = tl.filter((t) => weekDays.some((d) => S.activeOn(t, d))).length;
     $('#main').innerHTML = `${pickHtml()}
       <div class="st-head card">
-        <div class="tt"><h1>${esc(s.name)}</h1>
-          <div class="st-per"><span class="pd"><small>착공</small><b>${bigDate(s.st)}</b></span><span class="pa">→</span><span class="pd"><small>준공</small><b>${bigDate(s.en)}</b></span>${!s.st && !s.en ? `<span class="pt">공사기간: ${esc(s.period || '미정')}</span>` : ''}${canEdit(s) ? '<button type="button" class="btn st-peredit" data-per>수정</button>' : ''}</div>
-          <div class="sub">소장: ${mg.length ? mg.map((m) => esc((m.name + ' ' + m.rank).trim())).join(', ') : '주간 스케줄 "시공 담당"이 비어 있어요'}</div>
-          ${perOpen && canEdit(s) ? perForm(s) : ''}</div>
+        <div class="tt"><h1>${esc(s.name)}${s.manual ? '<span class="st-mtag" title="주간 스케줄에 없는, Site 에서 직접 등록한 현장이에요">수주 전 · 직접 등록</span>' : ''}</h1>
+          <div class="st-per"><span class="pd"><small>착공</small><b>${bigDate(s.st)}</b></span><span class="pa">→</span><span class="pd"><small>준공</small><b>${bigDate(s.en)}</b></span>${!s.st && !s.en ? `<span class="pt">공사기간: ${esc(s.period || '미정')}</span>` : ''}${(s.manual ? canManage(s) : canEdit(s)) ? '<button type="button" class="btn st-peredit" data-per>수정</button>' : ''}</div>
+          <div class="sub">소장: ${mg.length ? mg.map((m) => esc((m.name + ' ' + m.rank).trim())).join(', ') : s.manual ? '아직 안 정했어요' : '주간 스케줄 "시공 담당"이 비어 있어요'}</div>
+          ${perOpen && (s.manual ? canManage(s) : canEdit(s)) ? (s.manual ? infoForm(s) : perForm(s)) : ''}
+          ${moveOpen && canManage(s) ? moveForm(s) : ''}</div>
         <div class="st-attend"><span class="st-badge ${state[0]}">${state[1]}</span>
-          ${canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 공사기간 일정을 올려요">일정 등록</button>' : ''}</div>
+          ${canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 공사기간 일정을 올려요">일정 등록</button>' : ''}
+          ${canManage(s) ? '<span class="st-mbtns"><button class="btn" type="button" data-movesite title="수주되어 주간 스케줄에 현장이 생기면, 이 공정표를 그 현장으로 옮겨요">주간 스케줄로 옮기기</button><button class="btn danger" type="button" data-delsite title="이 현장과 공정표를 모두 지워요">현장 삭제</button></span>' : ''}</div>
       </div>
       <div class="st-stats">
         <div class="st-stat"><div class="k">진행 현장</div><div class="v">${L.active.length}</div><div class="s">공사기간 안 (착공 7일 전부터)</div></div>
@@ -204,6 +214,29 @@
     return `<table class="gt ${drag ? 'drag' : ''} ${edit ? 'edit' : ''}" style="--n:${days.length}"><colgroup><col class="c-cat"><col class="c-nm">${days.map(() => '<col class="c-d">').join('')}</colgroup>${head}<tbody>${rows}</tbody></table>`;
   }
 
+  // 현장 직접 등록 칸 (수주 전 현장)
+  const bossList = () => `<datalist id="stBoss">${S.list(sched.members).map((m) => `<option value="${esc(String(m.name || '').trim())}">`).join('')}</datalist>`;
+  function newForm() {
+    return `<form class="card st-newf"><h2>현장 직접 등록 <small>수주 전 프로젝트도 공정표를 만들 수 있어요 (주간 스케줄에는 안 나와요)</small></h2>
+      <label>현장 이름 <input type="text" name="name" maxlength="40" required placeholder="예: 강남_OO오피스"></label>
+      <label>착공일 <input type="date" name="st"></label><label>준공일 <input type="date" name="en"></label>
+      <label>소장 <input type="text" name="boss" maxlength="40" list="stBoss" placeholder="이름 (비워 둬도 돼요)"></label>${bossList()}
+      <div class="bt"><button class="btn primary" type="submit">등록</button><button class="btn" type="button" data-newclose>취소</button></div></form>`;
+  }
+  // 직접 등록 현장 정보 고치기 (이름·착공·준공·소장)
+  function infoForm(s) {
+    return `<form class="gt-per st-infof"><label>현장 이름 <input type="text" name="name" maxlength="40" value="${esc(s.name)}" required></label><label>착공일 <input type="date" name="st" value="${esc(s.st || '')}"></label><label>준공일 <input type="date" name="en" value="${esc(s.en || '')}"></label>
+      <label>소장 <input type="text" name="boss" maxlength="40" list="stBoss" value="${esc(s.build || '')}"></label>${bossList()}
+      <button class="btn primary" type="submit">저장</button><button class="btn" type="button" data-perclose>취소</button></form>`;
+  }
+  // 수주되면: 주간 스케줄 현장으로 공정표 옮기기
+  function moveForm(s) {
+    const L = lists(), opt = (x) => `<option value="${esc(x.id)}">${esc(x.name)}${S.taskList(tasksOf(x.id)).length ? ` (공정 ${S.taskList(tasksOf(x.id)).length}개 있음)` : ''}</option>`;
+    const groups = [['진행 현장', L.active], ['준비 · 기간 미정', L.undated], ['지난 현장', L.past]].filter(([, a]) => a.length);
+    return `<form class="gt-per st-movef"><label>옮길 현장 <select name="to" required><option value="">주간 스케줄 현장 고르기</option>${groups.map(([n, a]) => `<optgroup label="${n}">${a.map(opt).join('')}</optgroup>`).join('')}</select></label>
+      <button class="btn primary" type="submit">옮기기</button><button class="btn" type="button" data-moveclose>취소</button>
+      <span class="st-ro">공정표가 고른 현장으로 옮겨지고, 이 직접 등록 현장은 목록에서 없어져요. 주간 스케줄에 현장이 아직 없으면 먼저 넣어 주세요.</span></form>`;
+  }
   function perForm(s) {
     return `<form class="gt-per"><label>착공일 <input type="date" name="st" value="${esc(s.st || '')}" required></label><label>준공일 <input type="date" name="en" value="${esc(s.en || '')}"></label>
       <button class="btn primary" type="submit">저장</button><button class="btn" type="button" data-perclose>취소</button>
@@ -347,11 +380,64 @@
     perOpen = false;
     return base.child('projects/' + key + '/period').set(dot(st) + '-' + (en ? dot(en) : '')).then(() => flash('공사기간을 바꿨어요. 이미 올린 캘린더 일정은 "일정 등록"을 다시 눌러 바꿔요.')).catch(fail);
   }
+  // ---------- 현장 직접 등록 · 고치기 · 삭제 · 옮기기 (수주 전 현장) ----------
+  const iRef = (id) => db.ref('site/' + id + '/info');
+  const calKey = (id) => 'spaces/' + me.spaceKey + '/calendar/items/site-' + String(id).replace(/[.#$\[\]\/]/g, '_');
+  function infoOf(f) {
+    const name = f.name.value.trim().slice(0, 40), st = f.st.value || null, en = f.en.value || null, boss = f.boss.value.trim().slice(0, 40) || null;
+    if (!name) { alert('현장 이름을 넣어 주세요.'); return null; }
+    if (st && en && en < st) { alert('준공일이 착공일보다 빨라요.'); return null; }
+    return { name, st, en, boss };
+  }
+  function createSite(f) {
+    const v = infoOf(f); if (!v) return;
+    if (lists().all.some((x) => S.norm(x.name) === S.norm(v.name)) && !confirm(`"${v.name}" 이름의 현장이 이미 있어요.\n그래도 새로 등록할까요?`)) return;
+    const id = 'm-' + db.ref().push().key;
+    return iRef(id).set({ ...v, uid: me.uid, by: me.name, at: Date.now() }).then(() => {
+      newOpen = false; flash(`"${v.name}" 현장을 등록했어요. "표준 공정표 넣기"로 공정표를 만들어 보세요.`);
+      siteData[id] = { ...(siteData[id] || {}), info: { ...v, uid: me.uid } };
+      location.hash = 's=' + encodeURIComponent(id);
+    }).catch(fail);
+  }
+  function saveInfo(f) {
+    const v = infoOf(f); if (!v || !cur) return;
+    perOpen = false;
+    return iRef(cur.id).update({ ...v, by: me.name, at: Date.now() }).then(() => flash('현장 정보를 바꿨어요.')).catch(fail);
+  }
+  function deleteSite() {
+    const s = cur; if (!canManage(s)) return;
+    const n = S.taskList(tasksOf(s.id)).length;
+    const typed = prompt(`"${s.name}" 현장을 지울까요?\n공정 ${n}개와 이 현장의 캘린더 일정도 함께 지워지고, 되돌릴 수 없어요.\n\n지우려면 현장 이름을 그대로 써 주세요.`);
+    if (typed === null) return;
+    if (S.norm(typed) !== S.norm(s.name)) return alert('현장 이름이 달라서 지우지 않았어요.');
+    const up = { ['site/' + s.id + '/info']: null };
+    Object.keys(tasksOf(s.id)).forEach((t) => { up['site/' + s.id + '/tasks/' + t] = null; });
+    return db.ref().update(up).then(() => {
+      db.ref(calKey(s.id)).remove().catch(() => {}); // 캘린더 일정(있으면)도 정리
+      undoStack = []; redoStack = []; fresh = null;
+      flash(`"${s.name}" 현장을 지웠어요.`); location.hash = '';
+    }).catch(fail);
+  }
+  function moveSite(to) {
+    const s = cur, L = lists(), tg = L.all.find((x) => x.id === to && !x.manual);
+    if (!canManage(s) || !tg) return;
+    const src = S.taskList(tasksOf(s.id)), dst = S.taskList(tasksOf(tg.id));
+    if (!confirm(`"${s.name}" 공정 ${src.length}개를 주간 스케줄 현장 "${tg.name}"(으)로 옮길까요?${dst.length ? `\n"${tg.name}"에 이미 공정 ${dst.length}개가 있어요. 지우지 않고 그 아래에 붙여요.` : ''}\n옮긴 뒤 이 직접 등록 현장은 목록에서 없어져요.`)) return;
+    const base0 = dst.reduce((m, t) => Math.max(m, t.order || 0), 0), up = {};
+    src.forEach((t) => { const { id, ...v } = t; up['site/' + tg.id + '/tasks/' + id] = { ...v, order: base0 + (t.order || 0), by: me.name, at: Date.now() }; up['site/' + s.id + '/tasks/' + id] = null; });
+    up['site/' + s.id + '/info'] = null;
+    return db.ref().update(up).then(() => {
+      db.ref(calKey(s.id)).remove().catch(() => {});
+      undoStack = []; redoStack = []; fresh = null; moveOpen = false;
+      flash(`공정표를 "${tg.name}"(으)로 옮겼어요. 캘린더 일정은 거기서 "일정 등록"을 다시 눌러 주세요.`);
+      location.hash = 's=' + encodeURIComponent(tg.id);
+    }).catch(fail);
+  }
   // 일정 등록: 회사 캘린더(직접 추가한 일정, 모두에게 공유)에 현장 이름으로 공사기간 한 건 (다시 누르면 같은 일정이 새 날짜로 바뀜)
   async function registerCal() {
     const s = cur;
     if (!s.st || !s.en) return alert('착공일과 준공일을 먼저 넣어 주세요. ("기간 고치기")');
-    const ref = db.ref('spaces/' + me.spaceKey + '/calendar/items/site-' + String(s.id).replace(/[.#$\[\]\/]/g, '_'));
+    const ref = db.ref(calKey(s.id));
     try {
       const ex = (await ref.once('value')).val();
       if (ex && !confirm(`"${s.name}" 일정이 캘린더에 이미 있어요.\n새 날짜(${S.yy(s.st)} ~ ${S.yy(s.en)})로 바꿀까요?`)) return;
@@ -422,6 +508,14 @@
     if (e.target.closest('[data-share]')) return sharePdf();
     const wk = e.target.closest('[data-wk]');
     if (wk) { weekBase = +wk.dataset.wk ? S.addDays(weekBase, +wk.dataset.wk) : home(); return renderCal(); }
+    if (e.target.closest('[data-newsite]') && canCreate()) { newOpen = true; return drawMain(); }
+    if (e.target.closest('[data-newclose]')) { newOpen = false; return drawMain(); }
+    if (cur && canManage(cur)) {
+      if (e.target.closest('[data-delsite]')) return deleteSite();
+      if (e.target.closest('[data-movesite]')) { moveOpen = !moveOpen; perOpen = false; return drawMain(); }
+      if (e.target.closest('[data-moveclose]')) { moveOpen = false; return drawMain(); }
+      if (e.target.closest('[data-per]')) { perOpen = !perOpen; moveOpen = false; return drawMain(); }
+    }
     if (!cur || !canEdit(cur)) return;
     const tasks = tasksOf(cur.id);
     if (e.target.closest('[data-calreg]')) return registerCal();
@@ -443,6 +537,12 @@
     if (td && tr && !canDrag()) return toggleDay(tr.dataset.t, td.dataset.day);
   });
   document.addEventListener('submit', (e) => {
+    const nf = e.target.closest('.st-newf');
+    if (nf) { e.preventDefault(); if (canCreate()) createSite(nf); return; }
+    const inf = e.target.closest('.st-infof');
+    if (inf) { e.preventDefault(); if (canManage(cur)) saveInfo(inf); return; }
+    const mf = e.target.closest('.st-movef');
+    if (mf) { e.preventDefault(); if (canManage(cur) && mf.to.value) moveSite(mf.to.value); return; }
     const per = e.target.closest('.gt-per');
     if (per) { e.preventDefault(); if (cur && canEdit(cur)) savePeriod(per.st.value, per.en.value); return; }
     const std = e.target.closest('.gt-std');
@@ -557,7 +657,8 @@
     const L = lists();
     const prev = cur && cur.id;
     cur = L.all.find((s) => s.id === id) || (id ? null : L.active[0] || L.undated[0] || null);
-    if ((cur && cur.id) !== prev) { stdOpen = false; perOpen = false; undoStack = []; redoStack = []; fresh = null; }
+    if (id) newOpen = false;
+    if ((cur && cur.id) !== prev) { stdOpen = false; perOpen = false; moveOpen = false; undoStack = []; redoStack = []; fresh = null; }
     drawSide(); drawMain();
   }
   window.addEventListener('hashchange', route);
@@ -565,7 +666,7 @@
   let pending = false;
   function redraw(full) {
     const ae = document.activeElement;
-    if (drag || rowDrag || (ae && ae.matches('.gt-card input[type=text], .gt-card input[type=date], .gt-per input') && ae.value !== ae.defaultValue)) { pending = true; return; }
+    if (drag || rowDrag || (ae && ae.matches('.gt-card input[type=text], .gt-card input[type=date], .gt-per input, .st-newf input') && ae.value !== ae.defaultValue)) { pending = true; return; }
     pending = false;
     if (cur) cur = lists().all.find((s) => s.id === cur.id) || cur;
     full ? route() : (drawSide(), drawMain());
@@ -582,6 +683,6 @@
     base = db.ref('spaces/' + a.spaceKey + '/data');
     const got = new Set();
     ['projects', 'groups', 'members'].forEach((k) => base.child(k).on('value', (s) => { sched[k] = S.list(s.val()); if (k === 'projects') { projKeys = {}; s.forEach((c) => { const v = c.val(); if (v && v.id) projKeys[v.id] = c.key; }); } got.add(k); if (got.size === 3) redraw(true); }));
-    db.ref('site').on('value', (s) => { siteData = s.val() || {}; if (got.size === 3) redraw(); }, (e) => { $('#main').innerHTML = `<div class="st-empty">불러오지 못했어요: ${esc(e.message)}</div>`; });
+    db.ref('site').on('value', (s) => { siteData = s.val() || {}; if (got.size === 3) redraw(true); }, (e) => { $('#main').innerHTML = `<div class="st-empty">불러오지 못했어요: ${esc(e.message)}</div>`; });
   });
 })();

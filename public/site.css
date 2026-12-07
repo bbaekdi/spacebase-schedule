@@ -419,3 +419,27 @@ html.gp-cap body { overflow: hidden; }
   .gpt tfoot td { border: 4px solid #000; }
   .gpt tfoot td.hb { border-left: 4px solid #000; }
   .gpt tfoot td.note { text-align: right; vertical-align: top; color: #f00; font-size: calc(6.96 * var(--p)); padding: calc(4.6 * var(--p)) calc(1 * var(--p)) 0 0; }
+
+/* 현장 직접 등록 (수주 전 현장) */
+.st-side .st-new { display: block; width: calc(100% - 12px); margin: 14px 6px 2px; padding: 8px 10px; font-size: 13px; }
+.st-newm { display: none; }
+.st-mtag { display: inline-block; vertical-align: middle; margin-left: 10px; font-size: 11px; font-weight: 700; color: var(--ink); background: var(--accent-soft); border: 1px solid var(--accent-text); padding: 2px 8px; letter-spacing: 0; }
+.st-attend .st-mbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.st-attend .st-mbtns .btn { padding: 6px 10px; font-size: 12px; }
+.st-newf { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 12px 16px; align-items: end; }
+.st-newf h2 { grid-column: 1 / -1; margin: 0; font-size: 17px; }
+.st-newf h2 small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--sub); }
+.st-newf label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--sub); }
+.st-newf label:first-of-type { grid-column: 1 / -1; }
+.st-newf input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 14px; color: var(--ink); font-weight: 400; max-width: 540px; }
+.st-newf .bt { grid-column: 1 / -1; display: flex; gap: 8px; }
+.st-newf .bt .btn { padding: 9px 18px; font-size: 14px; }
+.st-movef select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; max-width: 320px; }
+@media (max-width: 900px) {
+  .st-newm { display: block; width: 100%; margin-top: 8px; padding: 9px 12px; font-size: 14px; }
+  .st-newf { grid-template-columns: minmax(0, 1fr); }
+  .st-attend .st-mbtns { justify-content: stretch; }
+  .st-attend .st-mbtns .btn { flex: 1; }
+}
+@media print { .st-new, .st-newm, .st-newf { display: none !important; } }
+.st-attend .st-mbtns .btn { white-space: nowrap; }

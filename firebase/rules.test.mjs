@@ -200,6 +200,25 @@ await no('남의 이름으로 출근', B.ref('site/p1/attend/2026-12-02/b').set(
 await no('일반 회원 출근 기록 지우기', B.ref('site/p1/attend/2026-12-01/b').remove());
 await ok('관리자는 출근 기록 지우기', A.ref('site/p1/attend/2026-12-01/b').remove());
 await ok('Band 출근 게시판 글', B.ref('board/posts/att1').set({ cat: 'attend', text: '비 출근 · 08:12', siteName: '테스트현장', uid: 'b', name: '비', at: 60 }));
+// Site: 직접 등록 현장 (수주 전) — 회원 누구나 등록, 고치기·삭제는 만든 사람·관리자
+const mInfo = (o = {}) => ({ name: '수주전 현장', st: '2026-12-10', en: '2027-01-20', boss: '비', uid: 'b', by: '비', at: 1, ...o });
+await ok('회원이 현장 직접 등록', B.ref('site/m-1/info').set(mInfo()));
+await no('m- 로 시작하지 않는 현장 id', B.ref('site/p9/info').set(mInfo()));
+await no('남의 uid 로 등록', B.ref('site/m-2/info').set(mInfo({ uid: 'c' })));
+await no('남의 이름으로 등록', B.ref('site/m-2/info').set(mInfo({ by: '관리' })));
+await no('현장 이름 없음', B.ref('site/m-2/info').set(mInfo({ name: '' })));
+await no('현장 이름 너무 김', B.ref('site/m-2/info').set(mInfo({ name: 'x'.repeat(41) })));
+await no('착공일 형식 틀림', B.ref('site/m-2/info').set(mInfo({ st: '12/10' })));
+await no('모르는 칸', B.ref('site/m-2/info').set(mInfo({ hack: 1 })));
+await no('비회원 현장 등록', X.ref('site/m-3/info').set(mInfo({ uid: 'x', by: 'x' })));
+await ok('직접 등록 현장에 공정 추가', C.ref('site/m-1/tasks/t1').set({ name: '목공', order: 1, start: '2026-12-11', end: '2026-12-12', by: '씨', at: 1 }));
+await ok('만든 사람이 기간 고치기', B.ref('site/m-1/info').update({ en: '2027-01-25', by: '비', at: 2 }));
+await no('다른 회원이 현장 정보 고치기', C.ref('site/m-1/info').update({ name: '바뀜', by: '씨', at: 2 }));
+await no('다른 회원이 현장 삭제', C.ref('site/m-1/info').remove());
+await no('만든 사람 바꾸기', B.ref('site/m-1/info/uid').set('c'));
+await ok('관리자가 현장 정보 고치기', A.ref('site/m-1/info').update({ name: '수주전 현장2', by: '관리', at: 3 }));
+await ok('만든 사람이 현장 + 공정 함께 삭제', B.ref('site/m-1').update({ info: null, 'tasks/t1': null }));
+await ok('관리자도 남이 만든 현장 삭제', B.ref('site/m-4/info').set(mInfo()).then(() => A.ref('site/m-4/info').remove()));
 // 내보내기
 await ok('관리자가 내보내기', A.ref('ws/members/c').remove());
 await no('내보낸 사람 config 읽기', C.ref('ws/config').once('value'));

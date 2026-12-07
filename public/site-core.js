@@ -49,10 +49,18 @@
   }
 
   // 현장 목록: 진행(공사기간 안, 착공 7일 전부터) / 기간 미정 / 지난 현장
-  function sites(data, ref = today()) {
+  // siteData(Firebase site 전체)를 주면 Site 에서 직접 등록한 현장(site/m-…/info, 수주 전)도 manual 묶음으로 더함 (주간 스케줄에는 없음)
+  function sites(data, ref = today(), siteData = null) {
     const groups = list(data.groups).filter((g) => /PROJECT/i.test(g.name || ''));
     const gids = new Set(groups.map((g) => g.id));
-    const out = { active: [], undated: [], past: [], all: [] };
+    const out = { active: [], undated: [], past: [], all: [], manual: [] };
+    Object.entries(siteData || {}).forEach(([id, v]) => {
+      const i = v && v.info;
+      if (!/^m-/.test(id) || !i || !String(i.name || '').trim()) return;
+      const s = { id, name: String(i.name).trim(), type: '', period: '', st: i.st || null, en: i.en || null, build: i.boss || '', manual: true, uid: i.uid || '', p: null };
+      out.manual.push(s); out.all.push(s);
+    });
+    out.manual.sort((a, b) => (a.st || '9').localeCompare(b.st || '9') || a.name.localeCompare(b.name));
     for (const p of list(data.projects)) {
       if (!gids.has(p.groupId) || !String(p.name || '').trim()) continue;
       const r = periodRange(p.period, ref);

@@ -25,7 +25,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   async function user(email, name, admin, opt = {}) {
     const c = await br.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, ...opt });
     await c.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sbe_ext_later', String(Date.now())); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
-    const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
+    const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(globalThis.PROMPT || '') : d.accept()));
     await p.goto(B + 'site.html'); await p.waitForSelector('#sbG');
     const uid = await p.evaluate((email) => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true }))).then((r) => r.user.uid), email);
     await put('ws/members/' + uid, { name, email, joinedAt: 1 }); if (admin) await put('ws/admins/' + uid, true);
@@ -317,6 +317,51 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   log(Object.keys((await get('site/p2/tasks')) || {}).length === 0 && (await a.locator('#side').innerText()).includes('테스트 오피스'), '다른 현장 데이터는 그대로');
   await a.keyboard.press('Control+z'); await a.waitForFunction((n) => document.querySelectorAll('tr[data-t]').length === n, nBefore);
   log(Object.keys((await get('site/p1/tasks')) || {}).length === keysBefore && (await a.locator('td.d.on').count()) > 0, 'Ctrl+Z → 전체 삭제가 한 번에 되돌아옴 (이름·날짜 모두)');
+  // ---------- 현장 직접 등록 (수주 전) · 옮기기 · 삭제 ----------
+  await a.goto(B + 'site.html'); await a.waitForSelector('.st-head h1');
+  await a.click('#side [data-newsite]'); await a.waitForSelector('.st-newf');
+  await a.fill('.st-newf input[name=name]', '수주전 테스트'); await a.fill('.st-newf input[name=st]', plus(3)); await a.fill('.st-newf input[name=en]', plus(30)); await a.fill('.st-newf input[name=boss]', '이시험');
+  await a.screenshot({ path: SH + '/s4-new-form.png' });
+  await a.click('.st-newf button[type=submit]');
+  await a.waitForFunction(() => /수주전 테스트/.test((document.querySelector('.st-head h1') || {}).textContent || ''));
+  const mid = decodeURIComponent(new URL(a.url()).hash.replace('#s=', ''));
+  const mi0 = await get(`site/${mid}/info`);
+  log(/^m-/.test(mid) && mi0 && mi0.name === '수주전 테스트' && mi0.st === plus(3) && mi0.en === plus(30) && mi0.boss === '이시험' && mi0.uid === aUid, '현장 직접 등록 → site/m-…/info 에 저장 (주간 스케줄은 그대로)');
+  const projAfter = await get(`spaces/${SPACE}/data/projects`);
+  log(projAfter.length === 4, '주간 스케줄 현장 목록은 바뀌지 않음');
+  log(/수주 전 · 직접 등록\s*수주전 테스트/.test(await a.locator('#side').innerText()) && /소장: 이시험 사원/.test(await a.locator('.st-head').innerText()), '왼쪽 목록 "수주 전 · 직접 등록" 묶음 + 소장 이름');
+  await a.click('[data-std]'); await a.fill('.gt-std input[name=st]', plus(3)); await a.click('.gt-std button[type=submit]');
+  await a.waitForFunction(() => document.querySelectorAll('tr[data-t]').length === 37);
+  log(Object.keys((await get(`site/${mid}/tasks`)) || {}).length === 37, '직접 등록 현장도 표준 공정표 넣기 (공정 37개)');
+  log((await a.locator('.gp-in').count()) === 1 && /수주전 테스트/.test(await a.locator('.gp-n').innerText()), '인쇄용 공정표도 같은 모양으로 만들어짐');
+  await a.screenshot({ path: SH + '/s5-manual-site.png' });
+  // 정보 고치기
+  await a.click('[data-per]'); await a.fill('.st-infof input[name=name]', '수주전 테스트2'); await a.click('.st-infof button[type=submit]');
+  await a.waitForFunction(() => /수주전 테스트2/.test(document.querySelector('.st-head h1').textContent));
+  log((await get(`site/${mid}/info/name`)) === '수주전 테스트2', '현장 정보 고치기 (이름)');
+  // 소장(만든 사람 아님): 공정은 고칠 수 있지만 삭제·옮기기 버튼은 없음
+  // (b = 이시험, 위에서 로그인한 그 사람)
+  await b.goto(B + 'site.html#s=' + encodeURIComponent(mid)); await b.waitForSelector('.st-head h1'); await b.waitForTimeout(400);
+  log((await b.locator('[data-delsite]').count()) === 0 && (await b.locator('[data-movesite]').count()) === 0 && (await b.locator('[data-std]').count()) === 1, '소장(만든 사람 아님): 공정표는 고치고, 현장 삭제·옮기기는 안 보임');
+  // 이름을 틀리게 쓰면 지우지 않음
+  globalThis.PROMPT = '아무거나'; await a.click('[data-delsite]'); await a.waitForTimeout(600);
+  log(!!(await get(`site/${mid}/info`)), '현장 삭제: 이름을 틀리게 쓰면 안 지워짐');
+  // 수주됨 → 주간 스케줄 현장(기간 미정 현장 p3)으로 옮기기
+  await a.click('[data-movesite]'); await a.selectOption('.st-movef select[name=to]', 'p3'); await a.click('.st-movef button[type=submit]');
+  await a.waitForFunction(() => /기간 미정 현장/.test((document.querySelector('.st-head h1') || {}).textContent || ''));
+  const p3t = Object.keys((await get('site/p3/tasks')) || {}).length;
+  log(p3t === 37 && (await get(`site/${mid}`)) === null && !/수주전 테스트/.test(await a.locator('#side').innerText()), `주간 스케줄 현장으로 옮기기 → 공정 ${p3t}개 옮겨지고 직접 등록 현장은 없어짐`);
+  // 새로 하나 더 만들어 삭제 (공정도 같이)
+  await a.click('#side [data-newsite]'); await a.waitForSelector('.st-newf'); await a.fill('.st-newf input[name=name]', '지울 현장'); await a.click('.st-newf button[type=submit]');
+  await a.waitForFunction(() => /지울 현장/.test((document.querySelector('.st-head h1') || {}).textContent || ''));
+  const did = decodeURIComponent(new URL(a.url()).hash.replace('#s=', ''));
+  await a.click('[data-addfirst]'); await a.waitForFunction(() => document.querySelectorAll('tr[data-t]').length === 1); await a.keyboard.press('Enter'); await a.waitForTimeout(400);
+  log(Object.keys((await get(`site/${did}/tasks`)) || {}).length === 1, '기간 없이 등록한 현장에 줄 추가');
+  globalThis.PROMPT = '지울 현장'; await a.click('[data-delsite]');
+  await a.waitForFunction(() => !/지울 현장/.test(document.querySelector('#side').textContent));
+  log((await get(`site/${did}`)) === null && Object.keys((await get('site/p3/tasks')) || {}).length === 37 && Object.keys((await get('site/p1/tasks')) || {}).length > 10, '현장 삭제 → 그 현장과 공정만 지워짐 (다른 현장은 그대로)');
+  // 휴대폰에도 등록 버튼
+  log(await m.locator('#main [data-newsite]').isVisible(), '휴대폰: "현장 직접 등록" 버튼');
   // 구글 로그인 꺼진 기기
   const P = await br.newContext(); await P.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); } catch {} });
   const pp = await P.newPage(); pp.on('pageerror', (e) => errs.push(e.message));
