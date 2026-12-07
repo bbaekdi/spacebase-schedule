@@ -81,6 +81,14 @@
     return tokens.map((t) => { const m = ms.find((x) => x.abbr === t) || ms.find((x) => norm(x.name) === norm(t)); return m ? { name: String(m.name).trim(), rank: m.rank || '' } : { name: t, rank: '' }; });
   }
   const isManager = (site, members, myName) => managers(site, members).some((m) => norm(m.name) === norm(myName));
+  // 주간 스케줄 "구성원" 표에서 내 팀 이름 찾기 (이름은 띄어쓰기 빼고 비교)
+  function teamOf(members, mteams, myName) {
+    const m = list(members).find((x) => x && norm(x.name) === norm(myName));
+    const t = m && list(mteams).find((x) => x && x.id === m.teamId);
+    return t ? String(t.name || '').trim() : '';
+  }
+  // 공정표를 고칠 수 있는 팀: 팀 이름에 "공무" 또는 "시공"이 들어 있으면
+  const isSiteTeam = (members, mteams, myName) => /공무|시공/.test(teamOf(members, mteams, myName));
 
   // 공정이 그날 하는지: 기간 안(빼기 아님) 또는 더하기
   function activeOn(t, day) {
@@ -145,5 +153,5 @@
 
   // 수정할 수 있는 사람: 그 현장 소장님 + 관리자
   const canAttend = (site, members, me) => !!me && (me.admin || isManager(site, members, me.name));
-  window.SBSite = { today, addDays, diffDays, parse, ymdOf, yy, md, periodRange, sites, managers, isManager, canAttend, activeOn, daysOf, taskList, progress, todayTasks, nextTask, STD_TASKS, stdDates, list, norm };
+  window.SBSite = { today, addDays, diffDays, parse, ymdOf, yy, md, periodRange, sites, managers, isManager, teamOf, isSiteTeam, canAttend, activeOn, daysOf, taskList, progress, todayTasks, nextTask, STD_TASKS, stdDates, list, norm };
 })();

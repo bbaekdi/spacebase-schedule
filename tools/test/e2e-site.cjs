@@ -14,7 +14,9 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
 (async () => {
   const TODAY = plus(0);
   await put(`spaces/${SPACE}/data/groups`, [{ id: 'g1', name: 'PROJECT' }, { id: 'g2', name: '수주 전' }]);
-  await put(`spaces/${SPACE}/data/members`, [{ id: 'm1', name: '김테스트', rank: '대리', teamId: 't1', abbr: '김' }, { id: 'm2', name: '이시험', rank: '사원', teamId: 't1', abbr: '이' }]);
+  await put(`spaces/${SPACE}/data/mteams`, [{ id: 't1', name: '설계팀' }, { id: 't2', name: '시공팀' }, { id: 't3', name: '공무팀' }, { id: 't4', name: '관리부' }]);
+  await put(`spaces/${SPACE}/data/members`, [{ id: 'm1', name: '김테스트', rank: '대리', teamId: 't1', abbr: '김' }, { id: 'm2', name: '이시험', rank: '사원', teamId: 't1', abbr: '이' },
+    { id: 'm3', name: '정시공', rank: '사원', teamId: 't2', abbr: '정' }, { id: 'm4', name: '최공무', rank: '사원', teamId: 't3', abbr: '최' }, { id: 'm5', name: '한관리', rank: '사원', teamId: 't4', abbr: '한' }]);
   await put(`spaces/${SPACE}/data/projects`, [
     { id: 'p1', groupId: 'g1', name: '테스트 오피스', period: `${dot(plus(-10))}-${dot(plus(40))}`, build: '김', design: '이' },
     { id: 'p2', groupId: 'g1', name: '지난 현장', period: `${dot(plus(-90))}-${dot(plus(-30))}`, build: '김' },
@@ -301,6 +303,23 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const { p: c } = await user('c@test.com', '박관리', true);
   await c.waitForSelector('.st-head h1');
   log((await c.locator('[data-calreg]').count()) === 1 && (await c.locator('[data-std]').count()) === 1 && (await c.locator('[data-per]').count()) === 1, '관리자: 일정 등록 · 기간 고치기 · 수정 가능');
+  const shotGt = async (pg, f) => { await pg.locator('.gt-card').scrollIntoViewIfNeeded(); const bx = await pg.locator('.gt-card').boundingBox(); await pg.screenshot({ path: SH + '/' + f, clip: { x: bx.x, y: bx.y, width: bx.width, height: Math.min(bx.height, 360) } }); };
+  // 공무팀·시공팀: 소장이 아니어도 모든 현장 공정표를 고침 / 관리부(다른 팀)는 보기만
+  const { p: e1 } = await user('e1@test.com', '정시공', false);
+  await e1.waitForSelector('.st-head h1'); await e1.waitForTimeout(400);
+  log((await e1.locator('[data-std]').count()) === 1 && (await e1.locator('[data-clearall]').count()) === 1 && (await e1.locator('.st-seg.drag').count()) > 0 && (await e1.locator('[data-ins]').count()) > 0, '시공팀(소장 아님): 표준 공정표 넣기·전체 삭제·끌기·줄 추가 보임');
+  const e1Id = await e1.getAttribute('tr[data-t]', 'data-t'); const e1Nm = e1.locator(`tr[data-t="${e1Id}"] input.nmc`); const e1Old = await e1Nm.inputValue();
+  await e1Nm.fill('시공팀 수정'); await e1Nm.press('Enter'); await e1.waitForTimeout(700);
+  log((await get(`site/p1/tasks/${e1Id}/name`)) === '시공팀 수정', '시공팀: 공정 이름 수정이 저장됨');
+  await put(`site/p1/tasks/${e1Id}/name`, e1Old); await shotGt(e1, 's-team-edit.png'); await e1.close();
+  const { p: e2 } = await user('e2@test.com', '최공무', false);
+  await e2.waitForSelector('.st-head h1'); await e2.waitForTimeout(400);
+  log((await e2.locator('[data-std]').count()) === 1 && (await e2.locator('[data-clearall]').count()) === 1, '공무팀(소장 아님): 표준 공정표 넣기·전체 삭제 보임');
+  await e2.close();
+  const { p: e3 } = await user('e3@test.com', '한관리', false);
+  await e3.waitForSelector('.st-head h1'); await e3.waitForTimeout(400);
+  log((await e3.locator('[data-std]').count()) === 0 && (await e3.locator('[data-clearall]').count()) === 0 && (await e3.locator('[data-ins]').count()) === 0 && (await e3.locator('.st-seg.drag').count()) === 0 && (await e3.locator('[data-print]').count()) === 1, '관리부(다른 팀): 보기·인쇄만');
+  await shotGt(e3, 's-team-view.png'); await e3.close();
   // 휴대폰
   const { p: m } = await user('a@test.com', '김테스트', false, { ...devices['iPhone 13'] });
   await m.waitForSelector('.st-head h1'); await m.waitForTimeout(500);

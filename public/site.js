@@ -13,7 +13,7 @@
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const H = () => window.SB_HOLIDAYS || {};
   const sundayOf = (d) => S.addDays(d, -S.parse(d).getDay());
-  let me = null, db = null, base = null, sched = { projects: [], groups: [], members: [] }, siteData = {}, cur = null, projKeys = {};
+  let me = null, db = null, base = null, sched = { projects: [], groups: [], members: [], mteams: [] }, siteData = {}, cur = null, projKeys = {};
   let stdOpen = false, perOpen = false, newOpen = false, moveOpen = false, scrolledFor = null, focusSel = null, rowDrag = null;
   const home = () => S.addDays(sundayOf(S.today()), -7); // 지난주 일요일부터 3주
   let weekBase = home();
@@ -22,7 +22,8 @@
   const withPreview = (tl) => (preview ? tl.map((t) => (preview.tasks[t.id] ? { ...t, ...preview.tasks[t.id], id: t.id } : t)) : tl);
   const isLive = (id) => !!(preview && preview.tasks[id]);
 
-  const canEdit = (site) => !!me && (me.admin || S.isManager(site, sched.members, me.name) || (site.manual && site.uid === me.uid));
+  // 공정표 고치기: 관리자 + 공무팀·시공팀(구성원 표의 팀) + 그 현장 소장 + 직접 등록 현장 만든 사람. 나머지는 보기만
+  const canEdit = (site) => !!me && (me.admin || S.isSiteTeam(sched.members, sched.mteams, me.name) || S.isManager(site, sched.members, me.name) || (site.manual && site.uid === me.uid));
   // 직접 등록 현장의 정보 고치기·삭제·옮기기: 만든 사람 + 관리자 (규칙도 같음)
   const canManage = (site) => !!me && !!site && site.manual && (me.admin || site.uid === me.uid);
   const canCreate = () => !!me;
@@ -119,7 +120,7 @@
 
   function gtCard(s, tlRaw, edit) {
     const tl = tlRaw, drag = edit && canDrag();
-    const help = !edit ? '보기만 (수정: 소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
+    const help = !edit ? '보기만 (수정: 공무팀·시공팀·소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
     return `<div class="card gt-card"><div class="card-h"><h2>공정표</h2><span class="st-ro">${help}</span>
         <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
       <div class="gt-pc">PC에서 확인해 주세요${shareOk() ? '<br><button type="button" class="btn" data-share title="PDF 공유" aria-label="PDF 공유" style="margin-top:12px;padding:7px 11px;line-height:0"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/></svg></button>' : ''}</div>
@@ -682,7 +683,7 @@
     me = a; db = firebase.database();
     base = db.ref('spaces/' + a.spaceKey + '/data');
     const got = new Set();
-    ['projects', 'groups', 'members'].forEach((k) => base.child(k).on('value', (s) => { sched[k] = S.list(s.val()); if (k === 'projects') { projKeys = {}; s.forEach((c) => { const v = c.val(); if (v && v.id) projKeys[v.id] = c.key; }); } got.add(k); if (got.size === 3) redraw(true); }));
-    db.ref('site').on('value', (s) => { siteData = s.val() || {}; if (got.size === 3) redraw(true); }, (e) => { $('#main').innerHTML = `<div class="st-empty">불러오지 못했어요: ${esc(e.message)}</div>`; });
+    ['projects', 'groups', 'members', 'mteams'].forEach((k) => base.child(k).on('value', (s) => { sched[k] = S.list(s.val()); if (k === 'projects') { projKeys = {}; s.forEach((c) => { const v = c.val(); if (v && v.id) projKeys[v.id] = c.key; }); } got.add(k); if (got.size === 4) redraw(true); }));
+    db.ref('site').on('value', (s) => { siteData = s.val() || {}; if (got.size === 4) redraw(true); }, (e) => { $('#main').innerHTML = `<div class="st-empty">불러오지 못했어요: ${esc(e.message)}</div>`; });
   });
 })();
