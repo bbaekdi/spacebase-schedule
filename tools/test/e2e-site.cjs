@@ -307,16 +307,19 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await a.screenshot({ path: SH + '/s2-home.png' });
   // 홈 "오늘 공정 등록" 카드: 내가 소장인 현장만, 오늘 등록한 내용이 채워져 있고 다시 등록하면 내용만 바뀜
   await a.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
+  log((await a.locator('#regNote').isVisible()) === false && (await a.locator('#regOpenBtn').isVisible()), '홈: 일정 등록 버튼만 보이고 입력칸은 안 보임');
+  await a.click('#regOpenBtn'); await a.waitForSelector('#regDlg[open]');
   const regOpts = await a.locator('#regSite option').allInnerTexts();
   log(await a.locator('#regCard').isVisible() && regOpts.join() === '테스트 오피스', `홈: 소장(김테스트)에게 "오늘 공정 등록" 카드, 내가 소장인 진행 현장만 (${regOpts.join(', ')})`);
   await a.waitForFunction(() => document.getElementById('regNote').value === '도장공사 - 퍼티', null, { timeout: 5000 }).catch(() => {});
   log((await a.inputValue('#regNote')) === '도장공사 - 퍼티' && (await a.locator('#regBtn').innerText()) === '내용 고치기' && /오늘 등록됨/.test(await a.locator('#regSt').innerText()), '홈: 오늘 이미 등록한 내용이 글칸에 보이고 버튼은 "내용 고치기"');
   await a.fill('#regNote', '수장공사 - 바닥 마감\n준공 청소'); await a.click('#regBtn'); await a.waitForTimeout(800);
+  log(!(await a.locator('#regDlg[open]').count()) && /✓/.test(await a.locator('#regHomeSt').innerText()), '등록하면 창이 닫히고 홈에 결과 표시');
   { const its = (await get(`spaces/${SPACE}/calendar/items`)) || {}; const it = its['site-p1-' + TODAY.replace(/-/g, '')]; log(Object.keys(its).filter((k) => k.startsWith('site-p1')).length === 1 && it.description === '수장공사 - 바닥 마감\n준공 청소' && it.title === '테스트 오피스', '홈에서 등록 → 같은 일정 한 건, 공정 내용이 바뀜'); }
-  await put(`spaces/${SPACE}/calendar/items/site-p1-${TODAY.replace(/-/g, '')}`, null); await a.reload(); await a.waitForSelector('#regCard:not(.hidden)');
+  await put(`spaces/${SPACE}/calendar/items/site-p1-${TODAY.replace(/-/g, '')}`, null); await a.reload(); await a.waitForSelector('#regCard:not(.hidden)'); await a.click('#regOpenBtn'); await a.waitForSelector('#regDlg[open]');
   await a.waitForFunction(() => document.getElementById('regBtn').textContent === '일정 등록' && document.getElementById('regNote').value.length > 0, null, { timeout: 5000 }).catch(() => {});
   log(/ - /.test(await a.inputValue('#regNote')) && (await a.locator('#regBtn').innerText()) === '일정 등록', '홈: 아직 등록 안 했으면 공정표의 오늘 공정으로 미리 채움');
-  if (SH) await a.locator('#regCard').screenshot({ path: SH + '/home-regcard.png' });
+  if (SH) await a.screenshot({ path: SH + '/home-regdlg.png' });
   await a.fill('#regNote', '목공사 - 벽체 합판 보강'); await a.click('#regBtn'); await a.waitForTimeout(800);
   { const it = ((await get(`spaces/${SPACE}/calendar/items`)) || {})['site-p1-' + TODAY.replace(/-/g, '')]; log(!!it && it.allDay && it.by === '김테스트' && it.description === '목공사 - 벽체 합판 보강' && it.start === new Date(`${TODAY}T00:00:00+09:00`).toISOString(), '홈에서 새로 등록 → 오늘 하루 종일 + 공정 내용'); }
   await a.goto(B + 'calendar.html'); await a.waitForFunction(() => /테스트 오피스/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
@@ -329,8 +332,8 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await c.waitForSelector('.st-head h1');
   log((await c.locator('[data-calreg]').count()) === 1 && (await c.locator('[data-std]').count()) === 1 && (await c.locator('[data-per]').count()) === 1, '관리자: 일정 등록 · 기간 고치기 · 수정 가능');
   await c.goto(B + 'portal.html'); await c.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
-  { const o = await c.locator('#regSite option').allInnerTexts(); log(await c.locator('#regCard').isVisible() && o.includes('테스트 오피스') && o.includes('기간 미정 현장') === false && o.length >= 1, `홈: 관리자(소장 아님)도 "오늘 공정 등록" 카드가 보이고 모든 진행 현장을 고름 (${o.join(', ')})`); }
-  if (SH) await c.locator('#regCard').screenshot({ path: SH + '/home-regcard-admin.png' });
+  { await c.click('#regOpenBtn'); const o = await c.locator('#regSite option').allInnerTexts(); log(await c.locator('#regOpenBtn').isVisible() && o.includes('테스트 오피스') && o.includes('기간 미정 현장') === false && o.length >= 1, `홈: 관리자(소장 아님)도 "오늘 공정 등록" 카드가 보이고 모든 진행 현장을 고름 (${o.join(', ')})`); }
+  await c.keyboard.press('Escape');
   const shotGt = async (pg, f) => { await pg.locator('.gt-card').scrollIntoViewIfNeeded(); const bx = await pg.locator('.gt-card').boundingBox(); await pg.screenshot({ path: SH + '/' + f, clip: { x: bx.x, y: bx.y, width: bx.width, height: Math.min(bx.height, 360) } }); };
   // 공무팀·시공팀: 소장이 아니어도 모든 현장 공정표를 고침 / 관리부(다른 팀)는 보기만
   const { p: e1 } = await user('e1@test.com', '정시공', false);
@@ -362,6 +365,10 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await m.goto(B + 'portal.html'); await m.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
   { const bx = await m.locator('#regCard').boundingBox(); const vw = m.viewportSize().width; log(!!bx && bx.x >= 0 && bx.x + bx.width <= vw + 1 && (await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)), '휴대폰 홈: "오늘 공정 등록" 카드가 화면 폭 안에 들어감 (가로 밀림 없음)'); }
   if (SH) { await m.evaluate(() => scrollTo(0, 0)); await m.screenshot({ path: SH + '/home-mobile.png' }); }
+  await m.click('#regOpenBtn'); await m.waitForSelector('#regDlg[open]'); await m.waitForTimeout(600);
+  { const bx = await m.locator('#regDlg').boundingBox(); log(!!bx && bx.x >= 0 && bx.x + bx.width <= m.viewportSize().width + 1, '휴대폰: 일정 등록 창이 화면 폭 안에 들어감'); }
+  if (SH) await m.screenshot({ path: SH + '/home-regdlg-mobile.png' });
+  await m.keyboard.press('Escape');
   await m.goto(B + 'site.html'); await m.waitForSelector('.st-head h1');
   // 현장 공정 전체 삭제 (+ Ctrl+Z 로 한 번에 복구)
   await a.goto(B + 'site.html'); await a.waitForSelector('.gt');
