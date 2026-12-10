@@ -329,7 +329,13 @@
     },
     getGcal, setGcal, google: googleApi,
     async add(body) { const r = space.child('calendar/items').push(); await r.set(cleanItem(body, cred.name)); return { id: r.key }; },
-    async update(id, body) { await space.child('calendar/items/' + id).set(cleanItem(body, cred.name)); return { id }; },
+    // 고쳐도 "쓴 사람(by)"은 그대로 둔다 → 지우기는 쓴 사람·관리자만 (규칙도 같음)
+    async update(id, body) {
+      const ref = space.child('calendar/items/' + id);
+      const by = (await ref.child('by').once('value')).val();
+      const it = cleanItem(body, by || 'x'); if (by) it.by = by; else delete it.by;
+      await ref.set(it); return { id };
+    },
     async remove(id) { await space.child('calendar/items/' + id).remove(); return { ok: true }; },
   };
 
