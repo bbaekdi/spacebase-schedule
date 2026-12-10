@@ -83,6 +83,8 @@
   .regst.ok { color: #1e7a3c; font-weight: 700; }
   #regDlg .regst { min-height: 1em; }
   @media (max-width: 720px) { .apps, .apps.three, .apps.four, .grid { grid-template-columns: minmax(0, 1fr); } .app { padding: 16px; } }
+  /* 폰: 오늘·다가오는 일정을 위로, 노란 바로가기 카드는 아래로 (아래 탭으로도 이동 가능) */
+  @media (max-width: 720px) { .right { display: flex; flex-direction: column; } .right > .grid { order: 1; } .right > .apps { order: 2; margin: 14px 0 0; } .profile .acts { grid-template-columns: 1fr 1fr; padding-top: 14px; } .profile .acts a { justify-content: center; padding: 9px 6px; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
