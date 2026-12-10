@@ -14,7 +14,7 @@
   const H = () => window.SB_HOLIDAYS || {};
   const sundayOf = (d) => S.addDays(d, -S.parse(d).getDay());
   let me = null, db = null, base = null, sched = { projects: [], groups: [], members: [], mteams: [] }, siteData = {}, cur = null, projKeys = {};
-  let stdOpen = false, perOpen = false, calOpen = false, newOpen = false, moveOpen = false, scrolledFor = null, focusSel = null, rowDrag = null;
+  let perOpen = false, calOpen = false, newOpen = false, moveOpen = false, scrolledFor = null, focusSel = null, rowDrag = null;
   const home = () => S.addDays(sundayOf(S.today()), -7); // 지난주 일요일부터 3주
   let weekBase = home();
   const canDrag = () => matchMedia('(pointer: fine)').matches && innerWidth > 900;
@@ -123,14 +123,13 @@
     const tl = tlRaw, drag = edit && canDrag();
     const help = !edit ? '보기만 (수정: 공무팀·시공팀·소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
     return `<div class="card gt-card"><div class="card-h"><h2>공정표</h2><span class="st-ro">${help}</span>
-        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-std>표준 공정표 넣기</button>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
+        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-xlsx title="회사에서 작업한 공정표 엑셀 파일(.xlsx)로 이 현장 공정표를 채워요">엑셀 올리기</button><input type="file" data-xlsxfile accept=".xlsx" hidden>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
       <div class="gt-pc">PC에서 확인해 주세요${shareOk() ? '<br><button type="button" class="btn" data-share title="PDF 공유" aria-label="PDF 공유" style="margin-top:12px;padding:7px 11px;line-height:0"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/></svg></button>' : ''}</div>
-      ${stdOpen && edit ? stdForm(s, tl) : ''}
       ${gpSheet(s, tl)}
       <div class="gt-scroll">${gtTable(s, withPreview(tl), edit)}</div>
       ${edit && drag ? catList(tl) : ''}
       ${edit && !tl.length ? '<button type="button" class="btn" data-addfirst style="margin-top:10px">+ 첫 공정 줄 추가</button>' : ''}
-      ${!tl.length ? `<div class="st-none" style="margin-top:10px">아직 공정이 없어요. ${edit ? '"표준 공정표 넣기"를 누르면 회사 공정표의 공종·공정이 착공일 기준 날짜로 들어가요.' : ''}</div>` : ''}
+      ${!tl.length ? `<div class="st-none" style="margin-top:10px">아직 공정이 없어요. ${edit ? '"엑셀 올리기"를 누르고 회사 공정표 엑셀 파일(.xlsx)을 고르면 공종·공정·일정이 그대로 들어가요.' : ''}</div>` : ''}
     </div>`;
   }
   // ---------- 인쇄 전용 공정표 (회사 엑셀 공정표 PDF 와 같은 모양) ----------
@@ -173,10 +172,6 @@
     const foot = `<tr class="ft"><td colspan="3" class="hb">비 &nbsp;고</td><td colspan="${days.length}" class="note">※ 자재수급 및 현장 조건에 따라 일정의 변화가 있을 수 있습니다.</td><td class="bg"></td></tr>`;
     return `<div class="gp" aria-hidden="true"><div class="gp-in" style="--r:${nRows}"><h1 class="gp-t">INTERIOR PROGRESS SCHEDULE</h1><div class="gp-n">공 사 명 : &nbsp;${esc(s.name)}</div>
       <div class="gp-tw"><table class="gpt"><colgroup><col class="c-cat"><col class="c-nm"><col class="c-lb">${days.map(() => '<col>').join('')}<col class="c-bg"></colgroup><thead>${head}</thead><tbody>${rows || `<tr class="g1"><td class="cat"></td><td class="nm"></td><td class="lb"></td>${days.map((d) => `<td class="d ${moStart.has(d) ? 'ms' : ''}"></td>`).join('')}<td class="bg"></td></tr>`}</tbody><tfoot>${foot}</tfoot></table><div class="gp-f"><span>SPACEBASE SCHEDULE</span><span>스페이스베이스</span></div></div></div></div>`;
-  }
-  function stdForm(s, tl) {
-    return `<form class="gt-std"><b>표준 공정표 넣기</b><span>회사 공정표의 공정 ${S.STD_TASKS.length}개를 착공일부터 36일 일정으로 넣어요.${tl.length ? ' 이름이 같은 공정은 날짜만 바꾸고, 다른 공정은 그대로 둬요.' : ''}</span>
-      <label>착공일 <input type="date" name="st" value="${esc(s.st || S.today())}" required></label><button class="btn primary" type="submit">넣기</button><button class="btn" type="button" data-stdclose>취소</button></form>`;
   }
   // 공종 이름 후보 (공종 칸 입력 자동완성)
   const catList = (tl) => `<datalist id="gtCats">${[...new Set(tl.map(catOf))].map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`;
@@ -414,7 +409,7 @@
     if (lists().all.some((x) => S.norm(x.name) === S.norm(v.name)) && !confirm(`"${v.name}" 이름의 현장이 이미 있어요.\n그래도 새로 등록할까요?`)) return;
     const id = 'm-' + db.ref().push().key;
     return iRef(id).set({ ...v, uid: me.uid, by: me.name, at: Date.now() }).then(() => {
-      newOpen = false; flash(`"${v.name}" 현장을 등록했어요. "표준 공정표 넣기"로 공정표를 만들어 보세요.`);
+      newOpen = false; flash(`"${v.name}" 현장을 등록했어요. "엑셀 올리기"로 공정표를 만들어 보세요.`);
       siteData[id] = { ...(siteData[id] || {}), info: { ...v, uid: me.uid } };
       location.hash = 's=' + encodeURIComponent(id);
     }).catch(fail);
@@ -504,18 +499,45 @@
     flash(`공정 ${tl.length}개를 모두 지웠어요. 잘못 지웠으면 Ctrl+Z`);
     return write(Object.fromEntries(tl.map((t) => [t.id, null])), '공정 전체 삭제');
   }
-  // 표준 공정표 넣기: 이름이 같은 공정은 공종·날짜만 바꾸고, 없는 공정은 새로 (다른 공정은 그대로)
-  function putStd(st) {
-    const tl = S.taskList(tasksOf(cur.id)), byName = new Map(tl.map((t) => [S.norm(t.name), t]));
-    if (tl.length && !confirm(`지금 공정 ${tl.length}개가 있어요.\n표준 공정표와 이름이 같은 공정은 날짜를 바꾸고, 없는 공정은 새로 넣을까요?\n(다른 공정은 그대로 둬요)`)) return;
-    const up = {};
-    S.STD_TASKS.forEach(([cat, name, r], i) => {
-      const d = S.stdDates(r, st), ex = byName.get(S.norm(name));
-      if (ex) Object.assign(up, { [ex.id + '/cat']: cat, [ex.id + '/order']: i + 1, [ex.id + '/start']: d.start, [ex.id + '/end']: d.end, [ex.id + '/plus']: d.plus, [ex.id + '/minus']: null, [ex.id + '/by']: me.name, [ex.id + '/at']: Date.now() });
-      else up[db.ref().push().key] = { cat, name, order: i + 1, start: d.start, end: d.end, ...(d.plus ? { plus: d.plus } : {}), ...stamp() };
+  // 엑셀 올리기: 회사 공정표 엑셀(.xlsx) → 이 현장 공정표. 이름이 같은 공정은 그 줄을 살려 날짜만 바꾸고(완료 표시 유지),
+  // 엑셀에 없는 기존 공정은 지움. 기존 공정이 있으면 먼저 확인창 + 바꾸기 전 내용을 파일(백업)로 내려받음, Ctrl+Z 로도 되돌림
+  const tsvOf = (tl) => ['공종\t공종 상세\t시작\t끝\t추가한 날'].concat(tl.map((t) => [t.cat || '', t.name || '', t.start || '', t.end || '', Object.keys(t.plus || {}).sort().join(',')].join('\t'))).join('\n');
+  function backupFile(site, tl) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + tsvOf(tl)], { type: 'text/tab-separated-values;charset=utf-8' }));
+    a.download = `공정표-백업-${site.name}-${S.today().replace(/-/g, '')}.tsv`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  async function importXlsx(file) {
+    if (!file) return;
+    if (!/\.xlsx$/i.test(file.name)) return alert('엑셀 파일(.xlsx)만 올릴 수 있어요.\n(.xls 파일이면 엑셀에서 "다른 이름으로 저장 → Excel 통합 문서(.xlsx)"로 저장해 주세요)');
+    if (file.size > 8 * 1024 * 1024) return alert('파일이 너무 커요. (8MB 이하)');
+    let g;
+    try {
+      const book = await SBXlsx.readBook(await file.arrayBuffer());
+      for (const sh of book.sheets) { const r = SBXlsx.parseGantt(sh, { ref: cur.st || S.today() }); if (r && !r.error) { g = r; break; } g = g || r; }
+    } catch (e) { return alert(e.message || '엑셀 파일을 읽지 못했어요.'); }
+    if (!g) return alert('공정표 양식을 못 찾았어요.\n엑셀 첫 줄 근처에 "공종", "공종 상세" 칸이 있어야 해요.');
+    if (g.error) return alert(g.error);
+    if (!g.tasks.length) return alert('공정을 하나도 못 찾았어요.');
+    const tl = S.taskList(tasksOf(cur.id)), n = g.tasks.length, dated = g.tasks.filter((t) => t.ranges.length).length;
+    const msg = `"${file.name}" 에서 공정 ${n}개를 찾았어요. (일정이 있는 공정 ${dated}개, ${g.first} ~ ${g.last})\n`;
+    if (tl.length) {
+      if (!confirm(msg + `\n지금 이 현장 공정표(${tl.length}개)를 엑셀 내용으로 바꿀까요?\n· 바꾸기 전 내용은 백업 파일로 내려받아요.\n· 잘못되면 Ctrl+Z 로 되돌릴 수 있어요.`)) return;
+      backupFile(cur, tl);
+    } else if (!confirm(msg + '\n이 내용으로 공정표를 만들까요?')) return;
+    const byName = new Map(tl.map((t) => [S.norm(t.name), t])), used = new Set(), up = {};
+    g.tasks.forEach((t, i) => {
+      const cat = t.cat.slice(0, 20), name = t.name.slice(0, 30), r = t.ranges, ex = byName.get(S.norm(name));
+      const plus = {}; r.slice(1).forEach(([a, b]) => { for (let d = a; d <= b; d = S.addDays(d, 1)) plus[d] = true; });
+      if (ex && !used.has(ex.id)) {
+        used.add(ex.id);
+        Object.assign(up, { [ex.id + '/cat']: cat || null, [ex.id + '/order']: i + 1, [ex.id + '/start']: r.length ? r[0][0] : null, [ex.id + '/end']: r.length ? r[0][1] : null, [ex.id + '/plus']: Object.keys(plus).length ? plus : null, [ex.id + '/minus']: null, [ex.id + '/by']: me.name, [ex.id + '/at']: Date.now() });
+      } else up[db.ref().push().key] = { ...(cat ? { cat } : {}), name, order: i + 1, ...(r.length ? { start: r[0][0], end: r[0][1] } : {}), ...(Object.keys(plus).length ? { plus } : {}), ...stamp() };
     });
-    stdOpen = false;
-    return write(up, '표준 공정표 넣기');
+    tl.forEach((t) => { if (!used.has(t.id)) up[t.id] = null; });
+    flash(`엑셀에서 공정 ${n}개를 넣었어요. 잘못됐으면 Ctrl+Z`);
+    return write(up, '엑셀 올리기');
   }
 
   // ---------- 누르기 ----------
@@ -540,9 +562,8 @@
     if (e.target.closest('[data-per]')) { perOpen = !perOpen; return drawMain(); }
     if (e.target.closest('[data-perclose]')) { perOpen = false; return drawMain(); }
     if (e.target.closest('[data-clearall]')) return clearAll();
-    if (e.target.closest('[data-std]')) { stdOpen = !stdOpen; return drawMain(); }
+    if (e.target.closest('[data-xlsx]')) { const f = $('[data-xlsxfile]'); if (f) { f.value = ''; f.click(); } return; }
     if (e.target.closest('[data-addfirst]')) return insertRow(null, 1);
-    if (e.target.closest('[data-stdclose]')) { stdOpen = false; return drawMain(); }
     const tr = e.target.closest('tr[data-t]');
     const clr = e.target.closest('[data-clear]');
     if (clr) { const host = clr.closest('[data-t]'); if (host) clearSchedule(host.dataset.t); return; }
@@ -565,11 +586,10 @@
     if (cf) { e.preventDefault(); if (cur && canEdit(cur)) registerCal(cf.note.value); return; }
     const per = e.target.closest('.gt-per');
     if (per) { e.preventDefault(); if (cur && canEdit(cur)) savePeriod(per.st.value, per.en.value); return; }
-    const std = e.target.closest('.gt-std');
-    if (std) { e.preventDefault(); if (cur && canEdit(cur) && std.st.value) putStd(std.st.value); return; }
   });
   document.addEventListener('change', (e) => {
     if (!cur || !canEdit(cur)) return;
+    if (e.target.matches('[data-xlsxfile]')) { importXlsx(e.target.files[0]); return; }
     const tr = e.target.closest('tr[data-t]'); if (!tr) return;
     const t = tasksOf(cur.id)[tr.dataset.t]; if (!t) return;
     if (e.target.classList.contains('chk')) writeTask(tr.dataset.t, { done: e.target.checked, ...stamp() }, '완료 체크');
@@ -678,7 +698,7 @@
     const prev = cur && cur.id;
     cur = L.all.find((s) => s.id === id) || (id ? null : L.active[0] || L.undated[0] || null);
     if (id) newOpen = false;
-    if ((cur && cur.id) !== prev) { stdOpen = false; perOpen = false; calOpen = false; moveOpen = false; undoStack = []; redoStack = []; fresh = null; }
+    if ((cur && cur.id) !== prev) { perOpen = false; calOpen = false; moveOpen = false; undoStack = []; redoStack = []; fresh = null; }
     drawSide(); drawMain();
   }
   window.addEventListener('hashchange', route);

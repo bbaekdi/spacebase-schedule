@@ -2,6 +2,7 @@
 // 에뮬레이터 + 로컬 서버를 켠 뒤 node tools/test/emu-seed.mjs && node tools/test/e2e-site.cjs <스크린샷 폴더>
 const { chromium, devices } = require('playwright');
 const crypto = require('crypto');
+const { buildXlsx } = require('./xlsx-fixture.cjs');
 const SH = process.argv[2], B = 'http://127.0.0.1:8080/', DB = 'http://127.0.0.1:9000/', NS = '?ns=spacebase-schedule-default-rtdb';
 const SPACE = crypto.createHash('sha256').update('spacebase:testcode').digest('hex');
 let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? '✓ ' : '✗ ') + m); };
@@ -43,16 +44,16 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // 공정표 한 장 (왼쪽엔 현장 목록만)
   log((await a.locator('#side .st-tp').count()) === 0 && (await a.locator('.gt').count()) === 1, '공정표 (왼쪽엔 현장 목록만)');
   const row = (n) => `tr:has(input.nmc[value="${n}"])`, cell = (id, d) => `tr[data-t="${id}"] td.d[data-day="${d}"]`;
-  // 표준 공정표 넣기: 착공일 기준 날짜 (착공 = 10일 전)
-  await a.click('[data-std]'); await a.fill('.gt-std input[name=st]', plus(-10)); await a.click('.gt-std button[type=submit]');
+  // 엑셀 올리기: 착공일 기준 날짜 (착공 = 10일 전)
+  await a.setInputFiles('[data-xlsxfile]', { name: '공정표.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: buildXlsx(plus(-10)) });
   await a.waitForFunction(() => document.querySelectorAll('tr[data-t]').length === 37);
-  log(true, '표준 공정표 넣기 → 공정 37개');
+  log(true, '엑셀 올리기 → 공정 37개');
   const cut = await a.locator('td.cat input.catc').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.value));
   log(cut.length === 0, `공종 칸 글자가 잘리지 않음 ${cut.length ? '(잘림: ' + cut.join(', ') + ')' : ''}`);
   log((await a.locator('td.cat[rowspan="4"]:has(input.catc[value="목공사"])').count()) === 1 && (await a.locator('td.cat:has(input.catc[value="보양,철거공사"])').count()) === 1, '공종 칸이 세로로 합쳐짐 (목공사 4줄)');
   const mokId = await a.getAttribute(row('벽체 MDF 마감판넬 작업'), 'data-t');
   const m0 = await get(`site/p1/tasks/${mokId}`);
-  log(m0.cat === '목공사' && m0.start === plus(-1) && m0.end === plus(3), `표준 날짜: 벽체 MDF = 착공 10~14일째 (${m0.start}~${m0.end})`);
+  log(m0.cat === '목공사' && m0.start === plus(-1) && m0.end === plus(3), `엑셀 날짜: 벽체 MDF = 착공 10~14일째 (${m0.start}~${m0.end})`);
   const wsId = await a.getAttribute(row('위생 설비 공사'), 'data-t'), ws0 = await get(`site/p1/tasks/${wsId}`);
   log(ws0.start === plus(-3) && ws0.end === plus(3) && !!ws0.plus[plus(20)] && !!ws0.plus[plus(21)] && (await a.locator(`tr[data-t="${wsId}"] td.d.on`).count()) === 9, '떨어진 두 기간도 회색 칸 (위생 설비 8~14일 + 31~32일, 9칸)');
   log((await a.locator('thead th.mo').count()) >= 2 && (await a.locator('thead th.dn.td').innerText()) === String(+TODAY.slice(8)) && (await a.locator('thead th.dp.jg').innerText()) === '준공', '머리: 월·일·요일·기간 / 오늘 칸 / 준공 칸');
@@ -292,7 +293,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // 다른 직원 (소장 아님)
   const { p: b } = await user('b@test.com', '이시험', false);
   await b.waitForSelector('.st-head h1');
-  log((await b.locator('[data-calreg]').count()) === 0 && (await b.locator('[data-per]').count()) === 0 && (await b.locator('.st-seg.drag').count()) === 0 && (await b.locator('[data-std]').count()) === 0 && (await b.locator('.gt-add').count()) === 0 && (await b.locator('.gt.edit').count()) === 0 && (await b.locator('.gt [data-clear]').count()) === 0 && (await b.locator('.gt input.chk').count()) === 0, '소장 아닌 직원: 일정 등록·기간 고치기·추가·끌기 없음 (보기만)');
+  log((await b.locator('[data-calreg]').count()) === 0 && (await b.locator('[data-per]').count()) === 0 && (await b.locator('.st-seg.drag').count()) === 0 && (await b.locator('[data-xlsx]').count()) === 0 && (await b.locator('.gt-add').count()) === 0 && (await b.locator('.gt.edit').count()) === 0 && (await b.locator('.gt [data-clear]').count()) === 0 && (await b.locator('.gt input.chk').count()) === 0, '소장 아닌 직원: 일정 등록·기간 고치기·추가·끌기 없음 (보기만)');
   log((await b.locator('.gt td.d.on').count()) > 0 && (await b.locator('.st-seg').count()) > 0, '다른 직원도 표·캘린더를 봄');
   await b.goto(B + 'band.html'); await b.waitForTimeout(1500);
   await put('board/posts/old_att', { cat: 'attend', text: '옛 출근 글', siteName: '테스트 오피스', uid: 'x', name: '옛', at: 5, commentCount: 0 });
@@ -330,7 +331,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // 관리자 (소장 아님): 일정 등록 버튼 보임
   const { p: c } = await user('c@test.com', '박관리', true);
   await c.waitForSelector('.st-head h1');
-  log((await c.locator('[data-calreg]').count()) === 1 && (await c.locator('[data-std]').count()) === 1 && (await c.locator('[data-per]').count()) === 1, '관리자: 일정 등록 · 기간 고치기 · 수정 가능');
+  log((await c.locator('[data-calreg]').count()) === 1 && (await c.locator('[data-xlsx]').count()) === 1 && (await c.locator('[data-per]').count()) === 1, '관리자: 일정 등록 · 기간 고치기 · 수정 가능');
   await c.goto(B + 'portal.html'); await c.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
   { await c.click('#regOpenBtn'); const o = await c.locator('#regSite option').allInnerTexts(); log(await c.locator('#regOpenBtn').isVisible() && o.includes('테스트 오피스') && o.includes('기간 미정 현장') === false && o.length >= 1, `홈: 관리자(소장 아님)도 "오늘 공정 등록" 카드가 보이고 모든 진행 현장을 고름 (${o.join(', ')})`); }
   await c.keyboard.press('Escape');
@@ -338,18 +339,18 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // 공무팀·시공팀: 소장이 아니어도 모든 현장 공정표를 고침 / 관리부(다른 팀)는 보기만
   const { p: e1 } = await user('e1@test.com', '정시공', false);
   await e1.waitForSelector('.st-head h1'); await e1.waitForTimeout(400);
-  log((await e1.locator('[data-std]').count()) === 1 && (await e1.locator('[data-clearall]').count()) === 1 && (await e1.locator('.st-seg.drag').count()) > 0 && (await e1.locator('[data-ins]').count()) > 0, '시공팀(소장 아님): 표준 공정표 넣기·전체 삭제·끌기·줄 추가 보임');
+  log((await e1.locator('[data-xlsx]').count()) === 1 && (await e1.locator('[data-clearall]').count()) === 1 && (await e1.locator('.st-seg.drag').count()) > 0 && (await e1.locator('[data-ins]').count()) > 0, '시공팀(소장 아님): 엑셀 올리기·전체 삭제·끌기·줄 추가 보임');
   const e1Id = await e1.getAttribute('tr[data-t]', 'data-t'); const e1Nm = e1.locator(`tr[data-t="${e1Id}"] input.nmc`); const e1Old = await e1Nm.inputValue();
   await e1Nm.fill('시공팀 수정'); await e1Nm.press('Enter'); await e1.waitForTimeout(700);
   log((await get(`site/p1/tasks/${e1Id}/name`)) === '시공팀 수정', '시공팀: 공정 이름 수정이 저장됨');
   await put(`site/p1/tasks/${e1Id}/name`, e1Old); await shotGt(e1, 's-team-edit.png'); await e1.close();
   const { p: e2 } = await user('e2@test.com', '최공무', false);
   await e2.waitForSelector('.st-head h1'); await e2.waitForTimeout(400);
-  log((await e2.locator('[data-std]').count()) === 1 && (await e2.locator('[data-clearall]').count()) === 1, '공무팀(소장 아님): 표준 공정표 넣기·전체 삭제 보임');
+  log((await e2.locator('[data-xlsx]').count()) === 1 && (await e2.locator('[data-clearall]').count()) === 1, '공무팀(소장 아님): 엑셀 올리기·전체 삭제 보임');
   await e2.close();
   const { p: e3 } = await user('e3@test.com', '한관리', false);
   await e3.waitForSelector('.st-head h1'); await e3.waitForTimeout(400);
-  log((await e3.locator('[data-std]').count()) === 0 && (await e3.locator('[data-clearall]').count()) === 0 && (await e3.locator('[data-ins]').count()) === 0 && (await e3.locator('.st-seg.drag').count()) === 0 && (await e3.locator('[data-print]').count()) === 1, '관리부(다른 팀): 보기·인쇄만');
+  log((await e3.locator('[data-xlsx]').count()) === 0 && (await e3.locator('[data-clearall]').count()) === 0 && (await e3.locator('[data-ins]').count()) === 0 && (await e3.locator('.st-seg.drag').count()) === 0 && (await e3.locator('[data-print]').count()) === 1, '관리부(다른 팀): 보기·인쇄만');
   await shotGt(e3, 's-team-view.png');
   await e3.goto(B + 'portal.html'); await e3.waitForSelector('.grid'); await e3.waitForTimeout(2000);
   log(!(await e3.locator('#regCard').isVisible()), '홈: 소장 현장이 없는 사람은 "오늘 공정 등록" 카드 안 보임');
@@ -359,7 +360,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await m.waitForSelector('.st-head h1'); await m.waitForTimeout(500);
   log(await m.locator('#pick').isVisible(), '휴대폰: 현장 고르기 칸');
   log((await m.locator('.gt-pc').isVisible()) && /PC에서 확인/.test(await m.locator('.gt-pc').innerText()) && !(await m.locator('.gt-scroll').isVisible()), '휴대폰: 공정표는 가려지고 "PC에서 확인" 안내만 보임');
-  log(!(await m.locator('.gt-card [data-std], .gt-card [data-print]').first().isVisible().catch(() => false)), '휴대폰: 공정표 카드의 버튼도 숨김');
+  log(!(await m.locator('.gt-card [data-xlsx], .gt-card [data-print]').first().isVisible().catch(() => false)), '휴대폰: 공정표 카드의 버튼도 숨김');
   log((await m.locator('.st-wk').count()) === 3 && (await m.locator('.st-seg.drag').count()) === 0 && (await m.locator('.st-seg').count()) > 0, '휴대폰: 3주 캘린더는 보기만');
   await m.screenshot({ path: SH + '/s3-mobile.png', fullPage: true });
   await m.goto(B + 'portal.html'); await m.waitForSelector('#regCard:not(.hidden)', { timeout: 8000 }).catch(() => {});
@@ -391,9 +392,9 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const projAfter = await get(`spaces/${SPACE}/data/projects`);
   log(projAfter.length === 4, '주간 스케줄 현장 목록은 바뀌지 않음');
   log(/수주 전 · 직접 등록\s*수주전 테스트/.test(await a.locator('#side').innerText()) && /소장: 이시험 사원/.test(await a.locator('.st-head').innerText()), '왼쪽 목록 "수주 전 · 직접 등록" 묶음 + 소장 이름');
-  await a.click('[data-std]'); await a.fill('.gt-std input[name=st]', plus(3)); await a.click('.gt-std button[type=submit]');
+  await a.setInputFiles('[data-xlsxfile]', { name: '공정표.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: buildXlsx(plus(3)) });
   await a.waitForFunction(() => document.querySelectorAll('tr[data-t]').length === 37);
-  log(Object.keys((await get(`site/${mid}/tasks`)) || {}).length === 37, '직접 등록 현장도 표준 공정표 넣기 (공정 37개)');
+  log(Object.keys((await get(`site/${mid}/tasks`)) || {}).length === 37, '직접 등록 현장도 엑셀 올리기 (공정 37개)');
   log((await a.locator('.gp-in').count()) === 1 && /수주전 테스트/.test(await a.locator('.gp-n').innerText()), '인쇄용 공정표도 같은 모양으로 만들어짐');
   await a.screenshot({ path: SH + '/s5-manual-site.png' });
   // 정보 고치기
@@ -403,7 +404,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // 소장(만든 사람 아님): 공정은 고칠 수 있지만 삭제·옮기기 버튼은 없음
   // (b = 이시험, 위에서 로그인한 그 사람)
   await b.goto(B + 'site.html#s=' + encodeURIComponent(mid)); await b.waitForSelector('.st-head h1'); await b.waitForTimeout(400);
-  log((await b.locator('[data-delsite]').count()) === 0 && (await b.locator('[data-movesite]').count()) === 0 && (await b.locator('[data-std]').count()) === 1, '소장(만든 사람 아님): 공정표는 고치고, 현장 삭제·옮기기는 안 보임');
+  log((await b.locator('[data-delsite]').count()) === 0 && (await b.locator('[data-movesite]').count()) === 0 && (await b.locator('[data-xlsx]').count()) === 1, '소장(만든 사람 아님): 공정표는 고치고, 현장 삭제·옮기기는 안 보임');
   // 이름을 틀리게 쓰면 지우지 않음
   globalThis.PROMPT = '아무거나'; await a.click('[data-delsite]'); await a.waitForTimeout(600);
   log(!!(await get(`site/${mid}/info`)), '현장 삭제: 이름을 틀리게 쓰면 안 지워짐');
