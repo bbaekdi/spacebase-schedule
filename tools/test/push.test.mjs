@@ -3,7 +3,7 @@
 // 확인: 암호화한 알림을 "휴대폰 열쇠"로 풀 수 있는지, 서명이 맞는지, 글쓴이·남의 글·오래된 글·두 번 보내기를 막는지.
 import { webcrypto as C, createHmac, createDecipheriv } from 'crypto';
 import { execFileSync } from 'child_process';
-import { push } from '../../worker/push.js';
+import { push, wants } from '../../worker/push.js';
 const DB = 'http://127.0.0.1:9000', NS = '?ns=spacebase-schedule-default-rtdb';
 const put = (p, v) => fetch(DB + '/' + p + '.json' + NS, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify(v) });
 const get = async (p) => (await fetch(DB + '/' + p + '.json' + NS, { headers: { Authorization: 'Bearer owner' } })).json();
@@ -105,6 +105,28 @@ await put('push/subs/uidC', { c1: sub('https://push.test/ok/admin') });
 await put('board/posts/rq1', { cat: 'request', title: '인쇄가 잘려요', text: '내용', uid: 'uidA', name: '김테스트', at: Date.now() - 60e3 });
 env.TEST_UID = 'uidA'; const g0 = got.length; r = await call('rq1'); j = await r.json();
 log(r.status === 200 && j.sent === 1 && got.length === g0 + 1 && got[got.length - 1].url === 'https://push.test/ok/admin', '업데이트 요청 알림: 알림을 켜 둔 관리자(uidC)에게만 감, 일반 회원(uidB)에게는 안 감');
+// 개인 알림 설정: 끈 종류·전체 끔·일시 정지·차단 시간(한국 시간)에는 안 보냄
+{
+  const T = (h, mi) => Date.UTC(2026, 11, 10, h - 9, mi); // 한국 시간 h시 mi분
+  log(wants(undefined, 'notice') && wants({}, 'as'), '설정이 없으면 전부 받음');
+  log(!wants({ all: false }, 'notice') && !wants({ kinds: { as: false } }, 'as') && wants({ kinds: { as: false } }, 'notice'), '전체 끔·종류별 끔');
+  log(!wants({ until: T(12, 0) }, 'as', T(11, 0)) && wants({ until: T(12, 0) }, 'as', T(12, 1)), '일시 정지는 끝나는 시각까지만');
+  const q = { quiet: { on: true, from: '22:00', to: '07:00' } };
+  log(!wants(q, 'as', T(23, 0)) && !wants(q, 'as', T(6, 59)) && wants(q, 'as', T(7, 0)) && wants(q, 'as', T(13, 0)), '자정을 넘는 차단 시간 (22:00~07:00)');
+  log(wants({ quiet: { on: false, from: '22:00', to: '07:00' } }, 'as', T(23, 0)), '차단 시간을 꺼 두면 받음');
+  await put('push/subs/uidC', null); await put('ws/admins', null);
+  await put('push/prefs', { uidB: { kinds: { notice: false } } });
+  await put('board/posts/n1', { cat: 'notice', text: '공지', uid: 'uidA', name: '김테스트', at: Date.now() - 60e3 });
+  await put('board/posts/n2', { cat: 'as', text: 'AS', uid: 'uidA', name: '김테스트', at: Date.now() - 60e3 });
+  env.TEST_UID = 'uidA'; const g1 = got.length;
+  r = await call('n1'); j = await r.json(); log(j.sent === 0 && got.length === g1, '공지 알림을 끈 사람(uidB)에게는 안 보냄');
+  r = await call('n2'); j = await r.json(); log(j.sent === 1 && got.length === g1 + 1, '다른 종류(A/S)는 그대로 보냄');
+  await put('push/prefs', { uidB: { all: false } });
+  await put('board/posts/n3', { cat: 'as', text: 'AS2', uid: 'uidA', name: '김테스트', at: Date.now() - 60e3 });
+  r = await call('n3'); j = await r.json(); log(j.sent === 0, '전체 알림을 끈 사람에게는 아무것도 안 보냄');
+  await put('push/prefs', { uidB: { kinds: { cal: false } } });
+  r = await callCal({ id: 'ev9', title: '꺼짐 시험' }); j = await r.json(); log(j.sent === 0, '새 일정 알림을 끈 사람에게는 안 보냄');
+}
 const env2 = { ...env, TEST_DB: 'https://evil.example' }; delete env2.TEST_UID;
 r = await push(new Request('https://x/push/notify', { method: 'POST', body: '{"post":"p1"}' }), env2, new URL('https://x/push/notify'), (b, st = 200) => new Response(b, { status: st }));
 log(r.status === 401, '실제 중계에서는 로그인 토큰 없으면 막음 (시험용 설정이 있어도)');
