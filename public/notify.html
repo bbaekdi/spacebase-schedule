@@ -90,6 +90,12 @@
         <div class="row"><div><b>알림 일시 정지</b><small id="pst">${pauseText()}</small></div></div>
         <div class="pause"><button class="btn" data-p="1">1시간</button><button class="btn" data-p="3">3시간</button><button class="btn" data-p="m">내일 아침까지</button><button class="btn ${+P.until > Date.now() ? '' : 'hidden'}" data-p="0">정지 풀기</button></div>
       </div>
+      <h2>소리·진동</h2>
+      <div class="group">
+        <div class="row"><div><b>조용히 받기</b><small>소리·진동 없이 알림만 와요</small></div>${sw('mute', P.mute === true)}</div>
+        <div class="row ${P.mute === true ? 'hidden' : ''}" id="vibRow"><div><b>진동</b><small>안드로이드에서만 바꿀 수 있어요</small></div>${sw('vib', P.vib !== false)}</div>
+      </div>
+      <p class="note">알림 소리 종류는 폰 설정(알림 → SPACEBASE 또는 브라우저)에서 정해요. 앱이 바꿀 수 없어요.</p>
       <h2>푸시 알림 기본 설정</h2>
       <div class="group">${KINDS.map(([k, name, sub]) => `<div class="row"><div><b>${name}</b><small>${sub}</small></div>${sw('k-' + k, !(P.kinds && P.kinds[k] === false))}</div>`).join('')}</div>
       <p class="note">차단 시간이나 일시 정지 중에 온 알림은 나중에 다시 오지 않아요. 시간은 한국 시간이에요.</p>
@@ -111,6 +117,8 @@
       else if (v !== '0') until = Date.now() + (+v) * 3600e3;
       P.until = until; save({ until: until || null }); draw();
     }));
+    $('#mute').onchange = (e) => { P.mute = e.target.checked; $('#vibRow').classList.toggle('hidden', P.mute); save({ mute: P.mute }); };
+    $('#vib').onchange = (e) => { P.vib = e.target.checked; save({ vib: P.vib }); };
     KINDS.forEach(([k]) => { $('#k-' + k).onchange = (e) => { P.kinds = { ...(P.kinds || {}), [k]: e.target.checked }; save({ ['kinds/' + k]: e.target.checked }); }; });
   }
   draw();
