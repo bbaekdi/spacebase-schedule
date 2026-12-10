@@ -113,26 +113,19 @@
     if (sub) { const id = await subId(sub.endpoint); await sub.unsubscribe().catch(() => {}); await db.ref('push/subs/' + uid + '/' + id).remove().catch(() => {}); }
     lsSet('sb_push_id', null);
   }
-  // ---------- 앱이 열려 있을 때 울리는 알림음 (이 기기에만 저장, 파일 없이 소리를 직접 만듦) ----------
-  // 앱이 닫혀 있을 때의 소리는 폰이 정한다 (웹 알림은 바꿀 수 없음).
-  const TONES = { ding: ['딩', [[880, 0, .18]]], dingdong: ['띵동', [[988, 0, .16], [740, .18, .26]]], beep: ['삐삑', [[1200, 0, .09], [1200, .14, .09]]], chime: ['차임', [[523, 0, .14], [659, .13, .14], [784, .26, .24]]] };
-  const toneGet = () => { const t = lsGet('sb_tone'); return t === 'off' || TONES[t] ? t : 'ding'; };
-  const toneSet = (t) => lsSet('sb_tone', t === 'ding' ? null : t);
-  let actx = null;
-  const unlock = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch {} };
-  ['touchstart', 'click', 'keydown'].forEach((ev) => addEventListener(ev, unlock, { once: true, passive: true }));
+  // ---------- 앱이 열려 있을 때 울리는 알림음 (sounds/ 안의 mp3, 이 기기에만 저장) ----------
+  // 앱이 닫혀 있을 때의 소리는 폰이 정한다 (웹 알림은 소리 파일을 지정할 수 없음).
+  const TONES = { meow: ['야옹', 'sounds/meow.mp3'], msg: ['메시지 팝', 'sounds/msg.mp3'], pop: ['귀여운 팝', 'sounds/pop.mp3'], bell: ['종소리', 'sounds/bell.mp3'] };
+  const toneGet = () => { const t = lsGet('sb_tone'); return t === 'off' || TONES[t] ? t : 'msg'; };
+  const toneSet = (t) => lsSet('sb_tone', t === 'msg' ? null : t);
+  const clips = {};
+  const clip = (t) => (clips[t] = clips[t] || Object.assign(new Audio(TONES[t][1]), { preload: 'auto' }));
+  // 아이폰은 한 번 눌러 본 뒤에야 소리를 허락하므로, 첫 터치 때 조용히 한 번 열어 둔다
+  const unlock = () => { Object.keys(TONES).forEach((t) => { const a = clip(t); a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); }); };
+  ['touchstart', 'click'].forEach((ev) => addEventListener(ev, unlock, { once: true, passive: true }));
   function playTone(t) {
     t = t || toneGet(); if (t === 'off' || !TONES[t]) return;
-    try {
-      unlock(); if (!actx) return;
-      const now = actx.currentTime;
-      TONES[t][1].forEach(([f, at, len]) => {
-        const o = actx.createOscillator(), g = actx.createGain();
-        o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
-        g.gain.setValueAtTime(0.0001, now + at); g.gain.exponentialRampToValueAtTime(0.35, now + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
-        o.start(now + at); o.stop(now + at + len + 0.05);
-      });
-    } catch {}
+    try { const a = clip(t); a.pause(); a.currentTime = 0; a.volume = 1; const r = a.play(); if (r && r.catch) r.catch(() => {}); } catch {}
   }
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'sb-sound' && document.visibilityState === 'visible') playTone(); });
   window.SBPush = { supported, ios, standalone, status, enable, disable, install, iosGuide, TONES, toneGet, toneSet, playTone };
