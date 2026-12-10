@@ -78,7 +78,8 @@
   const pauseText = () => (+P.until > Date.now() ? new Date(P.until).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '까지' : '꺼짐');
 
   async function draw() {
-    const dev = window.SBPush && (SBPush.supported() || SBPush.ios) ? await SBPush.status().catch(() => 'off') : null;
+    window.SBPush = window.SBPush || {};
+    const dev = window.SBPush &&  (SBPush.supported() || SBPush.ios) ? await SBPush.status().catch(() => 'off') : null;
     root.innerHTML = `<h1>알림 설정</h1>
       <div class="master"><span>전체 푸시 알림</span>${sw('dev', dev === 'on', dev === null)}</div>
       <p class="note">${dev === null ? '이 기기(브라우저)에서는 알림을 받을 수 없어요.' : '이 기기에서 알림을 받을지 정해요. 아래 설정은 내 모든 기기에 똑같이 적용돼요.'}</p>
@@ -95,7 +96,11 @@
         <div class="row"><div><b>조용히 받기</b><small>소리·진동 없이 알림만 와요</small></div>${sw('mute', P.mute === true)}</div>
         <div class="row ${P.mute === true ? 'hidden' : ''}" id="vibRow"><div><b>진동</b><small>안드로이드에서만 바꿀 수 있어요</small></div>${sw('vib', P.vib !== false)}</div>
       </div>
-      <p class="note">알림 소리 종류는 폰 설정(알림 → SPACEBASE 또는 브라우저)에서 정해요. 앱이 바꿀 수 없어요.</p>
+      <div class="group" style="margin-top:10px">
+        <div class="row"><div><b>앱이 열려 있을 때 알림음</b><small>이 기기에만 적용돼요</small></div></div>
+        <div class="pause" id="tones">${SBPush.TONES ? [...Object.entries(SBPush.TONES).map(([k, v]) => [k, v[0]]), ['off', '끔']].map(([k, n]) => `<button class="btn ${SBPush.toneGet() === k ? 'primary' : ''}" data-t="${k}">${n}</button>`).join('') : ''}</div>
+      </div>
+      <p class="note">고른 소리는 눌러 보면 들어볼 수 있어요. 앱이 닫혀 있을 때의 알림음은 폰 설정(알림)에서 정해요. 앱이 바꿀 수 없어요.</p>
       <h2>푸시 알림 기본 설정</h2>
       <div class="group">${KINDS.map(([k, name, sub]) => `<div class="row"><div><b>${name}</b><small>${sub}</small></div>${sw('k-' + k, !(P.kinds && P.kinds[k] === false))}</div>`).join('')}</div>
       <p class="note">차단 시간이나 일시 정지 중에 온 알림은 나중에 다시 오지 않아요. 시간은 한국 시간이에요.</p>
@@ -119,6 +124,7 @@
     }));
     $('#mute').onchange = (e) => { P.mute = e.target.checked; $('#vibRow').classList.toggle('hidden', P.mute); save({ mute: P.mute }); };
     $('#vib').onchange = (e) => { P.vib = e.target.checked; save({ vib: P.vib }); };
+    root.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { SBPush.toneSet(b.dataset.t); SBPush.playTone(b.dataset.t); root.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('primary', x === b)); }));
     KINDS.forEach(([k]) => { $('#k-' + k).onchange = (e) => { P.kinds = { ...(P.kinds || {}), [k]: e.target.checked }; save({ ['kinds/' + k]: e.target.checked }); }; });
   }
   draw();
