@@ -136,16 +136,24 @@
 document.addEventListener('gesturestart', (e) => { if (!(e.target.closest && (e.target.closest('.bd-lb') || e.target.closest('.page')))) e.preventDefault(); });
 
 // 예전 화면이 휴대폰에 남아 있으면 새 화면으로 바꿔 줌 (웹사이트 전용: 올릴 때 version.json 과 각 파일 주소 뒤 ?v= 가 같이 바뀜)
+// 페이지를 열 때뿐 아니라, 홈 화면 앱을 다시 꺼내 볼 때(백그라운드 → 앞)도 확인한다. (홈 화면 앱은 닫아도 예전 화면이 그대로 살아 있어서)
 (function () {
   if (!/^https?:$/.test(location.protocol)) return;
   try {
     const me = [...document.scripts].find((x) => /pwa\.js\?v=/.test(x.src)); if (!me) return;
     const mine = new URL(me.src).searchParams.get('v');
-    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (!j || !j.v || j.v === mine) return;
-      const k = 'sb_reload_' + j.v; if (sessionStorage.getItem(k)) return; // 한 번만
-      sessionStorage.setItem(k, '1');
-      const u = new URL(location.href); u.searchParams.set('r', j.v); location.replace(u.href);
-    }).catch(() => {});
+    let last = 0;
+    const check = () => {
+      if (Date.now() - last < 30e3) return; last = Date.now();
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+        if (!j || !j.v || j.v === mine) return;
+        const k = 'sb_reload_' + j.v; if (sessionStorage.getItem(k)) return; // 한 번만
+        sessionStorage.setItem(k, '1');
+        const u = new URL(location.href); u.searchParams.set('r', j.v); location.replace(u.href);
+      }).catch(() => {});
+    };
+    check();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    addEventListener('pageshow', (e) => { if (e.persisted) check(); });
   } catch {}
 })();
