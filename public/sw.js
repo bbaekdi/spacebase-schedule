@@ -26,6 +26,8 @@ self.addEventListener('push', (e) => {
       data: { url: d.url || 'band.html' },
     });
     await syncBadge();
+    // 앱이 열려 있으면 화면이 알림음을 울린다 (조용히 받기면 울리지 않음)
+    if (!d.silent) { const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); all.forEach((c) => c.postMessage({ type: 'sb-sound' })); }
   })());
 });
 
