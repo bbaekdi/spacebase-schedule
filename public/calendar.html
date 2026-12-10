@@ -96,6 +96,32 @@
     .cell .chip, .cell .more { display: none; }
     .dots { display: flex; }
   }
+  /* ----- 폰: 위쪽을 한 줄로 (네이버 밴드 일정 탭처럼) ----- */
+  .ibtn { display: none; }
+  @media (max-width: 720px) {
+    .calbar { flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .calbar #todayBtn { order: 1; padding: 6px 9px; font-size: 13px; border-radius: 16px; }
+    .calbar #prev { order: 2; } .calbar #next { order: 4; }
+    .calbar #prev, .calbar #next { border-color: transparent; background: transparent; padding: 6px 5px; font-size: 11px; }
+    body .calbar h1 { order: 3; flex: 0 0 auto; margin: 0; font-size: 16px; white-space: nowrap; }
+    .calbar #viewSeg { order: 5; margin-left: auto; }
+    .calbar #viewSeg button { padding: 6px 9px; font-size: 12px; }
+    .calbar #moreBtn { order: 6; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-color: transparent; background: transparent; position: relative; }
+    .calbar #moreBtn.on { background: var(--ink); color: #fff; }
+    .calbar #moreBtn.has::after { content: ''; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .calbar input[type=search] { order: 8; flex: 1 0 100%; display: none; }
+    body.cal-more .calbar input[type=search] { display: block; }
+    .calbar #bellBtn, .calbar #gcalBtn { order: 9; display: none; flex: 1 0 100%; text-align: left; }
+    body.cal-more .calbar #bellBtn:not(.hidden), body.cal-more .calbar #gcalBtn { display: block; }
+    .legend { display: none; margin: 0 0 8px; }
+    body.cal-more .legend { display: flex; }
+    #addBtn { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; width: 54px; height: 54px; padding: 0; border-radius: 50%;
+      font-size: 26px; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,.28); display: grid; place-items: center; }
+    #addBtn .lb { display: none; }
+    #addBtn b { font-weight: 400; }
+    .wk.head div { padding: 6px 2px; text-align: center; }
+    .cell { min-height: calc((100vh - 330px) / 6); min-height: calc((100svh - 330px) / 6); }
+  }
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -108,10 +134,11 @@
       <button class="btn" id="next" aria-label="다음">▶</button>
       <div class="seg" id="viewSeg"><button data-v="month" class="on">월</button><button data-v="list">목록</button></div>
       <span class="spacer"></span>
+      <button class="btn ibtn" id="moreBtn" type="button" aria-label="알림·구글 캘린더 설정" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
       <input type="search" id="search" placeholder="일정 검색">
       <button class="btn hidden" id="bellBtn" type="button" data-on="off">🔕 새 일정 알림 켜기</button>
       <button class="btn" id="gcalBtn">내 구글 캘린더</button>
-      <button class="btn primary" id="addBtn">＋ 일정 추가</button>
+      <button class="btn primary" id="addBtn" aria-label="일정 추가"><b>＋</b><span class="lb"> 일정 추가</span></button>
     </div>
     <div class="legend"><span><i class="dot"></i>밴드에서 가져온 예전 일정</span><span><i class="dot web"></i>이 사이트에서 추가한 일정</span><span id="gcalLegend" class="hidden"><i class="dot gc"></i>내 구글 캘린더</span></div>
     <div id="warn" class="warn hidden" style="margin-bottom:14px"></div>
@@ -351,7 +378,8 @@
   $('#next').onclick = () => { cursor = addMonths(cursor, 1); selected = cursor.slice(0, 7) === today.slice(0, 7) ? today : cursor; load(); };
   $('#todayBtn').onclick = () => { cursor = monthStart(today); selected = today; load(); };
   $('#viewSeg').onclick = (ev) => { const v = ev.target.dataset.v; if (!v) return; view = v; try { localStorage.setItem('ws_cal_view', v); } catch {} load(); };
-  $('#search').oninput = () => render();
+  $('#search').oninput = () => { $('#moreBtn').classList.toggle('has', !!$('#search').value.trim()); render(); };
+  $('#moreBtn').onclick = () => { const on = document.body.classList.toggle('cal-more'); $('#moreBtn').classList.toggle('on', on); $('#moreBtn').setAttribute('aria-expanded', on); };
   // 화면을 켜 두면 1분마다, 다른 창에 있다가 돌아오면 바로 밴드 일정을 새로 읽는다
   setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) load(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
