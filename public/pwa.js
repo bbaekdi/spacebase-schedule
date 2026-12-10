@@ -12,6 +12,29 @@
   if (!ok) { window.SBPush = { supported: () => false, ios, standalone }; return; }
   const ready = navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null);
 
+  // ---------- 알림을 눌러 열었을 때 그 글로 이동 + 앱 아이콘 배지 지우기 ----------
+  const goTo = (url) => {
+    try {
+      const u = new URL(url, location.href);
+      if (u.origin !== location.origin) return;
+      if (u.pathname === location.pathname) { if (u.hash && u.hash !== location.hash) location.hash = u.hash; }
+      else location.replace(u.href);
+    } catch {}
+  };
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'sb-open') goTo(e.data.url); });
+  (async () => {
+    try {
+      if (!window.caches) return;
+      const c = await caches.open('sb-pending'), r = await c.match('/pending'); if (!r) return;
+      await c.delete('/pending');
+      const j = await r.json();
+      if (j && j.url && Date.now() - j.at < 2 * 60e3) goTo(j.url);
+    } catch {}
+  })();
+  const clearBadge = () => { try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch {} };
+  clearBadge();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clearBadge(); });
+
   // ---------- 앱 설치 ----------
   let deferred = null;
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; showBar(); });

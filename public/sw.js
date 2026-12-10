@@ -3,25 +3,51 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// 앱 아이콘 배지(숫자): 아직 안 읽은 알림 수. 앱을 열면 pwa.js 가 지움.
+// (아이폰: 홈 화면에 추가한 앱에서 숫자가 뜸. 안드로이드: 안 읽은 알림이 있으면 아이콘에 점/숫자가 뜸 — 기종·런처마다 달라서 폰이 정함)
+async function syncBadge() {
+  try {
+    const n = (await self.registration.getNotifications()).length;
+    if (n > 0) { if (self.navigator.setAppBadge) await self.navigator.setAppBadge(n); }
+    else if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge();
+  } catch {}
+}
+
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'SPACEBASE', {
-    body: d.body || 'Band 에 새 글이 올라왔어요.',
-    icon: 'icons/icon-192.png',
-    badge: 'icons/badge-96.png',
-    tag: d.tag || 'band',
-    data: { url: d.url || 'band.html' },
-  }));
+  e.waitUntil((async () => {
+    await self.registration.showNotification(d.title || 'SPACEBASE', {
+      body: d.body || 'Band 에 새 글이 올라왔어요.',
+      icon: 'icons/icon-192.png',
+      badge: 'icons/badge-96.png',
+      tag: d.tag || 'band',
+      data: { url: d.url || 'band.html' },
+    });
+    await syncBadge();
+  })());
 });
+
+// 알림을 눌렀을 때 열 주소를 잠깐 적어 둔다. 폰이 알림의 주소를 무시하고 앱을 처음 화면으로 열어도,
+// 열린 화면(pwa.js)이 이걸 보고 그 글로 이동한다.
+async function savePending(url) {
+  try { const c = await caches.open('sb-pending'); await c.put('/pending', new Response(JSON.stringify({ url, at: Date.now() }))); } catch {}
+}
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL(e.notification.data && e.notification.data.url || 'band.html', self.registration.scope).href;
   e.waitUntil((async () => {
+    await savePending(url);
+    await syncBadge();
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const same = all.find((c) => c.url.startsWith(self.registration.scope));
-    if (same) { await same.focus(); return same.navigate(url).catch(() => self.clients.openWindow(url)); }
+    if (same) {
+      try { await same.focus(); } catch {}
+      same.postMessage({ type: 'sb-open', url });
+      try { await same.navigate(url); } catch {}
+      return;
+    }
     return self.clients.openWindow(url);
   })());
 });
