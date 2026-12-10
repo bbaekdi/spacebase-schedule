@@ -142,7 +142,7 @@
     const ex = (await ref.once('value')).val();
     if (ex) {
       if ((ex.description || '') === desc) return 'same';
-      await ref.update({ description: desc, by: who, updatedAt: new Date().toISOString() });
+      await ref.update({ description: desc, updatedAt: new Date().toISOString() });
       return 'updated';
     }
     await ref.set({ title: String(site.name).slice(0, 100), start: new Date(day + 'T00:00:00+09:00').toISOString(), end: new Date(addDays(day, 1) + 'T00:00:00+09:00').toISOString(), allDay: true, description: desc, location: '', by: who, updatedAt: new Date().toISOString() });

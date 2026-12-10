@@ -230,6 +230,28 @@ await no('만든 사람 바꾸기', B.ref('site/m-1/info/uid').set('c'));
 await ok('관리자가 현장 정보 고치기', A.ref('site/m-1/info').update({ name: '수주전 현장2', by: '관리', at: 3 }));
 await ok('만든 사람이 현장 + 공정 함께 삭제', B.ref('site/m-1').update({ info: null, 'tasks/t1': null }));
 await ok('관리자도 남이 만든 현장 삭제', B.ref('site/m-4/info').set(mInfo()).then(() => A.ref('site/m-4/info').remove()));
+// 남이 쓴 글·일정은 본인·관리자만 지운다
+await ok('(삭제 시험용) 비가 글쓰기', B.ref('board/posts/del1').set({ cat: 'project', siteName: '현장', text: '비의 글', uid: 'b', name: '비', at: 50 }));
+await no('남의 글 지우기 표시 (일반 회원)', C.ref('board/posts/del1/deleted').set({ by: 'c', at: 51 }));
+await no('남의 글 통째로 지우기 (일반 회원)', C.ref('board/posts/del1').remove());
+await no('남의 글 지우기 표시 (로그인 안 한 사람)', anon.ref('board/posts/del1/deleted').set({ by: 'z', at: 51 }));
+const CAL = 'spaces/' + SPACE + '/calendar/items/';
+const calIt = (by) => ({ title: '회의', start: '2026-12-11T00:00:00.000Z', end: '2026-12-12T00:00:00.000Z', allDay: true, by, updatedAt: 'x' });
+await ok('일정 추가 (내 이름으로)', B.ref(CAL + 'e1').set(calIt('비')));
+await no('남의 이름으로 일정 추가', C.ref(CAL + 'e2').set(calIt('비')));
+await no('로그인 안 하고 일정 추가', anon.ref(CAL + 'e3').set(calIt('비')));
+await ok('남의 일정 고치기 (쓴 사람은 그대로)', C.ref(CAL + 'e1').set({ ...calIt('비'), title: '고침' }));
+await no('남의 일정 쓴 사람 바꾸기', C.ref(CAL + 'e1').set(calIt('씨')));
+await no('남의 일정 지우기 (일반 회원)', C.ref(CAL + 'e1').remove());
+await no('남의 일정 지우기 (로그인 안 함)', anon.ref(CAL + 'e1').remove());
+await ok('쓴 사람이 일정 지우기', B.ref(CAL + 'e1').remove());
+await ok('관리자가 남의 일정 지우기', B.ref(CAL + 'e4').set(calIt('비')).then(() => A.ref(CAL + 'e4').remove()));
+await env.withSecurityRulesDisabled(async (c) => { await c.database().ref(CAL + 'old1').set({ title: '옛 일정', start: '2026-12-11T00:00:00.000Z', end: '2026-12-12T00:00:00.000Z', allDay: true }); });
+await no('쓴 사람 모르는 옛 일정 지우기 (일반 회원)', C.ref(CAL + 'old1').remove());
+await ok('쓴 사람 모르는 옛 일정 지우기 (관리자)', A.ref(CAL + 'old1').remove());
+await ok('현장 일정(site-) 정리', B.ref(CAL + 'site-x-20261211').set(calIt('비')).then(() => C.ref(CAL + 'site-x-20261211').remove()));
+await ok('기존 스케줄 길 쓰기는 그대로', anon.ref('spaces/' + SPACE + '/data/title').set('T2'));
+await ok('밴드 일정 저장 길은 그대로', anon.ref('spaces/' + SPACE + '/band/lastSync').set('now'));
 // 내보내기
 await ok('관리자가 내보내기', A.ref('ws/members/c').remove());
 await no('내보낸 사람 config 읽기', C.ref('ws/config').once('value'));
