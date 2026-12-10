@@ -402,7 +402,7 @@ body.phone:not(.printing) .memo, body.phone:not(.printing) .etc-memo, body.phone
 body.phone:not(.printing) .mlist, body.phone:not(.printing) .etc-col, body.phone:not(.printing) .members, body.phone:not(.printing) .notice-box { min-width: 0; max-width: 100%; overflow-x: hidden; }
 body.phone:not(.printing) .mlist .mi-t { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; min-width: 0; }
 body.phone:not(.printing) .page-foot, body.phone:not(.printing) .sheet-title { max-width: 100%; }
-body.phone:not(.printing) .sheet-wrap { overflow-x: hidden; }
+body.phone:not(.printing) .sheet-wrap { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; } /* 표만 좌우로 밀어서 봄 (페이지 전체는 안 밀림) */
 body.phone:not(.printing) .notice-box textarea { max-width: 100%; }
 
 .appver { font-size: 10px; color: #999; align-self: center; }
