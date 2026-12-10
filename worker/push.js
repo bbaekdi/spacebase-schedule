@@ -118,6 +118,13 @@ export function wants(prefs, kind, now = Date.now()) {
   return true;
 }
 
+// 소리 설정: mute=true 면 소리·진동 없이 조용히, vib=false 면 진동만 끔. 폰이 정하는 소리 자체는 바꿀 수 없다.
+export function withSound(payload, prefs) {
+  const p = prefs && typeof prefs === 'object' ? prefs : {};
+  if (p.mute !== true && p.vib !== false) return payload;
+  return JSON.stringify({ ...JSON.parse(payload), ...(p.mute === true ? { silent: true } : { vibrate: false }) });
+}
+
 // ---------- POST /push/notify ----------
 export async function push(req, env, url, reply) {
   if (url.pathname !== '/push/notify') return reply('not found', 404);
@@ -153,7 +160,7 @@ export async function push(req, env, url, reply) {
     if (u === uid || !(members || {})[u]) continue; // 글쓴이 본인, 내보낸 사람 빼고
     if (post.cat === 'request' && !(admins || {})[u]) continue; // 업데이트 요청은 관리자에게만
     if (!wants((prefs || {})[u], post.cat)) continue; // 본인이 끈 종류·차단 시간·일시 정지
-    for (const [id, s] of Object.entries(list || {})) jobs.push(sendOne(env, s, payload).then((st) => ({ u, id, st }), () => ({ u, id, st: 0 })));
+    for (const [id, s] of Object.entries(list || {})) jobs.push(sendOne(env, s, withSound(payload, (prefs || {})[u])).then((st) => ({ u, id, st }), () => ({ u, id, st: 0 })));
   }
   return finish(env, jobs, reply);
 }
@@ -180,7 +187,7 @@ async function notifyCalendar(env, uid, cal, reply) {
   const jobs = [];
   for (const [u, list] of Object.entries(subs || {})) {
     if (u === uid || !(members || {})[u] || !wants((prefs || {})[u], 'cal')) continue;
-    for (const [sid, sb] of Object.entries(list || {})) jobs.push(sendOne(env, sb, payload).then((st) => ({ u, id: sid, st }), () => ({ u, id: sid, st: 0 })));
+    for (const [sid, sb] of Object.entries(list || {})) jobs.push(sendOne(env, sb, withSound(payload, (prefs || {})[u])).then((st) => ({ u, id: sid, st }), () => ({ u, id: sid, st: 0 })));
   }
   return finish(env, jobs, reply);
 }

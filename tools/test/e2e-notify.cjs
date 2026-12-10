@@ -34,6 +34,10 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log((await get('push/prefs/' + UID + '/quiet/from')) === '21:30' && (await get('push/prefs/' + UID + '/quiet/to')) === '07:00', '차단 시간 시작 21:30 저장, 끝 07:00 유지');
   await p.locator('#k-notice').click({ force: true }); await p.waitForTimeout(500);
   log((await get('push/prefs/' + UID + '/kinds/notice')) === false, '공지글 알림 끄기 저장');
+  await p.locator('#mute').click({ force: true }); await p.waitForTimeout(500);
+  log((await get('push/prefs/' + UID + '/mute')) === true && await p.locator('#vibRow.hidden').count() === 1, '조용히 받기 켜기 저장, 진동 줄은 숨김');
+  await p.locator('#mute').click({ force: true }); await p.locator('#vib').click({ force: true }); await p.waitForTimeout(500);
+  log((await get('push/prefs/' + UID + '/vib')) === false, '진동 끄기 저장');
   await p.click('[data-p="3"]'); await p.waitForTimeout(600);
   const u = await get('push/prefs/' + UID + '/until'); log(u > Date.now() + 2.9 * 3600e3 && u < Date.now() + 3.1 * 3600e3, '3시간 일시 정지 저장');
   log(await p.locator('#pst').innerText() !== '꺼짐', '일시 정지 상태 글자: ' + await p.locator('#pst').innerText());
