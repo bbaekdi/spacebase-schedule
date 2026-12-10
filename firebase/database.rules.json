@@ -137,6 +137,8 @@
           ".read": "auth != null && root.child('ws/members').child(auth.uid).exists() && auth.uid === $uid",
           ".write": "auth != null && root.child('ws/members').child(auth.uid).exists() && auth.uid === $uid",
           "all": { ".validate": "newData.isBoolean()" },
+          "mute": { ".validate": "newData.isBoolean()" },
+          "vib": { ".validate": "newData.isBoolean()" },
           "until": { ".validate": "newData.isNumber()" },
           "kinds": {
             "$k": { ".validate": "$k.matches(/^[a-z]{2,12}$/) && newData.isBoolean()" }
