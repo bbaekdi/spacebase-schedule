@@ -25,6 +25,7 @@
     <a href="https://www.spacebase.co.kr/ko" target="_blank" rel="noopener" title="스페이스베이스 홈페이지" aria-label="홈페이지">${ico('<path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5.5h4V20"/>')}</a>
     <a href="https://www.spacebase.co.kr/ko/blog" target="_blank" rel="noopener" title="스페이스베이스 블로그" aria-label="블로그">${ico('<path d="M5 3.5h10l4 4V20.5H5z"/><path d="M14.5 3.5v4.5H19"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/>')}</a>
     <a href="https://www.instagram.com/sbe_spacebase/" target="_blank" rel="noopener" title="인스타그램 @sbe_spacebase" aria-label="인스타그램">${ico('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/>')}</a>
+    ${location.protocol !== 'file:' && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey ? `<a href="notify.html" title="알림 설정" aria-label="알림 설정">${ico('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/>')}</a>` : ''}
   </nav>`;
   const tab = (t) => `<a href="${t.href}" class="${t.key === page ? 'on' : ''}">`;
 

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#f3f5f8">
+<title>알림 설정 · SPACEBASE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SPACEBASE">
+<link rel="stylesheet" href="ws.css">
+<style>
+  .nt { max-width: 560px; }
+  .nt h1 { font-size: 20px; margin: 0 0 14px; }
+  .nt .master, .nt .group { background: var(--card); border-radius: 12px; }
+  .nt .master { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; font-weight: 800; font-size: 16px; }
+  .nt h2 { font-size: 13px; color: var(--sub); font-weight: 700; margin: 22px 4px 8px; }
+  .nt .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .nt .row:first-child { border-top: 0; }
+  .nt .row b { font-size: 15px; font-weight: 700; display: block; }
+  .nt .row small { color: var(--sub); font-size: 12px; display: block; margin-top: 2px; }
+  .nt .sw { position: relative; flex: none; width: 50px; height: 30px; }
+  .nt .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+  .nt .sw i { position: absolute; inset: 0; border-radius: 15px; background: #d3d5d9; transition: background .15s; }
+  .nt .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .nt .sw input:checked + i { background: var(--accent); }
+  .nt .sw input:checked + i::after { transform: translateX(20px); }
+  .nt .sw input:disabled { cursor: default; } .nt .sw input:disabled + i { opacity: .5; }
+  .nt .times { display: flex; align-items: center; gap: 8px; padding: 0 18px 14px; font-size: 14px; }
+  .nt .times input { border: 1px solid var(--line); padding: 7px 8px; font-size: 15px; }
+  .nt .pause { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 14px; }
+  .nt .pause .btn { padding: 7px 12px; font-size: 13px; }
+  .nt .note { color: var(--sub); font-size: 12px; margin: 10px 4px 0; line-height: 1.5; }
+  .nt .msg { color: #c62828; font-size: 13px; margin: 10px 4px 0; min-height: 18px; }
+  .nt .hidden { display: none !important; }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body data-page="notify">
+  <main class="wrap nt" id="root"><p class="note">불러오는 중…</p></main>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-database-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="auth.js"></script>
+<script src="firebase-config.js"></script>
+<script src="band-config.js"></script>
+<script src="ws-common.js"></script>
+<script src="pwa.js"></script>
+<script>
+(async function () {
+  const root = document.getElementById('root');
+  if (!window.SBAuth || !SBAuth.enabled()) {
+    root.innerHTML = '<h1>알림 설정</h1><p class="note">알림 설정은 웹사이트(구글 로그인)에서만 쓸 수 있어요.</p>';
+    return;
+  }
+  const me = await SBAuth.start();
+  if (!me) return;
+  const db = firebase.database(), ref = db.ref('push/prefs/' + me.uid);
+  let P = (await ref.once('value')).val() || {};
+  const KINDS = [
+    ['photo', '현장 사진', '현장 사진 글이 올라올 때'],
+    ['as', 'A/S', 'A/S 글이 올라올 때'],
+    ['project', '프로젝트', '프로젝트 글이 올라올 때'],
+    ['notice', '공지글', '공지글이 올라올 때'],
+    ['anon', '익명게시판', '익명게시판에 새 글이 올라올 때'],
+    ['cal', '새 일정', '캘린더에 새 일정이 추가될 때'],
+  ];
+  if (me.admin) KINDS.push(['request', '업데이트 요청', '업데이트 요청 글이 올라올 때 (관리자만)']);
+  const sw = (id, on, dis) => `<span class="sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><i></i></span>`;
+  const save = async (patch) => { // 바뀐 키만 저장
+    try { await ref.update(patch); root.querySelector('.msg').textContent = ''; }
+    catch (e) { root.querySelector('.msg').textContent = '저장하지 못했어요: ' + e.message; }
+  };
+  const q = () => Object.assign({ on: false, from: '22:00', to: '07:00' }, P.quiet || {});
+  const pauseText = () => (+P.until > Date.now() ? new Date(P.until).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '까지' : '꺼짐');
+
+  async function draw() {
+    const dev = window.SBPush && (SBPush.supported() || SBPush.ios) ? await SBPush.status().catch(() => 'off') : null;
+    root.innerHTML = `<h1>알림 설정</h1>
+      <div class="master"><span>전체 푸시 알림</span>${sw('dev', dev === 'on', dev === null)}</div>
+      <p class="note">${dev === null ? '이 기기(브라우저)에서는 알림을 받을 수 없어요.' : '이 기기에서 알림을 받을지 정해요. 아래 설정은 내 모든 기기에 똑같이 적용돼요.'}</p>
+      <div id="rest" class="${dev === 'on' ? '' : 'hidden'}">
+      <h2>방해 금지 설정</h2>
+      <div class="group">
+        <div class="row"><div><b>알림 차단 시간 설정</b><small>이 시간에 온 알림은 받지 않아요</small></div>${sw('qon', q().on)}</div>
+        <div class="times ${q().on ? '' : 'hidden'}" id="qtimes"><input type="time" id="qf" value="${q().from}"> ~ <input type="time" id="qt" value="${q().to}"></div>
+        <div class="row"><div><b>알림 일시 정지</b><small id="pst">${pauseText()}</small></div></div>
+        <div class="pause"><button class="btn" data-p="1">1시간</button><button class="btn" data-p="3">3시간</button><button class="btn" data-p="m">내일 아침까지</button><button class="btn ${+P.until > Date.now() ? '' : 'hidden'}" data-p="0">정지 풀기</button></div>
+      </div>
+      <h2>푸시 알림 기본 설정</h2>
+      <div class="group">${KINDS.map(([k, name, sub]) => `<div class="row"><div><b>${name}</b><small>${sub}</small></div>${sw('k-' + k, !(P.kinds && P.kinds[k] === false))}</div>`).join('')}</div>
+      <p class="note">차단 시간이나 일시 정지 중에 온 알림은 나중에 다시 오지 않아요. 시간은 한국 시간이에요.</p>
+      </div><div class="msg"></div>`;
+    const $ = (s) => root.querySelector(s);
+    $('#dev').onchange = async (e) => {
+      const el = e.target; el.disabled = true;
+      try { if (el.checked) await SBPush.enable(db, me.uid); else await SBPush.disable(db, me.uid); }
+      catch (er) { if (er.code === 'ios-install') SBPush.iosGuide(); else alert(er.message); }
+      draw();
+    };
+    if (dev !== 'on') return;
+    $('#qon').onchange = (e) => { P.quiet = { ...q(), on: e.target.checked }; $('#qtimes').classList.toggle('hidden', !e.target.checked); save({ 'quiet': P.quiet }); };
+    const qt = () => { if (!$('#qf').value || !$('#qt').value) return; P.quiet = { ...q(), from: $('#qf').value, to: $('#qt').value }; save({ 'quiet/from': P.quiet.from, 'quiet/to': P.quiet.to }); };
+    $('#qf').onchange = qt; $('#qt').onchange = qt;
+    root.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => {
+      const v = b.dataset.p; let until = 0;
+      if (v === 'm') { const k = new Date(Date.now() + 9 * 3600e3); k.setUTCDate(k.getUTCDate() + (k.getUTCHours() >= 7 ? 1 : 0)); k.setUTCHours(7, 0, 0, 0); until = k.getTime() - 9 * 3600e3; }
+      else if (v !== '0') until = Date.now() + (+v) * 3600e3;
+      P.until = until; save({ until: until || null }); draw();
+    }));
+    KINDS.forEach(([k]) => { $('#k-' + k).onchange = (e) => { P.kinds = { ...(P.kinds || {}), [k]: e.target.checked }; save({ ['kinds/' + k]: e.target.checked }); }; });
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

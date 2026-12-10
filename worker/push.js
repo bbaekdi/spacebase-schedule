@@ -100,6 +100,24 @@ export async function authUid(req, env) {
   return verifyIdToken((req.headers.get('Authorization') || '').replace(/^Bearer /, ''));
 }
 
+// ---------- 개인 알림 설정 (push/prefs/<uid>, 화면: notify.html) ----------
+// 설정이 없는 사람은 전부 받는다. all=false 전체 끔, kinds[종류]=false 그 종류 끔,
+// quiet={on,from,to} 한국 시간 차단 시간대(밤→아침처럼 자정을 넘어도 됨), until=일시 정지 끝나는 시각(ms).
+export function wants(prefs, kind, now = Date.now()) {
+  const p = prefs && typeof prefs === 'object' ? prefs : {};
+  if (p.all === false) return false;
+  if (p.kinds && p.kinds[kind] === false) return false;
+  if (+p.until > now) return false;
+  const q = p.quiet;
+  if (q && q.on && /^\d\d:\d\d$/.test(q.from) && /^\d\d:\d\d$/.test(q.to) && q.from !== q.to) {
+    const k = new Date(now + 9 * 3600e3), m = k.getUTCHours() * 60 + k.getUTCMinutes();
+    const t = (x) => +x.slice(0, 2) * 60 + +x.slice(3);
+    const a = t(q.from), b = t(q.to);
+    if (a < b ? m >= a && m < b : m >= a || m < b) return false;
+  }
+  return true;
+}
+
 // ---------- POST /push/notify ----------
 export async function push(req, env, url, reply) {
   if (url.pathname !== '/push/notify') return reply('not found', 404);
@@ -129,11 +147,12 @@ export async function push(req, env, url, reply) {
     url: 'band.html#post=' + postId,
     tag: postId,
   });
-  const [subs, members, admins] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members'), post.cat === 'request' ? db(env, 'ws/admins') : null]);
+  const [subs, members, admins, prefs] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members'), post.cat === 'request' ? db(env, 'ws/admins') : null, db(env, 'push/prefs')]);
   const jobs = [];
   for (const [u, list] of Object.entries(subs || {})) {
     if (u === uid || !(members || {})[u]) continue; // 글쓴이 본인, 내보낸 사람 빼고
     if (post.cat === 'request' && !(admins || {})[u]) continue; // 업데이트 요청은 관리자에게만
+    if (!wants((prefs || {})[u], post.cat)) continue; // 본인이 끈 종류·차단 시간·일시 정지
     for (const [id, s] of Object.entries(list || {})) jobs.push(sendOne(env, s, payload).then((st) => ({ u, id, st }), () => ({ u, id, st: 0 })));
   }
   return finish(env, jobs, reply);
@@ -157,10 +176,10 @@ async function notifyCalendar(env, uid, cal, reply) {
   if (sent) return reply(JSON.stringify({ sent: 0, already: true }), 200, 'application/json');
   await db(env, 'push/sent/cal-' + id, 'PUT', Date.now());
   const payload = JSON.stringify({ title: `${member.name || '회원'} · 새 일정`, body: (when ? when + ' ' : '') + title, url: 'calendar.html', tag: 'cal-' + id });
-  const [subs, members] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members')]);
+  const [subs, members, prefs] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members'), db(env, 'push/prefs')]);
   const jobs = [];
   for (const [u, list] of Object.entries(subs || {})) {
-    if (u === uid || !(members || {})[u]) continue;
+    if (u === uid || !(members || {})[u] || !wants((prefs || {})[u], 'cal')) continue;
     for (const [sid, sb] of Object.entries(list || {})) jobs.push(sendOne(env, sb, payload).then((st) => ({ u, id: sid, st }), () => ({ u, id: sid, st: 0 })));
   }
   return finish(env, jobs, reply);

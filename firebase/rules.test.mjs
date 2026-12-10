@@ -177,6 +177,15 @@ await no('남의 알림 구독 보기', A.ref('push/subs/b').once('value'));
 await no('전체 구독 목록 보기', A.ref('push/subs').once('value'));
 await no('알림 보낸 기록 쓰기', A.ref('push/sent/x').set(1));
 await ok('내 기기 알림 끄기', B.ref('push/subs/b/dev1').remove());
+// 개인 알림 설정
+await ok('내 알림 설정 저장', B.ref('push/prefs/b').set({ all: true, kinds: { notice: false, cal: true }, quiet: { on: true, from: '22:00', to: '07:00' }, until: 1 }));
+await ok('내 알림 설정 읽기', B.ref('push/prefs/b').once('value'));
+await no('남의 알림 설정 쓰기', B.ref('push/prefs/a').set({ all: false }));
+await no('남의 알림 설정 읽기', A.ref('push/prefs/b').once('value'));
+await no('비회원 알림 설정 쓰기', X.ref('push/prefs/x').set({ all: false }));
+await no('알림 설정에 이상한 글자 시간', B.ref('push/prefs/b/quiet').set({ on: true, from: 'abc', to: '07:00' }));
+await no('알림 설정에 모르는 키', B.ref('push/prefs/b/zzz').set(1));
+await no('알림 종류 값이 참/거짓 아님', B.ref('push/prefs/b/kinds/as').set('끔'));
 
 // ---------- Site: 공정표 + 출근 ----------
 await no('비회원 공정표 읽기', X.ref('site').once('value'));

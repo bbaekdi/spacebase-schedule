@@ -1,0 +1,46 @@
+// 알림 설정 화면 시험 (연습용 Firebase). 실행 방법은 e2e-auth.cjs 와 같음:
+// 에뮬레이터(auth,database) + 로컬 서버(public, 8080) → node tools/test/emu-seed.mjs && node tools/test/e2e-notify.cjs <스크린샷 폴더>
+// 휴대폰 알림 켜짐 상태는 가짜로 만들어서 시험한다 (진짜 알림 구독은 시험 환경에서 못 함).
+const { chromium, devices } = require('playwright');
+const SH = process.argv[2], B = 'http://127.0.0.1:8080/', DB = 'http://127.0.0.1:9000/', NS = '?ns=spacebase-schedule-default-rtdb';
+let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? '✓ ' : '✗ ') + m); };
+const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Authorization: 'Bearer owner' } })).json();
+(async () => {
+  const br = await chromium.launch(); const errs = [];
+  const c = await br.newContext({ ...devices['iPhone 13'] });
+  await c.addInitScript(() => {
+    try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); localStorage.setItem('sbe_ext_later', String(Date.now())); } catch {}
+    let v; Object.defineProperty(window, 'SBPush', { configurable: true, get: () => v, set: (x) => { v = { ...x, supported: () => true, status: async () => (window.__devOn ? 'on' : 'off'), enable: async () => { window.__devOn = true; }, disable: async () => { window.__devOn = false; } }; } });
+  });
+  const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
+  await p.goto(B + 'portal.html'); await p.waitForSelector('#sbG');
+  await p.evaluate(() => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'uidA', email: 'admin@test.com', email_verified: true, name: 'Admin Kim' }))));
+  await p.waitForSelector('#sbAdmin'); await p.click('#sbAdmin');
+  await p.fill('input[name=pw]', 'admin-password-123'); await p.fill('input[name=name]', '김테스트'); await p.click('#sbAuth button.primary');
+  await p.waitForSelector('#wsMembers', { timeout: 15000 });
+  await p.waitForTimeout(1200);
+  const UID = await p.evaluate(() => firebase.auth().currentUser.uid);
+  const bell = p.locator('.toplinks a[href="notify.html"]');
+  log(await bell.count() === 1, '홈 위쪽 아이콘 줄에 알림 설정 아이콘이 있음');
+  await p.screenshot({ path: SH + '/n1-home.png', clip: { x: 0, y: 0, width: 390, height: 120 } });
+  await bell.click(); await p.waitForSelector('.master');
+  log(await p.locator('#rest.hidden').count() === 1, '이 기기 알림이 꺼져 있으면 세부 설정은 숨김');
+  await p.screenshot({ path: SH + '/n2-off.png' });
+  await p.evaluate(() => { window.__devOn = true; }); await p.locator('#dev').click(); await p.waitForSelector('#rest:not(.hidden)');
+  log(true, '전체 푸시 알림 켜면 세부 설정이 나옴');
+  await p.click('#qon + i, #qon', { force: true }); await p.waitForTimeout(800); 
+  log((await get('push/prefs/' + UID + '/quiet/on')) === true, '알림 차단 시간 켜기 저장: ' + JSON.stringify(await get('push/prefs/' + UID)));
+  await p.fill('#qf', '21:30'); await p.locator('#qf').dispatchEvent('change'); await p.waitForTimeout(500);
+  log((await get('push/prefs/' + UID + '/quiet/from')) === '21:30' && (await get('push/prefs/' + UID + '/quiet/to')) === '07:00', '차단 시간 시작 21:30 저장, 끝 07:00 유지');
+  await p.locator('#k-notice').click({ force: true }); await p.waitForTimeout(500);
+  log((await get('push/prefs/' + UID + '/kinds/notice')) === false, '공지글 알림 끄기 저장');
+  await p.click('[data-p="3"]'); await p.waitForTimeout(600);
+  const u = await get('push/prefs/' + UID + '/until'); log(u > Date.now() + 2.9 * 3600e3 && u < Date.now() + 3.1 * 3600e3, '3시간 일시 정지 저장');
+  log(await p.locator('#pst').innerText() !== '꺼짐', '일시 정지 상태 글자: ' + await p.locator('#pst').innerText());
+  await p.screenshot({ path: SH + '/n3-on.png', fullPage: true });
+  await p.click('[data-p="0"]'); await p.waitForTimeout(500);
+  log((await get('push/prefs/' + UID + '/until')) === null, '정지 풀기');
+  await p.evaluate(() => { window.__devOn = true; });
+  log(errs.length === 0, '화면 오류 없음' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await br.close(); console.log(fails ? `실패 ${fails}개` : '모두 통과'); process.exit(fails ? 1 : 0);
+})();
