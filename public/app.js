@@ -580,7 +580,7 @@
 
   // 화면: 창 너비(100%)에 표 전체(NOTE 칸까지)가 다 보이게 화면 내용만 같이 줄인다. 인쇄할 때는 쓰지 않음.
   // 구성원 칸 너비: 글자 수만큼 직접 정한다. (CSS field-sizing 은 새 아이폰에서만 되고 예전 아이폰에서는 칸이 넓게 벌어졌음)
-  const APP_VER = '1.0.84'; // package.json 의 version 과 같게 (tools/check.sh 가 확인) — 화면 위쪽에 작게 보여 줘서 폰에 새 화면이 왔는지 알 수 있게
+  const APP_VER = '1.0.85'; // package.json 의 version 과 같게 (tools/check.sh 가 확인) — 화면 위쪽에 작게 보여 줘서 폰에 새 화면이 왔는지 알 수 있게
   { const v = document.getElementById('appVer'); if (v) v.textContent = 'v' + APP_VER; }
   const emW = (v, min) => { let w = 0; for (const ch of String(v || '')) w += ch.charCodeAt(0) < 128 ? 0.62 : 1.08; return Math.max(min, +(w + 0.5).toFixed(2)); };
   document.addEventListener('input', (e) => {
@@ -604,6 +604,17 @@
     if (document.body.classList.contains('printing')) { phoneUnbox(); page.style.zoom = ''; screenZoom = 1; page.style.removeProperty('--tw'); return; }
     page.style.zoom = '';
     const phoneNow = document.body.classList.contains('phone');
+    // 휴대폰: 표를 읽기 좋은 크기(0.85배)로 두고 표 칸만 좌우로 밀어서 본다 (페이지 전체는 옆으로 밀리지 않음)
+    const sh = $('#sheet'), tbx = $('#thisWeekBox');
+    if (phoneNow) {
+      phoneUnbox(); screenZoom = 1; page.style.removeProperty('--tw');
+      const k = 0.85;
+      [sh, tbx].forEach((e) => { if (e) { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k})`; } });
+      sh.style.marginBottom = -Math.round(sh.offsetHeight * (1 - k)) + 'px';
+      return;
+    }
+    [sh, tbx].forEach((e) => { if (e) { e.style.transform = ''; e.style.transformOrigin = ''; } });
+    if (sh) sh.style.marginBottom = '';
     // 태블릿(터치 화면, 720px 넘음)도 휴대폰처럼 표를 같은 너비로 그린 뒤 통째로 줄여서 가로가 한 번에 다 보이게 한다. 마우스 쓰는 PC 창은 예전 방식 그대로.
     const tablet = !phoneNow && window.innerWidth > 720 && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
     const boxed = phoneNow || tablet;
