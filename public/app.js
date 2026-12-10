@@ -474,13 +474,18 @@
     const cols = printing ? [68, 50, 156, 71, 70, 124, 54, 57].map((x) => Math.round(x * K)) : phone ? [70, 70, 130, 88, 102, 186, 70, 70] : [88, 70, 188, 88, 102, 186, 70, 70];
     const hideL = phone ? [3, 4, 5] : [];
     const noteW = printing ? Math.round(80 * K) : phone ? 0 : 132;
-    const tableW = cols.reduce((a, b, i) => a + (hideL.includes(i) ? 0 : b), 0) + (phone ? 7 : days.length) * dayW + noteW;
+    const leftW = cols.reduce((a, b, i) => a + (hideL.includes(i) ? 0 : b), 0);
+    const viewW = leftW + 7 * dayW; // 휴대폰: 눈에 보이는 창 = 왼쪽 열(고정) + 한 주(7일)
+    const tableW = leftW + days.length * dayW + noteW;
     $('#sheet').style.width = tableW + 'px'; // 표가 화면에 맞춰 줄어들지 않게 고정
     $('#sheet').style.minWidth = tableW + 'px'; $('#sheet').style.maxWidth = 'none'; // (사파리가 표를 화면 폭으로 눌러 줄이지 못하게)
-    $('#sheetTitle').style.width = tableW + 'px'; // 제목은 표 가운데에
-    $('#pageFoot').style.width = tableW + 'px';
+    $('#sheetTitle').style.width = (phone ? viewW : tableW) + 'px'; // 제목은 표 가운데에
+    $('#pageFoot').style.width = (phone ? viewW : tableW) + 'px';
+    $('#sheetWrap').style.width = phone ? viewW + 'px' : ''; $('#sheetWrap').style.maxWidth = phone ? 'none' : '';
+    const stkL = [0, 70, 140, 270, 340]; // 휴대폰: 고정할 왼쪽 5열(구분·종류·PROJECT·설계·공사)의 왼쪽 위치
+    const sl = (n) => (phone ? ` style="left:${stkL[n]}px"` : ''), sc = phone ? ' stk' : '';
     // 휴대폰(특히 아이폰 사파리)은 표 칸을 'collapse' 로 숨기는 걸 못 알아듣기 때문에, 숨길 칸은 아예 만들지 않는다 (날짜 칸의 번호 data-c 는 그대로)
-    const dayOn = (i) => !phone || (i >= 7 && i <= 13), dvis = days.map((d, i) => i).filter(dayOn);
+    const dayOn = () => true, dvis = days.map((d, i) => i).filter(dayOn);
     let h = '<colgroup>' + cols.map((w, i) => (hideL.includes(i) ? '' : `<col style="width:${w}px">`)).join('') + dvis.map(() => `<col style="width:${dayW}px">`).join('') + (phone ? '' : `<col style="width:${noteW}px">`) + '</colgroup>';
 
     // 헤더 3줄
@@ -491,11 +496,11 @@
       else months.push({ m, n: 1 });
     });
     h += '<thead><tr class="head-1">';
-    h += '<th rowspan="3" colspan="2">구&nbsp;&nbsp;&nbsp;분</th><th rowspan="3">PROJECT</th>' + (phone ? '' : '<th rowspan="3">면적<br>(py)</th><th rowspan="3">공사금액<br>(천원)</th><th rowspan="3">공사기간/진행업무<br>(예정)</th>') + '<th colspan="2">담 당 자</th>';
+    h += `<th rowspan="3" colspan="2" class="${sc}"${sl(0)}>구&nbsp;&nbsp;&nbsp;분</th><th rowspan="3" class="${sc}"${sl(2)}>PROJECT</th>` + (phone ? '' : '<th rowspan="3">면적<br>(py)</th><th rowspan="3">공사금액<br>(천원)</th><th rowspan="3">공사기간/진행업무<br>(예정)</th>') + `<th colspan="2" class="${sc}"${sl(3)}>담 당 자</th>`;
     h += months.map((x) => `<th class="month" colspan="${x.n}">${x.m}월</th>`).join('');
-    h += (phone ? '' : '<th class="note-h">NOTE</th>') + '</tr><tr><th>설계</th><th>공사</th>';
+    h += (phone ? '' : '<th class="note-h">NOTE</th>') + `</tr><tr><th class="${sc}"${sl(3)}>설계</th><th class="${sc}"${sl(4)}>공사</th>`;
     h += dvis.map((i) => days[i]).map((d) => `<th class="day${redDay(d) ? ' red' : ''}"${holName(d) ? ` title="${holName(d)}"` : ''}>${d.getDate()}</th>`).join('');
-    h += (phone ? '' : '<th class="note-h"></th>') + '</tr><tr><th>M/S</th><th>M/S</th>';
+    h += (phone ? '' : '<th class="note-h"></th>') + `</tr><tr><th class="${sc}"${sl(3)}>M/S</th><th class="${sc}"${sl(4)}>M/S</th>`;
     h += dvis.map((i) => days[i]).map((d) => `<th class="day${redDay(d) ? ' red' : ''}"${holName(d) ? ` title="${holName(d)}"` : ''}>${WD[d.getDay()]}</th>`).join('');
     h += phone ? '' : '<th class="note-h"></th>';
     h += '</tr></thead><tbody>';
@@ -515,12 +520,12 @@
         rowList.push(p.id);
         const edge = (i === 0 ? ' gfirst' : '') + (i === ps.length - 1 ? ' glast' : '');
         h += `<tr data-pid="${p.id}" data-r="${r}" class="prow${edge}">`;
-        if (i === 0) h += `<td class="g" rowspan="${ps.length}" data-group="${g.id}"><input class="cell" data-key="g|${g.id}" value="${esc(g.name)}"></td>`;
-        h += `<td class="info">${inp(p, 'type')}</td>`;
-        h += `<td class="info">${inp(p, 'name', 'left')}</td>`;
+        if (i === 0) h += `<td class="g${sc}"${sl(0)} rowspan="${ps.length}" data-group="${g.id}"><input class="cell" data-key="g|${g.id}" value="${esc(g.name)}"></td>`;
+        h += `<td class="info${sc}"${sl(1)}>${inp(p, 'type')}</td>`;
+        h += `<td class="info${sc}"${sl(2)}>${inp(p, 'name', 'left')}</td>`;
         if (!phone) h += `<td class="info">${inp(p, 'area')}</td><td class="info">${inp(p, 'amount', 'right')}</td><td class="info">${inp(p, 'period')}</td>`;
-        h += `<td class="info">${inp(p, 'design')}</td>`;
-        h += `<td class="info">${inp(p, 'build')}</td>`;
+        h += `<td class="info${sc}"${sl(3)}>${inp(p, 'design')}</td>`;
+        h += `<td class="info${sc}"${sl(4)}>${inp(p, 'build')}</td>`;
         // 칸 텍스트가 옆 빈칸으로 넘쳐 보이게 (엑셀처럼)
         const cells = dateKeys.map((k) => db.cells[p.id + '|' + k] || {});
         // 회색 구분이라도 공사기간이 적혀 있으면 그 기간의 날짜칸만 회색
@@ -536,7 +541,7 @@
           if (cell.t) {
             let L = 0, R = 0;
             for (let j = c - 1; j >= 0 && !cells[j].t; j--) L++;
-            for (let j = c + 1; j < cells.length && !cells[j].t && (!phone || j <= 13); j++) R++;
+            for (let j = c + 1; j < cells.length && !cells[j].t; j++) R++;
             const tw = textWidth(cell.t);
             const need = Math.max(1, Math.ceil(tw * (printing ? 10.7 : SCREEN_TXT) / 12 / dayW));
             // 글자는 항상 자기 칸에서 시작한다. 앞(왼쪽) 날짜 칸으로는 넘치지 않고, 오른쪽 빈칸으로만 넘친다.
@@ -571,6 +576,11 @@
         try { el.setSelectionRange(keep.s, keep.e); } catch {}
       }
     }
+    if (phone) { // 휴대폰: 이번 주 날짜가 처음에 보이게 (주를 바꾸면 다시 이번 주로, 같은 주에서 다시 그릴 때는 보던 자리 유지)
+      const wk = String(focusMonday), w = $('#sheetWrap');
+      if (w.dataset.wk !== wk) { w.dataset.wk = wk; phoneScroll = 7 * dayW; }
+      applyPhoneScroll();
+    }
     if (sel) clampSel();
     paintSel();
     renderPeers();
@@ -580,7 +590,7 @@
 
   // 화면: 창 너비(100%)에 표 전체(NOTE 칸까지)가 다 보이게 화면 내용만 같이 줄인다. 인쇄할 때는 쓰지 않음.
   // 구성원 칸 너비: 글자 수만큼 직접 정한다. (CSS field-sizing 은 새 아이폰에서만 되고 예전 아이폰에서는 칸이 넓게 벌어졌음)
-  const APP_VER = '1.0.85'; // package.json 의 version 과 같게 (tools/check.sh 가 확인) — 화면 위쪽에 작게 보여 줘서 폰에 새 화면이 왔는지 알 수 있게
+  const APP_VER = '1.0.86'; // package.json 의 version 과 같게 (tools/check.sh 가 확인) — 화면 위쪽에 작게 보여 줘서 폰에 새 화면이 왔는지 알 수 있게
   { const v = document.getElementById('appVer'); if (v) v.textContent = 'v' + APP_VER; }
   const emW = (v, min) => { let w = 0; for (const ch of String(v || '')) w += ch.charCodeAt(0) < 128 ? 0.62 : 1.08; return Math.max(min, +(w + 0.5).toFixed(2)); };
   document.addEventListener('input', (e) => {
@@ -590,6 +600,9 @@
   const rankW = (v) => +(emW(v || "직급", 1.6) + 1.7).toFixed(2); // 선택 칸 너비도 글자에 맞춤 (안 그러면 가장 긴 항목 '직급 목록 편집…' 폭으로 넓어짐)
   document.addEventListener('change', (e) => { const t = e.target; if (t.classList && t.classList.contains('m-rank') && t.value !== '__edit') t.style.width = rankW(t.value) + 'em'; });
   let screenZoom = 1;
+  let phoneScroll = 0; // 휴대폰: 날짜 칸이 밀려 있는 자리 (다시 그리거나 크기가 바뀌어도 유지)
+  const applyPhoneScroll = () => { const w = $('#sheetWrap'); if (w && document.body.classList.contains('phone') && Math.abs(w.scrollLeft - phoneScroll) > 1) w.scrollLeft = phoneScroll; };
+  { const w = $('#sheetWrap'); if (w) w.addEventListener('scroll', () => { if (document.body.classList.contains('phone')) { phoneScroll = w.scrollLeft; placeThisWeekBox(); } }, { passive: true }); }
   // 휴대폰: 화면 맞춤은 CSS zoom 대신 transform(scale) 로 한다. zoom 은 기종·아이폰 버전마다 글씨 크기와 선 굵기가 다르게 나왔음.
   // 겉 상자(#phoneBox)가 줄어든 높이를 차지하고, 페이지는 표 너비 그대로 그려진 뒤 통째로 줄어든다.
   function phoneUnbox() {
@@ -604,24 +617,13 @@
     if (document.body.classList.contains('printing')) { phoneUnbox(); page.style.zoom = ''; screenZoom = 1; page.style.removeProperty('--tw'); return; }
     page.style.zoom = '';
     const phoneNow = document.body.classList.contains('phone');
-    // 휴대폰: 표를 읽기 좋은 크기(0.85배)로 두고 표 칸만 좌우로 밀어서 본다 (페이지 전체는 옆으로 밀리지 않음)
-    const sh = $('#sheet'), tbx = $('#thisWeekBox');
-    if (phoneNow) {
-      phoneUnbox(); screenZoom = 1; page.style.removeProperty('--tw');
-      const k = 0.85;
-      [sh, tbx].forEach((e) => { if (e) { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k})`; } });
-      sh.style.marginBottom = -Math.round(sh.offsetHeight * (1 - k)) + 'px';
-      return;
-    }
-    [sh, tbx].forEach((e) => { if (e) { e.style.transform = ''; e.style.transformOrigin = ''; } });
-    if (sh) sh.style.marginBottom = '';
     // 태블릿(터치 화면, 720px 넘음)도 휴대폰처럼 표를 같은 너비로 그린 뒤 통째로 줄여서 가로가 한 번에 다 보이게 한다. 마우스 쓰는 PC 창은 예전 방식 그대로.
     const tablet = !phoneNow && window.innerWidth > 720 && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
     const boxed = phoneNow || tablet;
     if (!boxed) phoneUnbox();
     const cs = getComputedStyle(page);
     // 휴대폰: 표 너비는 이미 알고 있으니(renderSheet 가 정함) 화면에서 재지 않고 그 값으로 계산한다 (아이폰 사파리는 숨긴 칸 너비를 다르게 재서 화면이 기종마다 달랐음)
-    const tw0 = boxed ? parseFloat($('#sheet').style.width) || 0 : 0;
+    const tw0 = boxed ? parseFloat(phoneNow ? $('#sheetWrap').style.width : $('#sheet').style.width) || 0 : 0; // 휴대폰: 보이는 창 너비(왼쪽 열 + 7일). 날짜는 이 창 안에서 좌우로 밀어 봄
     const natural = (boxed && tw0 ? tw0 + parseFloat(getComputedStyle($('#sheetWrap')).paddingLeft || 0) : $('#sheetWrap').scrollWidth) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // 표가 들어 있는 칸(옆으로 넘친 부분 포함)
     // 태블릿: 표 왼쪽에는 줄 도구 자리(80px)가 있어서 그대로 줄이면 표가 오른쪽으로 쏠리고 끝이 잘려 보였다 → 오른쪽에도 같은 여백을 두어 가운데 오게
     const gutterR = tablet ? parseFloat(getComputedStyle($('#sheetWrap')).paddingLeft || 0) : 0;
@@ -641,8 +643,9 @@
       page.style.boxSizing = 'border-box'; page.style.maxWidth = 'none'; page.style.width = Math.ceil(naturalB) + 'px';
       page.style.transformOrigin = '0 0'; page.style.transform = z === 1 ? '' : `scale(${z})`;
     } else { phoneUnbox(); page.style.zoom = z === 1 ? '' : String(Math.floor(z * 1000) / 1000); }
-    const tb = $('#sheetWrap .sheet'); page.style.setProperty('--tw', tb ? tb.offsetWidth + 'px' : ''); // 메모 칸을 표 너비에 꽉 맞춤
+    const tb = $('#sheetWrap .sheet'); page.style.setProperty('--tw', phoneNow ? $('#sheetWrap').style.width : (tb ? tb.offsetWidth + 'px' : '')); // 메모 칸을 표 너비에 꽉 맞춤
     syncPhoneBox();
+    applyPhoneScroll();
   }
   window.addEventListener('resize', () => { if (db && !document.body.classList.contains('printing')) { fitScreen(); placeThisWeekBox(); } });
   // 휴대폰: 주소창·방향이 바뀌거나 화면이 늦게 자리잡을 때도 다시 맞춤
@@ -673,8 +676,14 @@
     // 셀의 위치를 박스가 들어 있는 sheet-wrap 기준으로 계산 (offsetParent 를 따라 올라감)
     const pos = (el) => { let x = 0, y = 0; while (el && el !== wrap) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return { x, y }; };
     const pa = pos(first), pb = pos(last);
-    const x0 = pa.x, y0 = pa.y, x1 = pb.x + last.offsetWidth, y1 = pb.y + last.offsetHeight;
-    box.style.display = 'block';
+    let x0 = pa.x;
+    const y0 = pa.y, x1 = pb.x + last.offsetWidth, y1 = pb.y + last.offsetHeight;
+    box.style.display = 'block'; box.style.borderLeftWidth = '';
+    if (document.body.classList.contains('phone')) { // 휴대폰: 고정된 왼쪽 열 밑으로 들어간 부분은 빨간 점선도 잘라서 보이지 않게
+      const edge = wrap.scrollLeft + 410;
+      if (x1 <= edge) { box.style.display = 'none'; return; }
+      if (x0 < edge) { x0 = edge; box.style.borderLeftWidth = '0'; }
+    }
     box.style.left = x0 - 1 + 'px';
     box.style.top = y0 - 1 + 'px';
     box.style.width = x1 - x0 + 2 + 'px';
