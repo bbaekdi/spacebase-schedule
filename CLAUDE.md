@@ -32,6 +32,7 @@
 - 앱 버전(`package.json` 의 `version`)을 올리는 경우: 주간 스케줄 화면(`public/app.*`, `public/index.html`, `public/ops.js`, `public/holidays.js`, `public/default-data.js`), `server.js`, `desktop/` 등 데스크톱 앱에도 들어가는 변경. 끝자리를 1 올린다 (1.0.42 → 1.0.43).
 - 웹사이트만 바뀌면 버전은 그대로 두고 릴리즈 노트에 `## 웹 — 날짜` 로 적는다.
 - 버전을 올릴 때 `public/app.js` 의 `APP_VER` 도 같은 값으로 고친다 (화면 위쪽에 작게 보임, `tools/check.sh` 가 맞는지 확인).
+- 사용자가 눈으로 보는 새 기능·바뀐 점이면 `public/updates.js` 맨 위에도 안내를 한 개 추가한다 (쉬운 말, 새 `id`). 홈 화면을 열면 한 번 뜨는 "업데이트 안내" 팝업의 내용이다.
 - `RELEASE-NOTES.md` 는 최신이 위, 쉬운 말로 한두 줄, 회사 정보는 쓰지 않는다.
 - 사용자에게 알릴 때도 릴리즈 노트와 같은 말로: 무엇이 바뀌었나 + 버전 + "업데이트 후 Ctrl+F5".
 

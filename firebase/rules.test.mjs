@@ -180,6 +180,8 @@ await ok('내 기기 알림 끄기', B.ref('push/subs/b/dev1').remove());
 // 개인 알림 설정
 await ok('내 알림 설정 저장', B.ref('push/prefs/b').set({ all: true, kinds: { notice: false, cal: true }, quiet: { on: true, from: '22:00', to: '07:00' }, until: 1 }));
 await ok('내 알림 설정 읽기', B.ref('push/prefs/b').once('value'));
+await ok('내 알림 소리 설정', B.ref('push/prefs/b').update({ mute: true, vib: false }));
+await no('소리 설정이 참/거짓 아님', B.ref('push/prefs/b/mute').set('예'));
 await no('남의 알림 설정 쓰기', B.ref('push/prefs/a').set({ all: false }));
 await no('남의 알림 설정 읽기', A.ref('push/prefs/b').once('value'));
 await no('비회원 알림 설정 쓰기', X.ref('push/prefs/x').set({ all: false }));

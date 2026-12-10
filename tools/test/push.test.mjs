@@ -3,7 +3,7 @@
 // 확인: 암호화한 알림을 "휴대폰 열쇠"로 풀 수 있는지, 서명이 맞는지, 글쓴이·남의 글·오래된 글·두 번 보내기를 막는지.
 import { webcrypto as C, createHmac, createDecipheriv } from 'crypto';
 import { execFileSync } from 'child_process';
-import { push, wants } from '../../worker/push.js';
+import { push, wants, withSound } from '../../worker/push.js';
 const DB = 'http://127.0.0.1:9000', NS = '?ns=spacebase-schedule-default-rtdb';
 const put = (p, v) => fetch(DB + '/' + p + '.json' + NS, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify(v) });
 const get = async (p) => (await fetch(DB + '/' + p + '.json' + NS, { headers: { Authorization: 'Bearer owner' } })).json();
@@ -126,6 +126,13 @@ log(r.status === 200 && j.sent === 1 && got.length === g0 + 1 && got[got.length 
   r = await call('n3'); j = await r.json(); log(j.sent === 0, '전체 알림을 끈 사람에게는 아무것도 안 보냄');
   await put('push/prefs', { uidB: { kinds: { cal: false } } });
   r = await callCal({ id: 'ev9', title: '꺼짐 시험' }); j = await r.json(); log(j.sent === 0, '새 일정 알림을 끈 사람에게는 안 보냄');
+}
+// 소리 설정: 조용히 받기(silent) / 진동 끄기(vibrate:false)
+{
+  const base = JSON.stringify({ title: 't', body: 'b' });
+  log(withSound(base, undefined) === base && withSound(base, { vib: true }) === base, '소리 설정이 없으면 알림 그대로');
+  log(JSON.parse(withSound(base, { mute: true })).silent === true, '조용히 받기 → silent');
+  const v = JSON.parse(withSound(base, { vib: false })); log(v.vibrate === false && !v.silent && v.title === 't', '진동 끄기 → vibrate:false');
 }
 const env2 = { ...env, TEST_DB: 'https://evil.example' }; delete env2.TEST_UID;
 r = await push(new Request('https://x/push/notify', { method: 'POST', body: '{"post":"p1"}' }), env2, new URL('https://x/push/notify'), (b, st = 200) => new Response(b, { status: st }));

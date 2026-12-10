@@ -9,7 +9,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   const br = await chromium.launch(); const errs = [];
   const c = await br.newContext({ ...devices['iPhone 13'] });
   await c.addInitScript(() => {
-    try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); localStorage.setItem('sbe_ext_later', String(Date.now())); } catch {}
+    try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); localStorage.setItem('sbe_ext_later', String(Date.now())); localStorage.setItem('sb_seen_updates', JSON.stringify((window.SB_UPDATES || []).map((u) => u.id).concat(['2026-12-10-new-features']))); } catch {}
     let v; Object.defineProperty(window, 'SBPush', { configurable: true, get: () => v, set: (x) => { v = { ...x, supported: () => true, status: async () => (window.__devOn ? 'on' : 'off'), enable: async () => { window.__devOn = true; }, disable: async () => { window.__devOn = false; } }; } });
   });
   const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
@@ -34,6 +34,12 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log((await get('push/prefs/' + UID + '/quiet/from')) === '21:30' && (await get('push/prefs/' + UID + '/quiet/to')) === '07:00', '차단 시간 시작 21:30 저장, 끝 07:00 유지');
   await p.locator('#k-notice').click({ force: true }); await p.waitForTimeout(500);
   log((await get('push/prefs/' + UID + '/kinds/notice')) === false, '공지글 알림 끄기 저장');
+  await p.locator('#mute').click({ force: true }); await p.waitForTimeout(500);
+  log((await get('push/prefs/' + UID + '/mute')) === true && await p.locator('#vibRow.hidden').count() === 1, '조용히 받기 켜기 저장, 진동 줄은 숨김');
+  await p.locator('#mute').click({ force: true }); await p.locator('#vib').click({ force: true }); await p.waitForTimeout(500);
+  log((await get('push/prefs/' + UID + '/vib')) === false, '진동 끄기 저장');
+  await p.click('[data-t="chime"]'); log(await p.evaluate(() => localStorage.getItem('sb_tone')) === 'chime' && await p.locator('[data-t="chime"].primary').count() === 1, '알림음 "차임" 고르기 (이 기기에 저장)');
+  await p.click('[data-t="ding"]'); log(await p.evaluate(() => localStorage.getItem('sb_tone')) === null, '기본 알림음(딩)으로 되돌리면 저장 지움');
   await p.click('[data-p="3"]'); await p.waitForTimeout(600);
   const u = await get('push/prefs/' + UID + '/until'); log(u > Date.now() + 2.9 * 3600e3 && u < Date.now() + 3.1 * 3600e3, '3시간 일시 정지 저장');
   log(await p.locator('#pst').innerText() !== '꺼짐', '일시 정지 상태 글자: ' + await p.locator('#pst').innerText());
