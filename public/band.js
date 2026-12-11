@@ -987,7 +987,12 @@
       ${ownerChips(ownersOf(p), 'asOwner')}</div>`;
   }
   const telLink = (s) => { const n = String(s || '').replace(/[^\d+]/g, ''); return n.length >= 8 ? `<a href="tel:${n}">${esc(s)}</a>` : esc(s); };
-  const linkPhones = (s) => esc(s).replace(/(0\d{1,2}[- .]?\d{3,4}[- .]?\d{4})/g, (m) => `<a href="tel:${m.replace(/\D/g, '')}">${m}</a>`);
+  // 글·댓글 안의 https 주소는 새 창으로, 전화번호는 전화 걸기로 연결한다
+  const linkPhones = (s) => esc(s).replace(/(https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<>"'])+)|(0\d{1,2}[- .]?\d{3,4}[- .]?\d{4})/g, (m, u, ph) => {
+    if (ph) return `<a href="tel:${ph.replace(/\D/g, '')}">${ph}</a>`;
+    const t = u.match(/[.,)\]!?;:]+$/); const url = t ? u.slice(0, -t[0].length) : u;
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${t ? t[0] : ''}`;
+  });
   function formView(p) {
     const f = p.form || {};
     const rows = p.cat === 'project'
@@ -1022,7 +1027,7 @@
       ${rxBox(p)}
       ${asBox(p)}
       ${actionsHtml(p)}
-      <ul class="bd-cmts">${cmts.length ? cmts.map((c) => `<li data-cid="${esc(c.id)}"><div class="who"><b>${esc(c.name || '익명')}</b><span>${ago(c.at)}</span>${me && (c.uid === me.uid || me.admin || (p.cat === 'anon' && anonGet('c:' + p.id + '/' + c.id))) ? '<button type="button" data-a="cdel">삭제</button>' : ''}</div><div class="t">${esc(c.text)}</div></li>`).join('') : '<li class="none">첫 댓글을 달아 보세요.</li>'}</ul>`;
+      <ul class="bd-cmts">${cmts.length ? cmts.map((c) => `<li data-cid="${esc(c.id)}"><div class="who"><b>${esc(c.name || '익명')}</b><span>${ago(c.at)}</span>${me && (c.uid === me.uid || me.admin || (p.cat === 'anon' && anonGet('c:' + p.id + '/' + c.id))) ? '<button type="button" data-a="cdel">삭제</button>' : ''}</div><div class="t">${linkPhones(c.text)}</div></li>`).join('') : '<li class="none">첫 댓글을 달아 보세요.</li>'}</ul>`;
     hydrate($('#pBody'));
     $('#pBody').querySelectorAll('input[name=asOwner]').forEach((x) => (x.onchange = () => {
       const o = [...$('#pBody').querySelectorAll('input[name=asOwner]:checked')].map((y) => y.value).join(', ');
