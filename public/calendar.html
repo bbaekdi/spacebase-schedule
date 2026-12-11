@@ -404,7 +404,7 @@
     $('#editSave').textContent = '저장';
     $('#delBtn').classList.toggle('hidden', !e);
     // 직접 추가한 일정은 쓴 사람·관리자만 지울 수 있다 (남의 일정이면 삭제 버튼 숨김. DB 규칙도 같음)
-    if (e && e.source !== 'google') ready.then((d) => { const u = d.user; if (u && !u.admin && !(e.by && e.by === u.name) && editing === e) $('#delBtn').classList.add('hidden'); });
+    if (e && e.source !== 'google') ready.then((d) => { const u = d.user; if (u && !u.admin && !(u.google && e.by && e.by === u.name) && editing === e) $('#delBtn').classList.add('hidden'); });
     $('#editErr').textContent = '';
     f.reset(); fillTimes('09:00', '10:00');
     $('#destRow').classList.add('hidden');
