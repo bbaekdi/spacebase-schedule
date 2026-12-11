@@ -6,7 +6,7 @@
         "calendar": {
           "items": {
             "$id": {
-              ".write": "$k.length === 64 && auth != null && root.child('ws/members').child(auth.uid).exists() && ((!data.exists() && newData.child('by').val() === root.child('ws/members').child(auth.uid).child('name').val()) || (data.exists() && newData.exists() && newData.child('by').val() === data.child('by').val()) || (data.exists() && !newData.exists() && (root.child('ws/admins').child(auth.uid).val() === true || (data.child('by').isString() && data.child('by').val() === root.child('ws/members').child(auth.uid).child('name').val()) || $id.beginsWith('site-'))))"
+              ".write": "$k.length === 64 && ((auth == null && ((!data.exists() && newData.exists()) || (data.exists() && newData.exists() && newData.child('by').val() === data.child('by').val()) || (data.exists() && !newData.exists() && $id.beginsWith('site-')))) || (auth != null && root.child('ws/members').child(auth.uid).exists() && ((!data.exists() && newData.child('by').val() === root.child('ws/members').child(auth.uid).child('name').val()) || (data.exists() && newData.exists() && newData.child('by').val() === data.child('by').val()) || (data.exists() && !newData.exists() && (root.child('ws/admins').child(auth.uid).val() === true || (data.child('by').isString() && data.child('by').val() === root.child('ws/members').child(auth.uid).child('name').val()) || $id.beginsWith('site-'))))))"
             }
           }
         },
