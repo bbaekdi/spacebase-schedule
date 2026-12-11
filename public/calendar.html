@@ -450,6 +450,7 @@
       if (editing && editing.source === 'google' || toGoogle) d.google.refresh();
       dlg.close(); selected = f.sd.value; cursor = monthStart(selected); load();
       if (!editing && !toGoogle) notifyCal(body, nid);
+      if (toGoogle) { const w = $('#warn'); w.textContent = '내 구글 캘린더에만 저장했어요. 다른 사람에게는 안 보여요. 모두에게 보이려면 "저장할 곳"을 "회사 공유 캘린더"로 골라 다시 추가해 주세요.'; w.classList.remove('hidden'); setTimeout(() => { if (w.textContent.startsWith('내 구글 캘린더에만')) w.classList.add('hidden'); }, 12000); }
     } catch (e) { $('#editErr').textContent = e.message; }
   });
   $('#delBtn').onclick = async () => {
