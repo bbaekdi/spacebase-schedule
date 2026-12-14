@@ -436,6 +436,41 @@
     dlg.showModal();
   }
 
+  // 일정 수정·삭제 버튼 (홈·캘린더 같이 씀).
+  // 삭제 권한: 직접 추가한 일정은 쓴 사람 본인과 관리자만 (DB 규칙도 같음). 구글 일정은 고칠 수 있는 캘린더일 때. 밴드 일정은 불가.
+  const norm = (t) => String(t || '').normalize('NFC').replace(/\s+/g, '');
+  async function canDelete(e) {
+    if (e.source === 'google') return true;
+    if (e.source !== 'web') return false;
+    const u = (await data).user;
+    return !!u && (!!u.admin || (!!u.google && !!e.by && norm(e.by) === norm(u.name)));
+  }
+  async function removeEvent(e) {
+    const g = e.source === 'google';
+    if (!confirm(g ? '이 일정을 삭제할까요? 내 구글 캘린더에서도 지워져요.' : '이 일정을 삭제할까요? 모든 사람에게서 사라져요.')) return false;
+    try { const d = await data; if (g) { await d.google.events.remove(e.gcal, e.gev); d.google.refresh(); } else await d.remove(e.id); return true; }
+    catch (err) { alert(/PERMISSION|permission/.test(err.message || '') ? '이 일정은 지울 수 없어요. 쓴 사람(' + (e.by || '알 수 없음') + ')의 계정이나 관리자 계정으로 지워 주세요.' : (err.message || '삭제하지 못했어요.')); return false; }
+  }
+  // 팝업 아래에 붙일 [삭제][수정] 버튼들. 고칠 수 없는 일정이면 빈 목록.
+  async function eventActions(e, { onEdit, onDeleted }) {
+    if (e.source !== 'web' && !(e.source === 'google' && e.gcal)) return [];
+    if (e.source === 'google') {
+      let ok = false;
+      try { const G = (await data).google; const c = (await G.calendars()).find((x) => x.id === e.gcal); ok = !!c && !c.readOnly; } catch {}
+      if (!ok) return [];
+    }
+    const acts = [];
+    if (await canDelete(e)) {
+      const del = document.createElement('button'); del.className = 'btn danger'; del.textContent = '삭제';
+      del.onclick = async () => { if (await removeEvent(e)) { dlg.close(); onDeleted && onDeleted(); } };
+      acts.push(del);
+    }
+    const edit = document.createElement('button'); edit.className = 'btn'; edit.textContent = '수정';
+    edit.onclick = () => { dlg.close(); onEdit && onEdit(); };
+    acts.push(edit);
+    return acts;
+  }
+
   const bandMissingText = (st) => st.cloud
     ? '밴드 캘린더가 아직 연결되지 않았어요. GitHub 저장소 설정에 밴드 구독 주소(BAND_ICAL_URL)와 회사 비밀번호(SB_CODE)를 넣으면 밴드 일정이 자동으로 들어와요.'
     : '밴드 캘린더가 아직 연결되지 않았어요. 관리자가 서버 설정에 밴드 구독 주소(BAND_ICAL_URL)를 넣으면 밴드 일정이 자동으로 보여요.';
@@ -516,5 +551,5 @@
     return { show, reset: () => { lists = null; } };
   }
 
-  window.WS = { todoWidget, srcCls, esc, ymd, hm, dayLabel, addDays, daysOf, whenText, data, showEvent, WD, bandMissingText, closeEvent: () => dlg.close() };
+  window.WS = { todoWidget, srcCls, esc, ymd, hm, dayLabel, addDays, daysOf, whenText, data, showEvent, canDelete, removeEvent, eventActions, WD, bandMissingText, closeEvent: () => dlg.close() };
 })();
