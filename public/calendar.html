@@ -352,17 +352,18 @@
 
   const findEvent = (id) => events.find((e) => e.id === id);
   // 삭제 권한: 직접 추가한 일정은 쓴 사람 본인과 관리자만 (DB 규칙도 같음). 밴드·읽기 전용 일정은 삭제 불가.
+  const norm = (t) => String(t || '').normalize('NFC').replace(/\s+/g, '');
   async function canDelete(e) {
     if (e.source === 'google') return true;
     if (e.source !== 'web') return false;
     const u = (await ready).user;
-    return !!u && (!!u.admin || (!!u.google && !!e.by && e.by === u.name));
+    return !!u && (!!u.admin || (!!u.google && !!e.by && norm(e.by) === norm(u.name)));
   }
   async function removeEvent(e) {
     const g = e.source === 'google';
     if (!confirm(g ? '이 일정을 삭제할까요? 내 구글 캘린더에서도 지워져요.' : '이 일정을 삭제할까요? 모든 사람에게서 사라져요.')) return false;
     try { const d = await ready; if (g) { await d.google.events.remove(e.gcal, e.gev); d.google.refresh(); } else await d.remove(e.id); return true; }
-    catch (err) { alert(err.message || '삭제하지 못했어요.'); return false; }
+    catch (err) { alert(/PERMISSION|permission/.test(err.message || '') ? '이 일정은 지울 수 없어요. 쓴 사람(' + (e.by || '알 수 없음') + ')의 계정이나 관리자 계정으로 지워 주세요.' : (err.message || '삭제하지 못했어요.')); return false; }
   }
   async function open(e) {
     if (e.source !== 'web' && !(e.source === 'google' && e.gcal)) return showEvent(e);
