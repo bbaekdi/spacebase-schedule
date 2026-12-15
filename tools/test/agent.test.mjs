@@ -37,6 +37,10 @@ await put('board/posts', {
   p4: { cat: 'attend', text: '출근', name: '김테스트', uid: 'uidA', at: now - 3000 },
   p5: { cat: 'request', title: '요청', text: '고쳐 주세요', name: '김테스트', uid: 'uidA', at: now - 4000 },
 });
+const day = new Date().toISOString().slice(0, 10);
+const SP = 'spaces/' + createHash('sha256').update('spacebase:test-code').digest('hex');
+await put(SP + '/calendar/items', { h1: { title: '사람 일정', start: day + 'T01:00:00.000Z', end: day + 'T02:00:00.000Z', by: '김테스트', assignee: '영' } });
+await put(SP + '/band/events', [{ title: '밴드 일정', start: day + 'T03:00:00.000Z', end: day + 'T04:00:00.000Z' }]);
 await put('site/s1/tasks', { t1: { start: '2000-01-01', end: '2000-01-02', name: 'a' }, t2: { start: '2999-01-01', end: '2999-01-02', name: 'b' } });
 await put('spaces/' + createHash('sha256').update('spacebase:test-code').digest('hex') + '/data/projects', [{ id: 's1', name: '테스트현장', period: '1.1-2.2', build: '영' }]);
 
@@ -92,6 +96,25 @@ await put('board/posts/ai-human1', { cat: 'notice', title: '사람', text: 't', 
 log((await call('PUT', '/agent/posts/ai-human1', { key: 'write-key-1', body: { text: 'x' } })).st === 403, '이름이 ai- 로 시작해도 uid 가 AI 가 아니면 수정 거절');
 log((await call('DELETE', '/agent/posts/ai-req-as-0001', { key: 'write-key-1' })).st !== 200 && (await get('board/posts/ai-req-as-0001')), '삭제 길 없음');
 log((await get('board/posts/p1')).text.includes('문 손잡이') && (await get('board/posts/p3')).deleted, '기존 글 그대로');
+
+// ---- 캘린더 일정 ----
+log(j.events.length === 2 && j.events.some((e) => e.assignee === '영' && e.source === 'web') && j.events.some((e) => e.source === 'band'), '읽기에 캘린더 일정 2개 (사람 일정 + 밴드 일정), 담당자 포함');
+const ics = await call('GET', '/agent/calendar.ics', { key: 'read-key-1' });
+log(ics.st === 200 && ics.t.includes('BEGIN:VEVENT') && ics.t.includes('담당: 영'), 'iCal 로도 나옴 (담당자 포함)');
+log((await call('GET', '/agent/calendar.ics')).st === 401, 'iCal 도 열쇠 없으면 막힘');
+const cev = { title: 'AI 등록 일정', start: day + 'T10:00:00+09:00', end: day + 'T11:00:00+09:00', assignee: '윤', requestId: 'req-ev-0001' };
+log((await call('POST', '/agent/events', { key: 'read-key-1', body: cev })).st === 401, '읽기 열쇠로는 일정 등록 불가');
+const e1 = await call('POST', '/agent/events', { key: 'write-key-1', body: cev });
+const es = await get(SP + '/calendar/items/ai-req-ev-0001');
+log(e1.st === 201 && es && es.by === 'AI 비서' && es.assignee === '윤' && es.title === 'AI 등록 일정' && es.source === undefined, '일정 등록: AI 비서·담당자로 회사 캘린더에 저장');
+log(JSON.parse((await call('POST', '/agent/events', { key: 'write-key-1', body: cev })).t).created === false && Object.keys(await get(SP + '/calendar/items')).length === 2, '같은 requestId 두 번 → 1개');
+log((await call('POST', '/agent/events', { key: 'write-key-1', body: { ...cev, requestId: 'req-ev-0002', title: '' } })).st === 400, '일정 제목 없으면 거절');
+log((await call('POST', '/agent/events', { key: 'write-key-1', body: { ...cev, requestId: 'req-ev-0003', start: 'abc' } })).st === 400, '일정 날짜 틀리면 거절');
+log((await call('PUT', '/agent/events/ai-req-ev-0001', { key: 'write-key-1', body: { assignee: '영, 윤' } })).st === 200 && (await get(SP + '/calendar/items/ai-req-ev-0001')).title === 'AI 등록 일정', 'AI 일정 수정 (담당자만 바꿔도 나머지 유지)');
+await put(SP + '/calendar/items/ai-human1', { title: '사람이 ai- 로 시작', start: day + 'T01:00:00.000Z', end: day + 'T02:00:00.000Z', by: '김테스트' });
+log((await call('PUT', '/agent/events/ai-human1', { key: 'write-key-1', body: { title: 'x' } })).st === 403, '사람이 만든 일정은 수정 거절 (이름이 ai- 로 시작해도)');
+log((await call('DELETE', '/agent/events/ai-req-ev-0001', { key: 'write-key-1' })).st !== 200 && (await get(SP + '/calendar/items/ai-req-ev-0001')), '일정 삭제 길 없음');
+log((await get(SP + '/calendar/items/h1')).title === '사람 일정', '기존 일정 그대로');
 env.AGENT_READ_KEY = ''; env.AGENT_WRITE_KEY = '';
 log((await call('GET', '/agent/export.json', { key: '' })).st === 401, '열쇠 설정이 없으면 닫힘');
 console.log(fails ? fails + '개 실패' : '모두 통과'); process.exit(fails ? 1 : 0);
