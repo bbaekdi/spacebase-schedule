@@ -52,6 +52,11 @@ const noWn = (p) => p.evaluate(() => { const w = document.getElementById('sbWn')
   await noWn(pp); await pp.click('#unreadBell'); await pp.waitForSelector('#unreadDlg[open]');
   log(await pp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '폰 화면에서 가로로 밀리지 않음');
   if (SH) await pp.screenshot({ path: SH + '/unread-phone.png' });
+  await pp.click('.un-all'); await pp.waitForFunction(() => document.querySelector('#unreadBell b').hidden);
+  log(/안 읽은 새 글이 없어요/.test(await pp.locator('#unreadDlg').innerText()), '모두 읽음: 개수가 사라지고 창에 안내 문구');
+  const rb = await (await fetch(DB + 'board/myreads/' + b.uid + '.json' + NS, { headers: { Authorization: 'Bearer owner' } })).json();
+  log(!!(rb && rb.p7 && rb.p2 && !rb.p5), '모두 읽음: 일반 글은 서버에 읽음 기록, 익명 글은 서버에 안 남김');
+  log(await pp.evaluate(() => !!JSON.parse(localStorage.getItem('bd_anon_read') || '{}').p5), '모두 읽음: 익명 글은 이 기기에만 기록');
   log(errs.length === 0, '화면 오류 없음' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await br.close(); console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })();

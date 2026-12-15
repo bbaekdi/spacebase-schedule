@@ -19,12 +19,21 @@
   bar.insertBefore(btn, bar.querySelector('a[href="notify.html"]'));
   const dlg = document.createElement('dialog'); dlg.id = 'unreadDlg'; document.body.appendChild(dlg);
 
+  // 모두 읽음: 일반 글은 Band 가 글을 열 때 남기는 것과 같은 기록(board/myreads), 익명 글은 이 기기에만 기록
+  const markAll = () => {
+    const now = Date.now(), up = {}, anon = ls('bd_anon_read');
+    unread().forEach((p) => { if (p.cat === 'anon') anon[p.id] = 1; else up[p.id] = now; });
+    try { localStorage.setItem('bd_anon_read', JSON.stringify(anon)); } catch {}
+    if (Object.keys(up).length) { Object.assign(reads, up); db.ref('board/myreads/' + me.uid).update(up).catch(() => {}); }
+    draw();
+  };
   const draw = () => {
     const list = unread(), n = list.length, b = btn.querySelector('b');
     b.hidden = !n; b.textContent = n > 99 ? '99+' : n;
-    dlg.innerHTML = `<div class="un-head"><b>안 읽은 새 글 ${n}</b><button type="button" class="un-x" aria-label="닫기">✕</button></div>` +
+    dlg.innerHTML = `<div class="un-head"><b>안 읽은 새 글 ${n}</b><span class="un-acts">${n ? '<button type="button" class="un-all">모두 읽음</button>' : ''}<button type="button" class="un-x" aria-label="닫기">✕</button></span></div>` +
       (n ? '<ul class="un-list">' + list.map((p) => `<li><a href="band.html#post=${encodeURIComponent(p.id)}"><span class="bd-chip ${esc(p.cat)}">${CAT[p.cat]}</span><span class="t">${p.siteName && p.cat !== 'project' ? `<b>${esc(p.siteName)}</b> · ` : ''}${esc(first(p))}</span><small>${p.cat === 'anon' ? '' : esc(p.name || '') + ' · '}${ago(p.at)}</small></a></li>`).join('') + '</ul>' : '<p class="un-empty">안 읽은 새 글이 없어요.</p>');
     dlg.querySelector('.un-x').onclick = () => dlg.close();
+    const all = dlg.querySelector('.un-all'); if (all) all.onclick = markAll;
   };
   btn.onclick = (e) => { e.preventDefault(); draw(); dlg.showModal(); };
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
