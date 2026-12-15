@@ -7,8 +7,8 @@
 //  PUT  /agent/posts/<id>               AI 비서가 올린 글만 수정                    쓰기 열쇠
 // 열쇠는 헤더 "Authorization: Bearer <열쇠>" (또는 "X-Agent-Key") 로만 받는다. 주소에 붙이는 방식은 없음.
 // Secrets: AGENT_READ_KEY, AGENT_WRITE_KEY (없으면 그 길은 닫힘), SB_CODE, FIREBASE_SERVICE_ACCOUNT
-// 캘린더 일정은 회사 캘린더(spaces/<해시>/calendar/items)에 by='AI 비서' 또는 'AI 비서(이름)' 로 넣는다(새 일정 알림은 안 감). 삭제는 없다. 사람이 쓴 글은 못 고친다. 익명 글도 읽히지만 쓴 사람을 가리키는 값(uid, dh)은 내보내지 않는다.
-import { db, sendPostPush } from './push.js';
+// 캘린더 일정은 회사 캘린더(spaces/<해시>/calendar/items)에 by='AI 비서' 또는 'AI 비서(이름)' 로 넣고, 새 일정 알림도 보낸다. 삭제는 없다. 사람이 쓴 글은 못 고친다. 익명 글도 읽히지만 쓴 사람을 가리키는 값(uid, dh)은 내보내지 않는다.
+import { db, sendPostPush, sendCalendarPush } from './push.js';
 
 const AI_UID = 'ai-assistant', AI_NAME = 'AI 비서';
 // 연결한 사람 이름(byName)이 오면 'AI 비서(이름)' 으로 표시. 없으면 'AI 비서'.
@@ -164,6 +164,15 @@ function cleanBody(b, by = AI_NAME) {
   };
 }
 
+// 알림에 쓰는 날짜 글자 (한국 시간): 12/17(목) 15:00, 여러 날이면 12/17(목) ~ 12/18(금)
+function whenLabel(it) {
+  const k = (d) => new Date(new Date(d).getTime() + 9 * 36e5), W = '일월화수목금토';
+  const day = (d) => (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + W[d.getUTCDay()] + ')';
+  const s = k(it.start), e = k(new Date(it.end).getTime() - (it.allDay ? 1 : 0));
+  const sd = day(s), ed = day(e), hm = String(s.getUTCHours()).padStart(2, '0') + ':' + String(s.getUTCMinutes()).padStart(2, '0');
+  return (sd === ed ? sd : sd + ' ~ ' + ed) + (it.allDay ? '' : ' ' + hm);
+}
+
 const calItems = async (env) => 'spaces/' + (await sha256('spacebase:' + String(env.SB_CODE).trim())) + '/calendar/items';
 
 export async function agent(req, env, url, reply) {
@@ -212,7 +221,9 @@ export async function agent(req, env, url, reply) {
       const item = cleanBody(body, aiName(body.byName)), at = (await calItems(env)) + '/' + id;
       if (rid && (await db(env, at))) return json({ id, created: false, note: '같은 requestId 로 이미 등록돼 있습니다.' });
       await db(env, at, 'PUT', item);
-      return json({ id, created: true }, 201);
+      let sent = 0;
+      try { sent = JSON.parse(await sendCalendarPush(env, id, item.title, whenLabel(item), item.by, AI_UID, (b) => b)).sent; } catch { /* 알림이 안 가도 일정은 등록됨 */ }
+      return json({ id, created: true, notified: sent }, 201);
     }
     const em = path.match(/^events\/(ai-[A-Za-z0-9_-]{1,60})$/);
     if (em && req.method === 'PUT') {
