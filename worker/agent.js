@@ -7,10 +7,13 @@
 //  PUT  /agent/posts/<id>               AI 비서가 올린 글만 수정                    쓰기 열쇠
 // 열쇠는 헤더 "Authorization: Bearer <열쇠>" (또는 "X-Agent-Key") 로만 받는다. 주소에 붙이는 방식은 없음.
 // Secrets: AGENT_READ_KEY, AGENT_WRITE_KEY (없으면 그 길은 닫힘), SB_CODE, FIREBASE_SERVICE_ACCOUNT
-// 캘린더 일정은 회사 캘린더(spaces/<해시>/calendar/items)에 by='AI 비서' 로 넣는다(새 일정 알림은 안 감). 삭제는 없다. 사람이 쓴 글은 못 고친다. 익명 글도 읽히지만 쓴 사람을 가리키는 값(uid, dh)은 내보내지 않는다.
+// 캘린더 일정은 회사 캘린더(spaces/<해시>/calendar/items)에 by='AI 비서' 또는 'AI 비서(이름)' 로 넣는다(새 일정 알림은 안 감). 삭제는 없다. 사람이 쓴 글은 못 고친다. 익명 글도 읽히지만 쓴 사람을 가리키는 값(uid, dh)은 내보내지 않는다.
 import { db, sendPostPush } from './push.js';
 
 const AI_UID = 'ai-assistant', AI_NAME = 'AI 비서';
+// 연결한 사람 이름(byName)이 오면 'AI 비서(이름)' 으로 표시. 없으면 'AI 비서'.
+const aiName = (byName) => { const n = String(byName == null ? '' : byName).replace(/[()\n\r]/g, '').trim().slice(0, 20); return n ? AI_NAME + '(' + n + ')' : AI_NAME; };
+const isAiName = (s) => s === AI_NAME || (typeof s === 'string' && s.startsWith(AI_NAME + '('));
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const same = async (a, b) => !!a && !!b && (await sha256('k:' + a)) === (await sha256('k:' + b));
@@ -55,7 +58,7 @@ function progress(tasks, day) {
 function eventsOf(items, band, from, to) {
   const inRange = (e) => e && e.start && new Date(e.start) < to && new Date(e.end || e.start) > from;
   return [
-    ...Object.entries(items || {}).map(([id, e]) => ({ id, source: e.by === AI_NAME ? 'ai' : 'web', title: e.title, start: e.start, end: e.end, allDay: !!e.allDay, assignee: e.assignee || '', location: e.location || '', description: e.description || '', by: e.by || '' })),
+    ...Object.entries(items || {}).map(([id, e]) => ({ id, source: isAiName(e.by) ? 'ai' : 'web', title: e.title, start: e.start, end: e.end, allDay: !!e.allDay, assignee: e.assignee || '', location: e.location || '', description: e.description || '', by: e.by || '' })),
     ...(Array.isArray(band) ? band : Object.values(band || {})).filter(Boolean).map((e) => ({ source: 'band', title: e.title, start: e.start, end: e.end, allDay: !!e.allDay, location: e.location || '', description: str(e.description, 1000) })),
   ].filter(inRange).sort((a, b) => a.start.localeCompare(b.start));
 }
@@ -130,7 +133,6 @@ function cleanPost(b, old) {
 }
 
 // ---- 캘린더 일정 ----
-const AI_BY = AI_NAME;
 const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => '\\' + c);
 const icsDate = (iso, allDay) => { const d = new Date(iso); return allDay ? ymd(d).replace(/-/g, '') : d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); };
 function toIcs(events) {
@@ -147,7 +149,7 @@ function toIcs(events) {
 }
 
 // 등록·수정할 내용 검사 (public/ws-common.js 의 cleanItem 과 같은 모양). 틀리면 메시지를 던진다.
-function cleanBody(b) {
+function cleanBody(b, by = AI_NAME) {
   const title = String(b.title || '').trim().slice(0, 100);
   if (!title) throw new Error('title(제목)이 필요합니다.');
   const s = new Date(b.start), e = new Date(b.end || b.start);
@@ -158,7 +160,7 @@ function cleanBody(b) {
   return {
     title, start: s.toISOString(), end: e.toISOString(), allDay,
     description: String(b.description || '').slice(0, 2000), location: String(b.location || '').slice(0, 200),
-    assignee: String(b.assignee || '').trim().slice(0, 40), by: AI_BY, updatedAt: new Date().toISOString(),
+    assignee: String(b.assignee || '').trim().slice(0, 40), by, updatedAt: new Date().toISOString(),
   };
 }
 
@@ -196,7 +198,8 @@ export async function agent(req, env, url, reply) {
       const v = cleanPost(body);
       if (rid && (await db(env, 'board/posts/' + id))) return json({ id, created: false, note: '같은 requestId 로 이미 올라가 있습니다.' });
       const now = Date.now();
-      const post = { ...v, uid: AI_UID, name: AI_NAME, at: now, commentCount: 0, ...(v.cat === 'as' ? { asState: { status: 'new', by: AI_NAME, at: now } } : {}) };
+      const name = aiName(body.byName);
+      const post = { ...v, uid: AI_UID, name, at: now, commentCount: 0, ...(v.cat === 'as' ? { asState: { status: 'new', by: name, at: now } } : {}) };
       await db(env, 'board/posts/' + id, 'PUT', post);
       let sent = 0;
       try { sent = JSON.parse(await sendPostPush(env, id, post, AI_UID, (b) => b)).sent; } catch { /* 알림이 안 가도 글은 올라감 */ }
@@ -206,7 +209,7 @@ export async function agent(req, env, url, reply) {
       const rid = str(body.requestId, 40);
       if (rid && !/^[A-Za-z0-9_-]{6,40}$/.test(rid)) return reply('requestId 는 영문·숫자·-_ 6~40자입니다.', 400);
       const id = 'ai-' + (rid || crypto.randomUUID().replace(/-/g, '').slice(0, 20));
-      const item = cleanBody(body), at = (await calItems(env)) + '/' + id;
+      const item = cleanBody(body, aiName(body.byName)), at = (await calItems(env)) + '/' + id;
       if (rid && (await db(env, at))) return json({ id, created: false, note: '같은 requestId 로 이미 등록돼 있습니다.' });
       await db(env, at, 'PUT', item);
       return json({ id, created: true }, 201);
@@ -215,8 +218,8 @@ export async function agent(req, env, url, reply) {
     if (em && req.method === 'PUT') {
       const at = (await calItems(env)) + '/' + em[1], old = await db(env, at);
       if (!old) return reply('그 일정이 없습니다.', 404);
-      if (old.by !== AI_NAME) return reply('AI 비서가 등록한 일정만 고칠 수 있습니다.', 403);
-      await db(env, at, 'PUT', cleanBody({ ...old, ...body }));
+      if (!isAiName(old.by)) return reply('AI 비서가 등록한 일정만 고칠 수 있습니다.', 403);
+      await db(env, at, 'PUT', cleanBody({ ...old, ...body }, old.by));
       return json({ id: em[1], updated: true });
     }
     const m = path.match(/^posts\/(ai-[A-Za-z0-9_-]{1,60})$/);
