@@ -421,7 +421,7 @@
     const sd = ymd(e.start), ed = ymd(new Date(new Date(e.end).getTime() - (e.allDay ? 1 : 0)));
     const when = e.allDay ? (sd === ed ? dayLabel(sd) + ' 종일' : `${dayLabel(sd)} ~ ${dayLabel(ed)}`)
       : (sd === ymd(e.end) ? `${dayLabel(sd)} ${hm(e.start)} ~ ${hm(e.end)}` : `${dayLabel(sd)} ${hm(e.start)} ~ ${dayLabel(ymd(e.end))} ${hm(e.end)}`);
-    const src = e.source === 'band' ? '밴드 캘린더' : e.source === 'google' ? `내 구글 캘린더${e.calName ? ' · ' + esc(e.calName) : ''} (나만 보여요)` : (e.by === 'AI 비서' ? 'AI 비서가 등록' : `직접 추가 · ${esc(e.by || '')}`);
+    const src = e.source === 'band' ? '밴드 캘린더' : e.source === 'google' ? `내 구글 캘린더${e.calName ? ' · ' + esc(e.calName) : ''} (나만 보여요)` : (e.by && (e.by === 'AI 비서' || e.by.startsWith('AI 비서(')) ? esc(e.by) + '가 등록' : `직접 추가 · ${esc(e.by || '')}`);
     dlg.querySelector('#evBody').innerHTML = `<div class="meta">${when}</div>
       <div class="meta"><span class="dot ${srcCls(e)}"></span> ${src}</div>
       ${e.assignee ? `<div>👤 담당자: ${esc(e.assignee)}</div>` : ''}
