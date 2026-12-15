@@ -7,6 +7,7 @@ import { google } from './google.js';
 import { push } from './push.js';
 import { drive } from './drive.js';
 import { anon } from './anon.js';
+import { agent } from './agent.js';
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -30,8 +31,8 @@ export default {
   async fetch(req, env) {
     const cors = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
-      'Access-Control-Allow-Headers': 'X-SB-Key, X-G-Token, Content-Type, Authorization',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'X-SB-Key, X-G-Token, X-Agent-Key, Content-Type, Authorization',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
       'Access-Control-Max-Age': '86400',
     };
     const reply = (body, status = 200, type = 'text/plain; charset=utf-8') =>
@@ -42,6 +43,7 @@ export default {
     if (url.pathname.startsWith('/google/')) return google(req, env, url, reply);
     if (url.pathname.startsWith('/push/')) return push(req, env, url, reply);
     if (url.pathname.startsWith('/drive/')) return drive(req, env, url, reply);
+    if (url.pathname.startsWith('/agent/')) return agent(req, env, url, reply);
     if (url.pathname.startsWith('/anon/')) return anon(req, env, url, reply);
     if (url.pathname !== '/ics') return reply('SPACEBASE band relay');
     if (!env.BAND_ICAL_URL || !env.SB_CODE) return reply('밴드 중계 설정이 아직 없습니다.', 503);

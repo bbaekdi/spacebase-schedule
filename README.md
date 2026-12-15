@@ -142,6 +142,7 @@ Doc/                 기획서·계획 일정표 (Todo / Doing / Done, 기획서
 - sbe-band: https://sbe-band.smbaek-1c4.workers.dev (`band-relay.js` + `google.js`, `band.toml`, `band-worker.yml`)
   - `/ics` (헤더 `X-SB-Key` = sha256('spacebase:' + SB_CODE)), POST `/gcal`, `/google/login|callback|token|revoke`. 캐시 없이(`no-store`).
   - POST `/push/notify` {post} (헤더 Authorization: Firebase ID 토큰): 회원·자기 글·10분 안·처음만 → 알림 켠 다른 회원 기기에 Web Push. Secrets FIREBASE_SERVICE_ACCOUNT, VAPID_PRIVATE, VAPID_PUBLIC.
+  - 외부 AI 비서 길 `worker/agent.js` (헤더 `Authorization: Bearer <열쇠>` 또는 `X-Agent-Key`, 주소에 붙이는 방식 없음): GET `/agent/export.json?cat=&limit=`(읽기 열쇠 `AGENT_READ_KEY`: 밴드 글 전부 + 현장 공정률, 쓴 사람 값 uid·dh 는 뺌, 익명·지운 글도 포함), POST `/agent/posts`(쓰기 열쇠 `AGENT_WRITE_KEY`: cat=as|project|notice, requestId 로 중복 방지)·PUT `/agent/posts/ai-<id>`(uid 가 `ai-assistant` 인 글만 수정). 글은 `board/posts/ai-<requestId>` 에 name `AI 비서`·uid `ai-assistant`·사람 양식과 같은 `form`/`text` 로 저장하고 `sendPostPush`(push.js)로 알림. 삭제 없음, 열쇠당 시간당 60번. 열쇠가 없으면 길이 닫혀 있고, 배포(`band-worker.yml`) 끝에 열쇠 점검 단계가 HTTP 코드만 남긴다. 시험: `tools/test/agent.test.mjs`.
 - sbe-mail: https://sbe-mail.smbaek-1c4.workers.dev (`naverworks-mail.js`, `wrangler.toml`, `mail-worker.yml`), 콜백 `/callback`.
 
 ## 4. GitHub Secrets (이름만)
