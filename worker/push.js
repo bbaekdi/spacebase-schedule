@@ -49,8 +49,7 @@ async function dbToken(env) {
 }
 export async function db(env, path, method = 'GET', body) {
   const test = /^http:\/\/127\.0\.0\.1:/.test(env.TEST_DB || '');
-  const [pp, q] = path.split('?'); // 경로 뒤에 ?orderBy=... 같은 조회 조건을 붙일 수 있음
-  const url = (test ? env.TEST_DB : DB) + '/' + pp + '.json' + (test ? '?ns=' + PROJECT + '-default-rtdb' + (q ? '&' + q : '') : q ? '?' + q : '');
+  const url = (test ? env.TEST_DB : DB) + '/' + path + '.json' + (test ? '?ns=' + PROJECT + '-default-rtdb' : '');
   const auth = test ? 'Bearer owner' : 'Bearer ' + (await dbToken(env));
   const r = await fetch(url, { method, headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) throw new Error('db ' + r.status);

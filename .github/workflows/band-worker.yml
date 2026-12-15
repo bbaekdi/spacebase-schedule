@@ -4,7 +4,7 @@ name: band-worker
 on:
   push:
     branches: [main]
-    paths: ['worker/band-relay.js', 'worker/google.js', 'worker/push.js', 'worker/drive.js', 'worker/anon.js', 'worker/agent.js', 'worker/band.toml', 'tools/vapid.mjs', '.github/workflows/band-worker.yml']
+    paths: ['worker/band-relay.js', 'worker/google.js', 'worker/push.js', 'worker/drive.js', 'worker/anon.js', 'worker/band.toml', 'tools/vapid.mjs', '.github/workflows/band-worker.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,8 +17,6 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
       BAND_ICAL_URL: ${{ secrets.BAND_ICAL_URL }}
       SB_CODE: ${{ secrets.SB_CODE }}
-      AGENT_READ_KEY: ${{ secrets.AGENT_READ_KEY }}
-      AGENT_WRITE_KEY: ${{ secrets.AGENT_WRITE_KEY }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -38,9 +36,6 @@ jobs:
           else
             echo "BAND_ICAL_URL, SB_CODE 가 없습니다."
           fi
-          # 외부 AI 비서 열쇠 (worker/agent.js): 읽기용·쓰기용. 없으면 그 길은 닫혀 있음
-          if [ -n "$AGENT_READ_KEY" ]; then printf '%s' "$AGENT_READ_KEY" | npx --yes wrangler@3 secret put AGENT_READ_KEY -c band.toml; fi
-          if [ -n "$AGENT_WRITE_KEY" ]; then printf '%s' "$AGENT_WRITE_KEY" | npx --yes wrangler@3 secret put AGENT_WRITE_KEY -c band.toml; fi
           if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
             printf '%s' "$GOOGLE_CLIENT_ID" | npx --yes wrangler@3 secret put GOOGLE_CLIENT_ID -c band.toml
             printf '%s' "$GOOGLE_CLIENT_SECRET" | npx --yes wrangler@3 secret put GOOGLE_CLIENT_SECRET -c band.toml
