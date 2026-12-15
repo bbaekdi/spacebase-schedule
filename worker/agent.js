@@ -1,0 +1,166 @@
+// 외부 AI 비서 연결: 열쇠가 맞을 때만 스베 밴드 글·현장 공정률을 읽어 주고, A/S·프로젝트·공지 글을 올려 준다.
+//  GET  /agent/export.json?cat=&limit=  밴드 글(모든 종류) + 현장 공정률          읽기 열쇠
+//  POST /agent/posts                    글 1개 등록 (A/S · 프로젝트 · 공지)         쓰기 열쇠
+//  PUT  /agent/posts/<id>               AI 비서가 올린 글만 수정                    쓰기 열쇠
+// 열쇠는 헤더 "Authorization: Bearer <열쇠>" (또는 "X-Agent-Key") 로만 받는다. 주소에 붙이는 방식은 없음.
+// Secrets: AGENT_READ_KEY, AGENT_WRITE_KEY (없으면 그 길은 닫힘), SB_CODE, FIREBASE_SERVICE_ACCOUNT
+// 삭제는 없다. 사람이 쓴 글은 못 고친다. 익명 글도 읽히지만 쓴 사람을 가리키는 값(uid, dh)은 내보내지 않는다.
+import { db, sendPostPush } from './push.js';
+
+const AI_UID = 'ai-assistant', AI_NAME = 'AI 비서';
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const same = async (a, b) => !!a && !!b && (await sha256('k:' + a)) === (await sha256('k:' + b));
+const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+
+// 요청 횟수 제한: 읽기·쓰기 각각 1시간에 60번 (메모리에만 있어 서버가 새로 뜨면 초기화)
+// shortcut: 서버마다 따로 셈, 더 엄하게 막아야 하면 Durable Object 나 DB 로 옮김
+const hits = new Map();
+function limited(kind) {
+  const now = Date.now(), list = (hits.get(kind) || []).filter((t) => now - t < 3600e3);
+  list.push(now); hits.set(kind, list);
+  return list.length > 60;
+}
+
+async function auth(req, env) {
+  const h = req.headers.get('Authorization') || '';
+  const key = (h.match(/^Bearer\s+(.+)$/i) || [])[1] || req.headers.get('X-Agent-Key') || '';
+  const write = await same(key, env.AGENT_WRITE_KEY);
+  return { read: write || (await same(key, env.AGENT_READ_KEY)), write };
+}
+
+const ymd = (d) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+const addDay = (d, n) => ymd(new Date(new Date(d + 'T00:00:00Z').getTime() + n * 864e5));
+
+// 현장 공정률 (public/site-core.js 의 progress 와 같은 계산)
+function daysOf(t) {
+  const out = new Set();
+  if (t.start) { const end = t.end && t.end >= t.start ? t.end : t.start; for (let d = t.start, i = 0; d <= end && i < 1000; d = addDay(d, 1), i++) if (!(t.minus && t.minus[d])) out.add(d); }
+  Object.keys(t.plus || {}).forEach((d) => out.add(d));
+  return [...out];
+}
+function progress(tasks, day) {
+  let tot = 0, got = 0;
+  for (const t of Object.values(tasks || {})) {
+    const ds = daysOf(t), w = ds.length || 1;
+    tot += w; got += t.done ? w : ds.filter((d) => d < day).length;
+  }
+  return tot ? Math.round((got / tot) * 100) : 0;
+}
+
+async function exportAll(env, cat, limit) {
+  const space = 'spaces/' + (await sha256('spacebase:' + String(env.SB_CODE).trim()));
+  const [site, projects, posts] = await Promise.all([db(env, 'site'), db(env, space + '/data/projects'), db(env, 'board/posts?orderBy="at"&limitToLast=' + limit)]);
+  const names = {};
+  (Array.isArray(projects) ? projects : Object.values(projects || {})).filter(Boolean).forEach((p) => { names[p.id] = p; });
+  const today = ymd(new Date());
+  const sites = Object.entries(site || {}).filter(([, v]) => v && v.tasks).map(([id, v]) => {
+    const p = names[id] || {};
+    return { id, name: p.name || (v.info && v.info.name) || id, period: p.period || '', manager: p.build || (v.info && v.info.boss) || '', progress: progress(v.tasks, today) };
+  });
+  // uid·dh(쓴 사람을 가리키는 값)는 빼서 익명게시판의 익명이 지켜진다
+  const list = Object.entries(posts || {}).filter(([, p]) => p && (!cat || p.cat === cat)).map(([id, p]) => {
+    const { uid, dh, photos, docs, deleted, ...rest } = p;
+    return { id, ...rest, photos: photos ? Object.keys(photos).length : 0, docs: docs ? Object.keys(docs).length : 0, deleted: !!deleted, byAi: uid === AI_UID };
+  }).sort((a, b) => b.at - a.at);
+  return { generatedAt: new Date().toISOString(), posts: list, sites };
+}
+
+// ---- 글 양식 (public/band.js 의 FORMS·compose 와 같은 모양) ----
+const mdDay = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[2]}월 ${+m[3]}일` : String(s || ''); };
+const yy = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[1].slice(2)}년 ${m[2]}월 ${m[3]}일` : ''; };
+const date = (v, label) => { const s = str(v, 10); if (s && !/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error(label + ' 은(는) YYYY-MM-DD 형식이어야 합니다.'); return s; };
+const who = (f) => [f.contact, f.phone].filter(Boolean).join(' ');
+const FIELDS = {
+  as: ['kind', 'plan', 'recv', 'contact', 'phone', 'req'],
+  project: ['client', 'type', 'address', 'addr2', 'area', 'start', 'end', 'contact', 'phone', 'etc'],
+};
+function cleanForm(cat, f) {
+  f = f && typeof f === 'object' ? f : {};
+  const o = {};
+  for (const k of FIELDS[cat]) {
+    let v = k === 'req' || k === 'etc' ? str(f[k], 2000) : k === 'plan' || k === 'recv' || k === 'start' || k === 'end' ? date(f[k], k) : str(f[k], 100);
+    if (k === 'area' && v) { const n = parseFloat(v.replace(/[^\d.]/g, '')); v = isNaN(n) ? v + ' PY' : n.toFixed(1) + ' PY'; }
+    if (v) o[k] = v;
+  }
+  if (o.start && o.end && o.end < o.start) throw new Error('end(준공일)가 start(시작일)보다 빠릅니다.');
+  if (o.start || o.end) o.period = `${yy(o.start)}~${yy(o.end)}`.replace(/^~/, '~ ');
+  return o;
+}
+function compose(cat, f, siteName) {
+  if (cat === 'project') {
+    const rows = [['발주처명', f.client], ['형태', f.type], ['위치(현장주소)', [f.address, f.addr2].filter(Boolean).join(' ')], ['평수', f.area], ['공사기간', f.period], ['발주처 담당자', who(f)], ['기타', f.etc]].filter((r) => r[1]);
+    return rows.map((r, i) => `${i + 1}. ${r[0]} _ ${r[1]}`).join('\n');
+  }
+  const rows = [['발주처명', siteName], ['A/S 형태', f.kind], ['A/S 예정일', mdDay(f.plan)], ['접수일', mdDay(f.recv)], ['발주처 담당자', who(f)]].filter((r) => r[1]);
+  let t = rows.map((r, i) => `${i + 1}.${r[0]} : ${r[1]}`).join('\n');
+  if (f.req) t += (t ? '\n' : '') + '요청내용 :\n' + f.req;
+  return t;
+}
+
+// 올릴 내용 검사. 틀리면 메시지를 던진다.
+function cleanPost(b, old) {
+  const cat = old ? old.cat : str(b.cat, 10);
+  if (!['as', 'project', 'notice'].includes(cat)) throw new Error('cat 은 as, project, notice 중 하나여야 합니다.');
+  if (cat === 'notice') {
+    const title = str(b.title, 50), text = str(b.text, 5000);
+    if (!title) throw new Error('title(제목)이 필요합니다.');
+    if (!text) throw new Error('text(내용)이 필요합니다.');
+    return { cat, title, text };
+  }
+  const siteName = str(b.siteName, 40);
+  const form = cleanForm(cat, b.form);
+  if (cat === 'project') {
+    if (!siteName) throw new Error('siteName(현장 이름)이 필요합니다.');
+    if (!form.client) form.client = siteName;
+  } else if (!form.req) throw new Error('form.req(요청내용)이 필요합니다.');
+  return { cat, form, ...(siteName ? { siteName } : {}), text: compose(cat, form, siteName) };
+}
+
+export async function agent(req, env, url, reply) {
+  const json = (o, st = 200) => reply(JSON.stringify(o), st, 'application/json; charset=utf-8');
+  if (!env.SB_CODE) return reply('설정이 아직 없습니다.', 503);
+  const path = url.pathname.replace(/^\/agent\//, '');
+  const isWrite = path.startsWith('posts');
+  const a = await auth(req, env);
+  if (!(isWrite ? a.write : a.read)) return reply('열쇠가 없거나 맞지 않습니다.', 401);
+  if (limited(isWrite ? 'w' : 'r')) return reply('요청이 너무 많습니다. 잠시 뒤에 다시 해 주세요.', 429);
+  try {
+    if (!isWrite) {
+      if (path !== 'export.json') return reply('not found', 404);
+      if (req.method !== 'GET') return reply('GET only', 405);
+      const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 100, 1), 300);
+      return json(await exportAll(env, str(url.searchParams.get('cat'), 10), limit));
+    }
+    let body;
+    try { body = await req.json(); } catch { return reply('JSON 형식이 아닙니다.', 400); }
+    if (path === 'posts' && req.method === 'POST') {
+      const rid = str(body.requestId, 40);
+      if (rid && !/^[A-Za-z0-9_-]{6,40}$/.test(rid)) return reply('requestId 는 영문·숫자·-_ 6~40자입니다.', 400);
+      const id = 'ai-' + (rid || crypto.randomUUID().replace(/-/g, '').slice(0, 20));
+      const v = cleanPost(body);
+      if (rid && (await db(env, 'board/posts/' + id))) return json({ id, created: false, note: '같은 requestId 로 이미 올라가 있습니다.' });
+      const now = Date.now();
+      const post = { ...v, uid: AI_UID, name: AI_NAME, at: now, commentCount: 0, ...(v.cat === 'as' ? { asState: { status: 'new', by: AI_NAME, at: now } } : {}) };
+      await db(env, 'board/posts/' + id, 'PUT', post);
+      let sent = 0;
+      try { sent = JSON.parse(await sendPostPush(env, id, post, AI_UID, (b) => b)).sent; } catch { /* 알림이 안 가도 글은 올라감 */ }
+      return json({ id, created: true, notified: sent }, 201);
+    }
+    const m = path.match(/^posts\/(ai-[A-Za-z0-9_-]{1,60})$/);
+    if (m && req.method === 'PUT') {
+      const old = await db(env, 'board/posts/' + m[1]);
+      if (!old) return reply('그 글이 없습니다.', 404);
+      if (old.uid !== AI_UID || old.deleted) return reply('AI 비서가 올린 글만 고칠 수 있습니다.', 403);
+      const merged = old.cat === 'notice' ? { title: old.title, text: old.text, ...body } : { siteName: old.siteName, ...body, form: { ...(old.form || {}), ...(body.form || {}) } };
+      const v = cleanPost(merged, old);
+      await db(env, 'board/posts/' + m[1], 'PATCH', { ...v, editedAt: Date.now() });
+      return json({ id: m[1], updated: true });
+    }
+    return reply('not found', 404);
+  } catch (e) {
+    if (/^(cat|title|text|siteName|form|requestId|end)|형식|빠릅니다/.test(e.message)) return reply(e.message, 400);
+    console.error('agent', e.message);
+    return reply('서버 오류', 500);
+  }
+}

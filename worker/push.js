@@ -49,7 +49,8 @@ async function dbToken(env) {
 }
 export async function db(env, path, method = 'GET', body) {
   const test = /^http:\/\/127\.0\.0\.1:/.test(env.TEST_DB || '');
-  const url = (test ? env.TEST_DB : DB) + '/' + path + '.json' + (test ? '?ns=' + PROJECT + '-default-rtdb' : '');
+  const [pp, q] = path.split('?'); // 경로 뒤에 ?orderBy=... 같은 조회 조건을 붙일 수 있음
+  const url = (test ? env.TEST_DB : DB) + '/' + pp + '.json' + (test ? '?ns=' + PROJECT + '-default-rtdb' + (q ? '&' + q : '') : q ? '?' + q : '');
   const auth = test ? 'Bearer owner' : 'Bearer ' + (await dbToken(env));
   const r = await fetch(url, { method, headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) throw new Error('db ' + r.status);
@@ -146,6 +147,12 @@ export async function push(req, env, url, reply) {
   if (!post || post.deleted || (!anon && post.uid !== uid)) return reply('보낼 수 없는 글입니다.', 403);
   if (Date.now() - post.at > (anon ? 25 : 10) * 60e3) return reply('오래된 글입니다.', 409);
   if (sent) return reply(JSON.stringify({ sent: 0, already: true }), 200, 'application/json');
+  return sendPostPush(env, postId, post, uid, reply);
+}
+
+// 새 글 알림 보내기 (글쓴이 본인 기기는 뺌). 같은 글은 한 번만. 외부 AI 비서(worker/agent.js)도 같이 쓴다.
+export async function sendPostPush(env, postId, post, uid, reply) {
+  const anon = post.cat === 'anon';
   await db(env, 'push/sent/' + postId, 'PUT', Date.now());
   const first = String(post.cat === 'project' ? post.siteName : post.title || post.text || (post.photos ? '사진을 올렸어요' : '')).split('\n')[0].slice(0, 80);
   const payload = JSON.stringify({
