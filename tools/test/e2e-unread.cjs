@@ -4,6 +4,7 @@ const { chromium, devices } = require('playwright');
 const SH = process.argv[2], B = 'http://127.0.0.1:8080/', DB = 'http://127.0.0.1:9000/', NS = '?ns=spacebase-schedule-default-rtdb';
 let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? '✓ ' : '✗ ') + m); };
 const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify(v) });
+const noWn = (p) => p.evaluate(() => { const w = document.getElementById('sbWn'); if (w) w.remove(); }); // 처음 한 번 뜨는 업데이트 안내 팝업이 가리지 않게
 (async () => {
   const br = await chromium.launch(); const errs = [];
   async function user(email, name, opt = {}) {
@@ -27,7 +28,7 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   await a.goto(B + 'portal.html'); await a.waitForSelector('#unreadBell');
   await a.waitForFunction(() => !document.querySelector('#unreadBell b').hidden);
   log((await a.textContent('#unreadBell b')) === '2', '개수 2: 다른 사람 공지 + 익명 글 (내 글·지운 글·오래된 글·읽은 글은 빠짐)');
-  await a.click('#unreadBell'); await a.waitForSelector('#unreadDlg[open]');
+  await noWn(a); await a.click('#unreadBell'); await a.waitForSelector('#unreadDlg[open]');
   const items = await a.locator('.un-list li').allInnerTexts();
   log(items.length === 2 && /다른 사람 공지/.test(items[0]) && /익명 글/.test(items[1]), '창에 안 읽은 글 2개가 최신순으로 나옴');
   log(!/이시험/.test(items[1]), '익명 글에는 쓴 사람 이름이 안 나옴');
@@ -41,14 +42,14 @@ const put = (path, v) => fetch(DB + path + '.json' + NS, { method: 'PUT', header
   await a.evaluate(() => localStorage.setItem('bd_anon_read', JSON.stringify({ p5: 1 }))); await a.reload(); await a.waitForSelector('#unreadBell');
   await a.waitForTimeout(1500);
   log(await a.locator('#unreadBell b').isHidden(), '다 읽으면 개수 표시가 사라짐');
-  await a.click('#unreadBell'); log(/안 읽은 새 글이 없어요/.test(await a.locator('#unreadDlg').innerText()), '없을 때 안내 문구');
+  await noWn(a); await a.click('#unreadBell'); log(/안 읽은 새 글이 없어요/.test(await a.locator('#unreadDlg').innerText()), '없을 때 안내 문구');
   const ph = await br.newContext({ ...devices['Pixel 7'] }); const pp = await ph.newPage();
   await ph.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sbe_ext_later', String(Date.now())); } catch {} });
   await pp.goto(B + 'band.html'); await pp.waitForSelector('#sbG');
   await pp.evaluate(() => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'b@test.com', email: 'b@test.com', email_verified: true }))));
   await put('board/posts/p7', { cat: 'notice', title: '폰 시험 공지', text: '내용', name: '김테스트', uid: a.uid, at: Date.now() - 5e3 });
   await pp.goto(B + 'portal.html'); await pp.waitForSelector('#unreadBell'); await pp.waitForFunction(() => !document.querySelector('#unreadBell b').hidden);
-  await pp.click('#unreadBell'); await pp.waitForSelector('#unreadDlg[open]');
+  await noWn(pp); await pp.click('#unreadBell'); await pp.waitForSelector('#unreadDlg[open]');
   log(await pp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '폰 화면에서 가로로 밀리지 않음');
   if (SH) await pp.screenshot({ path: SH + '/unread-phone.png' });
   log(errs.length === 0, '화면 오류 없음' + (errs.length ? ': ' + errs.join(' | ') : ''));
