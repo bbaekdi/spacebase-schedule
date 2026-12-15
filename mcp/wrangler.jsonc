@@ -1,0 +1,28 @@
+{
+  // 스베 스케줄 MCP 커넥터 (Claude Duet용)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spacebase-schedule-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: MCP SDK에 필요
+  // global_fetch_strictly_public: 같은 계정의 다른 workers.dev(sbe-band)를 부를 때 1042 오류를 막고, CIMD 클라이언트 확인에도 필요
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+
+  "vars": {
+    // 백엔드(sbe-band) 주소. 끝에 / 없이.
+    "SBE_API_BASE": "https://sbe-band.smbaek-1c4.workers.dev"
+  },
+
+  // OAuth 토큰·승인 기록 저장소. README 2단계에서 만든 id를 넣으세요.
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "c5a7b548-504f-4e74-a86d-b9e9c4ea2a32" }
+  ]
+
+  // (선택) sbe-band Worker를 서비스 바인딩으로 바로 부르고 싶으면 위 줄 끝에 쉼표를 넣고 아래 주석을 푸세요.
+  // "services": [{ "binding": "SBE_BAND", "service": "sbe-band" }]
+
+  // 비밀값(코드·이 파일에 절대 넣지 않음, wrangler secret put 으로만 저장):
+  //   SBE_API_KEY      : sbe-band 쓰기 열쇠
+  //   APPROVAL_SECRET  : 커넥터 연결할 때 승인 화면에 입력할 나만의 비밀번호 (16자 이상)
+}
