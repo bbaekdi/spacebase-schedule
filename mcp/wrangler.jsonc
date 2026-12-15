@@ -16,7 +16,7 @@
 
   // OAuth 토큰·승인 기록 저장소. README 2단계에서 만든 id를 넣으세요.
   "kv_namespaces": [
-    { "binding": "OAUTH_KV", "id": "c5a7b548-504f-4e74-a86d-b9e9c4ea2a32" }
+    { "binding": "OAUTH_KV", "id": "b6f0cf7e433d4e01957fd64441ae5e99" }
   ]
 
   // (선택) sbe-band Worker를 서비스 바인딩으로 바로 부르고 싶으면 위 줄 끝에 쉼표를 넣고 아래 주석을 푸세요.
