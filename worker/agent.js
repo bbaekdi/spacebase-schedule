@@ -1,10 +1,13 @@
 // 외부 AI 비서 연결: 열쇠가 맞을 때만 스베 밴드 글·현장 공정률을 읽어 주고, A/S·프로젝트·공지 글을 올려 준다.
-//  GET  /agent/export.json?cat=&limit=  밴드 글(모든 종류) + 현장 공정률          읽기 열쇠
+//  GET  /agent/export.json?cat=&limit=&from=&to=  밴드 글(모든 종류) + 캘린더 일정 + 현장 공정률   읽기 열쇠
+//  GET  /agent/calendar.ics             캘린더 일정 (iCal)                          읽기 열쇠
+//  POST /agent/events                   캘린더 일정 1개 등록 (담당자 칸 포함)        쓰기 열쇠
+//  PUT  /agent/events/<id>              AI 비서가 등록한 일정만 수정                쓰기 열쇠
 //  POST /agent/posts                    글 1개 등록 (A/S · 프로젝트 · 공지)         쓰기 열쇠
 //  PUT  /agent/posts/<id>               AI 비서가 올린 글만 수정                    쓰기 열쇠
 // 열쇠는 헤더 "Authorization: Bearer <열쇠>" (또는 "X-Agent-Key") 로만 받는다. 주소에 붙이는 방식은 없음.
 // Secrets: AGENT_READ_KEY, AGENT_WRITE_KEY (없으면 그 길은 닫힘), SB_CODE, FIREBASE_SERVICE_ACCOUNT
-// 삭제는 없다. 사람이 쓴 글은 못 고친다. 익명 글도 읽히지만 쓴 사람을 가리키는 값(uid, dh)은 내보내지 않는다.
+// 캘린더 일정은 회사 캘린더(spaces/<해시>/calendar/items)에 by='AI 비서' 로 넣는다(새 일정 알림은 안 감). 삭제는 없다. 사람이 쓴 글은 못 고친다. 익명 글도 읽히지만 쓴 사람을 가리키는 값(uid, dh)은 내보내지 않는다.
 import { db, sendPostPush } from './push.js';
 
 const AI_UID = 'ai-assistant', AI_NAME = 'AI 비서';
@@ -48,9 +51,18 @@ function progress(tasks, day) {
   return tot ? Math.round((got / tot) * 100) : 0;
 }
 
-async function exportAll(env, cat, limit) {
+// 캘린더 일정(직접 등록 + 밴드 일정)을 기간 안에서 시작 순으로
+function eventsOf(items, band, from, to) {
+  const inRange = (e) => e && e.start && new Date(e.start) < to && new Date(e.end || e.start) > from;
+  return [
+    ...Object.entries(items || {}).map(([id, e]) => ({ id, source: e.by === AI_NAME ? 'ai' : 'web', title: e.title, start: e.start, end: e.end, allDay: !!e.allDay, assignee: e.assignee || '', location: e.location || '', description: e.description || '', by: e.by || '' })),
+    ...(Array.isArray(band) ? band : Object.values(band || {})).filter(Boolean).map((e) => ({ source: 'band', title: e.title, start: e.start, end: e.end, allDay: !!e.allDay, location: e.location || '', description: str(e.description, 1000) })),
+  ].filter(inRange).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+async function exportAll(env, cat, limit, from, to) {
   const space = 'spaces/' + (await sha256('spacebase:' + String(env.SB_CODE).trim()));
-  const [site, projects, posts] = await Promise.all([db(env, 'site'), db(env, space + '/data/projects'), db(env, 'board/posts?orderBy="at"&limitToLast=' + limit)]);
+  const [site, projects, posts, items, band] = await Promise.all([db(env, 'site'), db(env, space + '/data/projects'), db(env, 'board/posts?orderBy="at"&limitToLast=' + limit), db(env, space + '/calendar/items'), db(env, space + '/band/events')]);
   const names = {};
   (Array.isArray(projects) ? projects : Object.values(projects || {})).filter(Boolean).forEach((p) => { names[p.id] = p; });
   const today = ymd(new Date());
@@ -63,7 +75,7 @@ async function exportAll(env, cat, limit) {
     const { uid, dh, photos, docs, deleted, ...rest } = p;
     return { id, ...rest, photos: photos ? Object.keys(photos).length : 0, docs: docs ? Object.keys(docs).length : 0, deleted: !!deleted, byAi: uid === AI_UID };
   }).sort((a, b) => b.at - a.at);
-  return { generatedAt: new Date().toISOString(), posts: list, sites };
+  return { generatedAt: new Date().toISOString(), posts: list, sites, events: eventsOf(items, band, from, to) };
 }
 
 // ---- 글 양식 (public/band.js 의 FORMS·compose 와 같은 모양) ----
@@ -117,20 +129,63 @@ function cleanPost(b, old) {
   return { cat, form, ...(siteName ? { siteName } : {}), text: compose(cat, form, siteName) };
 }
 
+// ---- 캘린더 일정 ----
+const AI_BY = AI_NAME;
+const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => '\\' + c);
+const icsDate = (iso, allDay) => { const d = new Date(iso); return allDay ? ymd(d).replace(/-/g, '') : d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); };
+function toIcs(events) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SPACEBASE//agent//KO', 'CALSCALE:GREGORIAN'];
+  for (const e of events) {
+    const d = (e.assignee ? '담당: ' + e.assignee + '\n' : '') + (e.description || '');
+    lines.push('BEGIN:VEVENT', 'UID:' + (e.id || icsDate(e.start) + '-' + e.title.length) + '@spacebase', 'DTSTAMP:' + icsDate(new Date().toISOString()),
+      e.allDay ? 'DTSTART;VALUE=DATE:' + icsDate(e.start, true) : 'DTSTART:' + icsDate(e.start),
+      e.allDay ? 'DTEND;VALUE=DATE:' + icsDate(e.end, true) : 'DTEND:' + icsDate(e.end),
+      'SUMMARY:' + icsEsc(e.title), ...(e.location ? ['LOCATION:' + icsEsc(e.location)] : []), ...(d ? ['DESCRIPTION:' + icsEsc(d)] : []), 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+// 등록·수정할 내용 검사 (public/ws-common.js 의 cleanItem 과 같은 모양). 틀리면 메시지를 던진다.
+function cleanBody(b) {
+  const title = String(b.title || '').trim().slice(0, 100);
+  if (!title) throw new Error('title(제목)이 필요합니다.');
+  const s = new Date(b.start), e = new Date(b.end || b.start);
+  if (isNaN(s) || isNaN(e)) throw new Error('start/end 날짜 형식이 맞지 않습니다. 예: 2026-12-20T10:00:00+09:00');
+  if (e < s) throw new Error('end 가 start 보다 빠릅니다.');
+  const allDay = !!b.allDay;
+  if (allDay && e.getTime() === s.getTime()) e.setTime(s.getTime() + 864e5);
+  return {
+    title, start: s.toISOString(), end: e.toISOString(), allDay,
+    description: String(b.description || '').slice(0, 2000), location: String(b.location || '').slice(0, 200),
+    assignee: String(b.assignee || '').trim().slice(0, 40), by: AI_BY, updatedAt: new Date().toISOString(),
+  };
+}
+
+const calItems = async (env) => 'spaces/' + (await sha256('spacebase:' + String(env.SB_CODE).trim())) + '/calendar/items';
+
 export async function agent(req, env, url, reply) {
   const json = (o, st = 200) => reply(JSON.stringify(o), st, 'application/json; charset=utf-8');
   if (!env.SB_CODE) return reply('설정이 아직 없습니다.', 503);
   const path = url.pathname.replace(/^\/agent\//, '');
-  const isWrite = path.startsWith('posts');
+  const isWrite = path.startsWith('posts') || path.startsWith('events');
   const a = await auth(req, env);
   if (!(isWrite ? a.write : a.read)) return reply('열쇠가 없거나 맞지 않습니다.', 401);
   if (limited(isWrite ? 'w' : 'r')) return reply('요청이 너무 많습니다. 잠시 뒤에 다시 해 주세요.', 429);
   try {
     if (!isWrite) {
-      if (path !== 'export.json') return reply('not found', 404);
+      if (path !== 'export.json' && path !== 'calendar.ics') return reply('not found', 404);
       if (req.method !== 'GET') return reply('GET only', 405);
-      const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 100, 1), 300);
-      return json(await exportAll(env, str(url.searchParams.get('cat'), 10), limit));
+      const p = url.searchParams, now = Date.now();
+      const from = new Date(p.get('from') || now - 30 * 864e5), to = new Date(p.get('to') || now + 90 * 864e5);
+      if (isNaN(from) || isNaN(to)) return reply('from/to 날짜 형식이 맞지 않습니다.', 400);
+      if (path === 'calendar.ics') {
+        const space = 'spaces/' + (await sha256('spacebase:' + String(env.SB_CODE).trim()));
+        const [items, band] = await Promise.all([db(env, space + '/calendar/items'), db(env, space + '/band/events')]);
+        return reply(toIcs(eventsOf(items, band, from, to)), 200, 'text/calendar; charset=utf-8');
+      }
+      const limit = Math.min(Math.max(parseInt(p.get('limit'), 10) || 100, 1), 300);
+      return json(await exportAll(env, str(p.get('cat'), 10), limit, from, to));
     }
     let body;
     try { body = await req.json(); } catch { return reply('JSON 형식이 아닙니다.', 400); }
@@ -147,6 +202,23 @@ export async function agent(req, env, url, reply) {
       try { sent = JSON.parse(await sendPostPush(env, id, post, AI_UID, (b) => b)).sent; } catch { /* 알림이 안 가도 글은 올라감 */ }
       return json({ id, created: true, notified: sent }, 201);
     }
+    if (path === 'events' && req.method === 'POST') {
+      const rid = str(body.requestId, 40);
+      if (rid && !/^[A-Za-z0-9_-]{6,40}$/.test(rid)) return reply('requestId 는 영문·숫자·-_ 6~40자입니다.', 400);
+      const id = 'ai-' + (rid || crypto.randomUUID().replace(/-/g, '').slice(0, 20));
+      const item = cleanBody(body), at = (await calItems(env)) + '/' + id;
+      if (rid && (await db(env, at))) return json({ id, created: false, note: '같은 requestId 로 이미 등록돼 있습니다.' });
+      await db(env, at, 'PUT', item);
+      return json({ id, created: true }, 201);
+    }
+    const em = path.match(/^events\/(ai-[A-Za-z0-9_-]{1,60})$/);
+    if (em && req.method === 'PUT') {
+      const at = (await calItems(env)) + '/' + em[1], old = await db(env, at);
+      if (!old) return reply('그 일정이 없습니다.', 404);
+      if (old.by !== AI_NAME) return reply('AI 비서가 등록한 일정만 고칠 수 있습니다.', 403);
+      await db(env, at, 'PUT', cleanBody({ ...old, ...body }));
+      return json({ id: em[1], updated: true });
+    }
     const m = path.match(/^posts\/(ai-[A-Za-z0-9_-]{1,60})$/);
     if (m && req.method === 'PUT') {
       const old = await db(env, 'board/posts/' + m[1]);
@@ -159,7 +231,7 @@ export async function agent(req, env, url, reply) {
     }
     return reply('not found', 404);
   } catch (e) {
-    if (/^(cat|title|text|siteName|form|requestId|end)|형식|빠릅니다/.test(e.message)) return reply(e.message, 400);
+    if (/^(cat|title|text|siteName|form|requestId|end|start)|형식|빠릅니다/.test(e.message)) return reply(e.message, 400);
     console.error('agent', e.message);
     return reply('서버 오류', 500);
   }
