@@ -102,7 +102,7 @@
     if (body.allDay && e.getTime() === s.getTime()) e.setTime(s.getTime() + 864e5);
     return {
       title, start: s.toISOString(), end: e.toISOString(), allDay: !!body.allDay,
-      description: String(body.description || '').slice(0, 2000), location: String(body.location || '').slice(0, 200), assignee: String(body.assignee || '').trim().slice(0, 40),
+      description: String(body.description || '').slice(0, 2000), location: String(body.location || '').slice(0, 200),
       by: name, updatedAt: new Date().toISOString(),
     };
   }
@@ -421,10 +421,9 @@
     const sd = ymd(e.start), ed = ymd(new Date(new Date(e.end).getTime() - (e.allDay ? 1 : 0)));
     const when = e.allDay ? (sd === ed ? dayLabel(sd) + ' 종일' : `${dayLabel(sd)} ~ ${dayLabel(ed)}`)
       : (sd === ymd(e.end) ? `${dayLabel(sd)} ${hm(e.start)} ~ ${hm(e.end)}` : `${dayLabel(sd)} ${hm(e.start)} ~ ${dayLabel(ymd(e.end))} ${hm(e.end)}`);
-    const src = e.source === 'band' ? '밴드 캘린더' : e.source === 'google' ? `내 구글 캘린더${e.calName ? ' · ' + esc(e.calName) : ''} (나만 보여요)` : (e.by === 'AI 비서' ? 'AI 비서가 등록' : `직접 추가 · ${esc(e.by || '')}`);
+    const src = e.source === 'band' ? '밴드 캘린더' : e.source === 'google' ? `내 구글 캘린더${e.calName ? ' · ' + esc(e.calName) : ''} (나만 보여요)` : `직접 추가 · ${esc(e.by || '')}`;
     dlg.querySelector('#evBody').innerHTML = `<div class="meta">${when}</div>
       <div class="meta"><span class="dot ${srcCls(e)}"></span> ${src}</div>
-      ${e.assignee ? `<div>👤 담당자: ${esc(e.assignee)}</div>` : ''}
       ${e.location ? `<div>📍 ${esc(e.location)}</div>` : ''}
       ${e.description ? `<div style="white-space:pre-wrap">${esc(e.description)}</div>` : ''}`;
     const foot = dlg.querySelector('#evFoot');

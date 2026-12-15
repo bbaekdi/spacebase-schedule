@@ -28,19 +28,16 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log((await a.locator('#bandHint, #toBandRow, #bandDlg').count()) === 0, '밴드 안내·"밴드에도 등록하기" 칸·밴드 창이 없음');
   await a.click('#addBtn'); await a.waitForSelector('#edit[open]');
   log(opened.length === nOpen0, '새 창(밴드)이 열리지 않음');
-  await a.fill('#editForm [name=title]', '월간 회의'); await a.fill('#editForm [name=assignee]', '영, 윤'); await a.fill('#editForm [name=location]', '회의실');
+  await a.fill('#editForm [name=title]', '월간 회의'); await a.fill('#editForm [name=location]', '회의실');
   await a.screenshot({ path: SH + '/c1-add.png' }); await a.click('#editSave');
   await a.waitForFunction(() => !document.querySelector('#edit').open);
   for (let i = 0; i < 40 && !notified.length; i++) await a.waitForTimeout(100); // 창은 저장이 끝나기 전에 닫히므로 저장될 때까지 기다림
   const spaces = (await get('spaces')) || {}; const items = Object.values(Object.values(spaces).map((s) => (s.calendar || {}).items || {}).reduce((o, x) => ({ ...o, ...x }), {}));
-  log(items.length === 1 && items[0].title === '월간 회의' && items[0].location === '회의실' && items[0].assignee === '영, 윤', '일정이 사이트(공유 저장소)에 저장됨');
+  log(items.length === 1 && items[0].title === '월간 회의' && items[0].location === '회의실', '일정이 사이트(공유 저장소)에 저장됨');
   await a.waitForSelector('.chip:has-text("월간 회의")', { timeout: 10000 }).catch(() => {});
   log((await a.locator('.chip', { hasText: '월간 회의' }).count()) >= 1, '캘린더에 바로 보임');
   log(notified.length === 1 && notified[0].cal && notified[0].cal.title === '월간 회의' && notified[0].cal.id && notified[0].cal.when, '새 일정 알림 요청이 감 (제목·날짜·번호)');
   await a.screenshot({ path: SH + '/c2-month.png' });
-  await a.locator('.chip', { hasText: '월간 회의' }).first().click(); await a.waitForSelector('#evBody');
-  log(((await a.textContent('#evBody')) || '').includes('담당자: 영, 윤'), '일정 상세에 "담당자: 영, 윤" 이 보임');
-  await a.screenshot({ path: SH + '/c2-detail.png' }); await a.click('#evFoot button:last-child');
   // 시간은 한 시간 단위 선택
   await a.click('#addBtn'); await a.waitForSelector('#edit[open]');
   log(!(await a.isChecked('#editForm [name=allDay]')) && await a.locator('#editForm [name=st]').isVisible(), '새 일정은 "종일"이 꺼져 있고 시간 칸이 처음부터 보임');
