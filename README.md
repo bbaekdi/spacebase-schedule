@@ -142,6 +142,7 @@ Doc/                 기획서·계획 일정표 (Todo / Doing / Done, 기획서
 - sbe-band: https://sbe-band.smbaek-1c4.workers.dev (`band-relay.js` + `google.js`, `band.toml`, `band-worker.yml`)
   - `/ics` (헤더 `X-SB-Key` = sha256('spacebase:' + SB_CODE)), POST `/gcal`, `/google/login|callback|token|revoke`. 캐시 없이(`no-store`).
   - POST `/push/notify` {post} (헤더 Authorization: Firebase ID 토큰): 회원·자기 글·10분 안·처음만 → 알림 켠 다른 회원 기기에 Web Push. Secrets FIREBASE_SERVICE_ACCOUNT, VAPID_PRIVATE, VAPID_PUBLIC.
+  - 외부 AI 비서 길 `worker/agent.js` (헤더 `Authorization: Bearer <열쇠>`): GET `/agent/export.json`·`/agent/calendar.ics`(읽기 열쇠 `AGENT_READ_KEY`, 읽기만 `?key=` 도 됨), POST `/agent/events`·PUT `/agent/events/ai-<id>`(쓰기 열쇠 `AGENT_WRITE_KEY`, 헤더만). 회사 캘린더에 `by:'AI 비서'`·`assignee` 로 `ai-<requestId>` 키 한 건씩 등록(같은 requestId 는 한 번만), AI 가 만든 것만 수정, 삭제 없음, 열쇠당 시간당 60번. 내보내기에서 익명·지운·출근·업데이트 요청 글과 전화번호는 뺌. 열쇠가 없으면 길이 닫혀 있음. 시험: `tools/test/agent.test.mjs`. 일정 항목에 `assignee`(담당자) 칸 추가(없어도 됨).
 - sbe-mail: https://sbe-mail.smbaek-1c4.workers.dev (`naverworks-mail.js`, `wrangler.toml`, `mail-worker.yml`), 콜백 `/callback`.
 
 ## 4. GitHub Secrets (이름만)
