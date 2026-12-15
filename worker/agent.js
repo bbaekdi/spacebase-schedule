@@ -208,7 +208,9 @@ export async function agent(req, env, url, reply) {
       if (rid && (await db(env, 'board/posts/' + id))) return json({ id, created: false, note: '같은 requestId 로 이미 올라가 있습니다.' });
       const now = Date.now();
       const name = aiName(body.byName);
-      const post = { ...v, uid: AI_UID, name, at: now, commentCount: 0, ...(v.cat === 'as' ? { asState: { status: 'new', by: name, at: now } } : {}) };
+      // A/S: site = 고른 현장 id(현장 방과 연결), owner = 담당자 이름들(쉼표)
+      const asSite = v.cat === 'as' ? str(body.site, 80) : '', asOwner = v.cat === 'as' ? str(body.owner, 200) : '';
+      const post = { ...v, ...(asSite ? { site: asSite } : {}), uid: AI_UID, name, at: now, commentCount: 0, ...(v.cat === 'as' ? { asState: { status: 'new', by: name, at: now, ...(asOwner ? { owner: asOwner } : {}) } } : {}) };
       await db(env, 'board/posts/' + id, 'PUT', post);
       let sent = 0;
       try { sent = JSON.parse(await sendPostPush(env, id, post, AI_UID, (b) => b)).sent; } catch { /* 알림이 안 가도 글은 올라감 */ }
