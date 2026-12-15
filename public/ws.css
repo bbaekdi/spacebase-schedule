@@ -152,3 +152,15 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .sb-dots { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; background: #fff; }
 .sb-guide small { color: var(--sub); }
 .sb-guide .sb-warn { background: #fff6e0; color: #6b4e00; border-radius: 10px; padding: 10px 12px; line-height: 1.6; }
+/* 홈 종 아이콘: 안 읽은 새 글 창 (unread.js) */
+#unreadBell { position: relative; }
+#unreadBell b { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #d93025; color: #fff; font-size: 10px; line-height: 16px; text-align: center; font-weight: 700; }
+#unreadDlg { max-height: 80vh; overflow: auto; }
+.un-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line, #e3e3e3); position: sticky; top: 0; background: #fff; }
+.un-x { border: 0; background: none; font-size: 18px; cursor: pointer; }
+.un-list { list-style: none; margin: 0; padding: 0; }
+.un-list li + li { border-top: 1px solid var(--line, #eee); }
+.un-list a { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 12px 16px; color: inherit; text-decoration: none; }
+.un-list .t { overflow-wrap: anywhere; }
+.un-list small { grid-column: 2; color: var(--sub); font-size: 12px; }
+.un-empty { padding: 28px 16px; text-align: center; color: var(--sub); }

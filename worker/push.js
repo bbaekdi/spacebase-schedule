@@ -182,7 +182,7 @@ async function notifyCalendar(env, uid, cal, reply) {
   if (!member) return reply('회원이 아닙니다.', 403);
   if (sent) return reply(JSON.stringify({ sent: 0, already: true }), 200, 'application/json');
   await db(env, 'push/sent/cal-' + id, 'PUT', Date.now());
-  const payload = JSON.stringify({ title: `${member.name || '회원'} · 새 일정`, body: (when ? when + ' ' : '') + title, url: 'calendar.html', tag: 'cal-' + id });
+  const payload = JSON.stringify({ title: `${member.name || '회원'} · 새 일정`, body: (when ? when + ' ' : '') + title, url: 'calendar.html#event=' + id, tag: 'cal-' + id });
   const [subs, members, prefs] = await Promise.all([db(env, 'push/subs'), db(env, 'ws/members'), db(env, 'push/prefs')]);
   const jobs = [];
   for (const [u, list] of Object.entries(subs || {})) {
