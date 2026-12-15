@@ -65,9 +65,7 @@ a { color: inherit; }
 .events .what { flex: 1; min-width: 0; }
 .events .what b { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .events .what small { color: var(--sub); font-size: 12px; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--band); flex: 0 0 auto; }
-.dot.web { background: var(--web); }
-.dot.gc { background: var(--gcal); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--web); flex: 0 0 auto; }
 .empty { color: var(--sub); font-size: 13px; padding: 10px 0; }
 .note { color: var(--sub); font-size: 12px; line-height: 1.6; }
 .warn { background: #fff7e0; border: 1px solid #f0d890; color: #6a5300; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.55; }
