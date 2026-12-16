@@ -31,9 +31,14 @@
       if (j && j.url && Date.now() - j.at < 2 * 60e3) goTo(j.url);
     } catch {}
   })();
-  const clearBadge = () => { try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch {} };
+  // 화면을 보면 숫자 배지도 지우고, 컴퓨터 화면·알림 센터에 남은 알림도 모두 닫는다 (폰에서 확인해도 컴퓨터 알림은 따로라서)
+  const clearBadge = () => {
+    try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch {}
+    ready.then((reg) => reg && reg.getNotifications().then((l) => l.forEach((n) => n.close()))).catch(() => {});
+  };
   clearBadge();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clearBadge(); });
+  addEventListener('focus', clearBadge);
 
   // ---------- 앱 설치 ----------
   let deferred = null;
