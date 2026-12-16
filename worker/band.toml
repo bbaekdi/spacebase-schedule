@@ -5,3 +5,6 @@ workers_dev = true
 
 [vars]
 ALLOWED_ORIGIN = "https://bbaekdi.github.io"
+
+[triggers]
+crons = ["*/2 * * * *"]
