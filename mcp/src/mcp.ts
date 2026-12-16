@@ -64,7 +64,7 @@ export function buildServer(env: Env, byName?: string): McpServer {
         const end = to ?? addDays(start, 6);
         if (end < start) throw new SbeError("종료일(to)이 시작일(from)보다 빨라요.");
 
-        const all = findEvents(await exportData(env));
+        const all = findEvents(await exportData(env, { from: start, to: end }));
         const items = all
           .filter((ev) => {
             const s = dayOf(ev.start);

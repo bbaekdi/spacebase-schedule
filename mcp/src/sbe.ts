@@ -76,8 +76,12 @@ async function describeError(res: Response): Promise<string> {
   }
 }
 
-export async function exportData(env: Env): Promise<unknown> {
-  const res = await call(env, "/agent/export.json");
+// from/to(서울 기준 YYYY-MM-DD, to 는 그날 끝까지)를 주면 서버에 그 기간의 일정을 달라고 한다. 안 주면 서버 기본 기간(오늘 -30일 ~ +90일)
+export async function exportData(env: Env, range?: { from: string; to: string }): Promise<unknown> {
+  const q = range
+    ? `?from=${encodeURIComponent(new Date(`${range.from}T00:00:00+09:00`).toISOString())}&to=${encodeURIComponent(new Date(new Date(`${range.to}T00:00:00+09:00`).getTime() + 864e5).toISOString())}`
+    : "";
+  const res = await call(env, "/agent/export.json" + q);
   try {
     return await res.json();
   } catch {
