@@ -8,7 +8,7 @@ import { push } from './push.js';
 import { drive } from './drive.js';
 import { anon } from './anon.js';
 import { agent } from './agent.js';
-import { watchCalendar } from './calwatch.js';
+import { watchCalendar, calwatchStatus } from './calwatch.js';
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -46,6 +46,7 @@ export default {
     if (url.pathname.startsWith('/google/')) return google(req, env, url, reply);
     if (url.pathname.startsWith('/push/')) return push(req, env, url, reply);
     if (url.pathname.startsWith('/drive/')) return drive(req, env, url, reply);
+    if (url.pathname === '/calwatch-status') return calwatchStatus(env, reply);
     if (url.pathname.startsWith('/agent/')) return agent(req, env, url, reply);
     if (url.pathname.startsWith('/anon/')) return anon(req, env, url, reply);
     if (url.pathname !== '/ics') return reply('SPACEBASE band relay');
