@@ -8,6 +8,7 @@ import { push } from './push.js';
 import { drive } from './drive.js';
 import { anon } from './anon.js';
 import { agent } from './agent.js';
+import { watchCalendar } from './calwatch.js';
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -28,6 +29,8 @@ async function gcal(req, env, reply) {
 }
 
 export default {
+  // 2분마다: 데스크톱 프로그램 등 사이트 밖에서 방금 등록한 일정에 새 일정 알림을 보낸다 (worker/calwatch.js)
+  async scheduled(event, env, ctx) { ctx.waitUntil(watchCalendar(env).catch((e) => console.error('calwatch', e.message))); },
   async fetch(req, env) {
     const cors = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',

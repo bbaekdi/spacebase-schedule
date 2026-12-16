@@ -165,7 +165,7 @@ function cleanBody(b, by = AI_NAME) {
 }
 
 // 알림에 쓰는 날짜 글자 (한국 시간): 12/17(목) 15:00, 여러 날이면 12/17(목) ~ 12/18(금)
-function whenLabel(it) {
+export function whenLabel(it) {
   const k = (d) => new Date(new Date(d).getTime() + 9 * 36e5), W = '일월화수목금토';
   const day = (d) => (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + W[d.getUTCDay()] + ')';
   const s = k(it.start), e = k(new Date(it.end).getTime() - (it.allDay ? 1 : 0));
