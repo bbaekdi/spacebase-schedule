@@ -1,6 +1,7 @@
 // 외부 AI 비서 연결: 열쇠가 맞을 때만 스베 밴드 글·현장 공정률을 읽어 주고, A/S·프로젝트·공지 글을 올려 준다.
 //  GET  /agent/export.json?cat=&limit=&from=&to=  밴드 글(모든 종류) + 캘린더 일정 + 현장 공정률   읽기 열쇠
 //  GET  /agent/calendar.ics             캘린더 일정 (iCal)                          읽기 열쇠
+//  GET  /agent/todos?name=<이름>        그 회원의 사이트 할 일 복사본(제목·날짜·완료)   읽기 열쇠
 //  POST /agent/events                   캘린더 일정 1개 등록 (담당자 칸 포함)        쓰기 열쇠
 //  PUT  /agent/events/<id>              AI 비서가 등록한 일정만 수정                쓰기 열쇠
 //  POST /agent/posts                    글 1개 등록 (A/S · 프로젝트 · 공지)         쓰기 열쇠
@@ -175,6 +176,19 @@ export function whenLabel(it) {
 
 const calItems = async (env) => 'spaces/' + (await sha256('spacebase:' + String(env.SB_CODE).trim())) + '/calendar/items';
 
+// 사이트 홈 TO DO LIST(구글 할 일)를 본인 브라우저가 올려 둔 복사본(todos/<uid>)을 이름으로 찾아 돌려준다.
+// 회원 명단(ws/members)에서 이름이 딱 한 명일 때만. 구글 열쇠는 서버에 없고, 복사본은 그 사람이 사이트를 연 시점 기준.
+async function todosOf(env, name, json) {
+  if (!name) return json({ error: 'name(회원 이름)이 필요합니다.' }, 400);
+  const members = (await db(env, 'ws/members')) || {};
+  const ids = Object.entries(members).filter(([, m]) => m && str(m.name, 40) === name).map(([u]) => u);
+  if (ids.length !== 1) return json({ error: ids.length ? '같은 이름의 회원이 둘 이상이라 구분할 수 없습니다.' : '그 이름의 회원이 없습니다.' }, ids.length ? 409 : 404);
+  const t = await db(env, 'todos/' + ids[0]);
+  if (!t) return json({ name, todos: [], note: '아직 할 일 복사본이 없습니다. 그 분이 사이트 홈을 구글 연결된 상태로 한 번 열면 생깁니다.' });
+  const todos = Object.values(t.items || {}).map((i) => ({ title: str(i.t, 120), date: str(i.d, 10), done: i.x === true })).sort((a, b) => a.date.localeCompare(b.date));
+  return json({ name, updatedAt: new Date(t.at || 0).toISOString(), note: '사이트를 연 시점의 복사본입니다. 날짜 없는 할 일은 없습니다.', todos });
+}
+
 export async function agent(req, env, url, reply) {
   const json = (o, st = 200) => reply(JSON.stringify(o), st, 'application/json; charset=utf-8');
   if (!env.SB_CODE) return reply('설정이 아직 없습니다.', 503);
@@ -185,8 +199,9 @@ export async function agent(req, env, url, reply) {
   if (limited(isWrite ? 'w' : 'r')) return reply('요청이 너무 많습니다. 잠시 뒤에 다시 해 주세요.', 429);
   try {
     if (!isWrite) {
-      if (path !== 'export.json' && path !== 'calendar.ics') return reply('not found', 404);
+      if (path !== 'export.json' && path !== 'calendar.ics' && path !== 'todos') return reply('not found', 404);
       if (req.method !== 'GET') return reply('GET only', 405);
+      if (path === 'todos') return todosOf(env, str(url.searchParams.get('name'), 40), json);
       const p = url.searchParams, now = Date.now();
       const from = new Date(p.get('from') || now - 30 * 864e5), to = new Date(p.get('to') || now + 90 * 864e5);
       if (isNaN(from) || isNaN(to)) return reply('from/to 날짜 형식이 맞지 않습니다.', 400);

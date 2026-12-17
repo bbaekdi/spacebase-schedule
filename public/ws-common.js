@@ -177,6 +177,9 @@
   }
   const dueOf = (day) => day + 'T00:00:00.000Z';
   const nextDay = (day) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+  // AI 비서 브리핑용 "내 할 일 복사본"(제목·날짜·완료 여부만, 본인 칸 todos/<내 uid>)이 낡았는지 표시
+  let todosDirty = false;
+  const dirty = (p) => p.then((r) => { todosDirty = true; setTimeout(copyTodos, 1500); return r; });
   const tasksApi = {
     async lists() { const j = await gFetch(TASKS + '/users/@me/lists?maxResults=100'); return (j && j.items || []).map((l) => ({ id: l.id, name: l.title })); },
     async onDay(listId, day) {
@@ -185,10 +188,15 @@
       return (j && j.items || []).filter((t) => t.title).map((t) => ({ id: t.id, title: t.title, notes: t.notes || '', done: t.status === 'completed', link: t.webViewLink || '' }))
         .sort((a, b) => a.done - b.done);
     },
-    add: (listId, title, day) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks`, { method: 'POST', body: JSON.stringify({ title, due: dueOf(day) }) }),
-    setDone: (listId, id, done) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(done ? { status: 'completed' } : { status: 'needsAction', completed: null }) }),
-    rename: (listId, id, title) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
-    remove: (listId, id) => gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    async range(listId, fromDay, toDay) {
+      const q = `dueMin=${encodeURIComponent(dueOf(fromDay))}&dueMax=${encodeURIComponent(dueOf(toDay))}&showCompleted=true&showHidden=true&maxResults=100`;
+      const j = await gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks?${q}`);
+      return (j && j.items || []).filter((t) => t.title && t.due).map((t) => ({ t: String(t.title).slice(0, 120), d: String(t.due).slice(0, 10), x: t.status === 'completed' }));
+    },
+    add: (listId, title, day) => dirty(gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks`, { method: 'POST', body: JSON.stringify({ title, due: dueOf(day) }) })),
+    setDone: (listId, id, done) => dirty(gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(done ? { status: 'completed' } : { status: 'needsAction', completed: null }) })),
+    rename: (listId, id, title) => dirty(gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ title }) })),
+    remove: (listId, id) => dirty(gFetch(`${TASKS}/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })),
     getList: () => lsGet('sb_tlist:' + myName(), ''),
     setList: (id) => lsSet('sb_tlist:' + myName(), id),
   };
@@ -243,6 +251,22 @@
     update: (calId, evId, body) => gWrite('PATCH', calId, evId, toGBody(body)),
     remove: (calId, evId) => gWrite('DELETE', calId, evId, null),
   };
+  // 내 할 일 복사본: AI 비서(클로드 듀엣) 브리핑이 읽을 수 있게 오늘 앞뒤 할 일(제목·날짜·완료 여부)만 내 칸에 둔다. 구글 열쇠는 그대로 이 브라우저에만.
+  // 본인만 쓰고 서버(MCP)만 읽음(firebase 규칙). 연결을 끊거나 로그아웃하면 지움. 값이 같아도 10분마다 시각만 갱신.
+  const todoRef = () => { const u = window.SBAuth && SBAuth.enabled() && window.firebase && firebase.auth().currentUser; return u ? firebase.database().ref('todos/' + u.uid) : null; };
+  let todoLast = 0;
+  async function copyTodos() {
+    try {
+      const ref = todoRef(); if (!ref || !gAcc()) return;
+      if (!todosDirty && Date.now() - todoLast < 10 * 60e3) return;
+      todoLast = Date.now(); todosDirty = false;
+      const today = ymd(new Date()), items = [];
+      for (const l of await tasksApi.lists()) items.push(...await tasksApi.range(l.id, addDays(today, -14), addDays(today, 8)));
+      const keep = items.filter((i) => i.d >= today || !i.x).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 100);
+      await ref.set(keep.length ? { at: Date.now(), items: keep } : { at: Date.now() });
+    } catch {}
+  }
+  const dropTodoCopy = async () => { try { const ref = todoRef(); if (ref) await ref.remove(); } catch {} };
   const googleApi = {
     enabled: () => !!window.SB_GOOGLE_LOGIN && !!relay(),
     account: () => gAcc(),
@@ -252,6 +276,7 @@
       const acc = gAcc();
       if (acc) await fetch(relay() + '/google/revoke', { method: 'POST', headers: { 'X-G-Token': acc.blob } }).catch(() => {});
       lsSet('sb_google:' + myName(), null); lsSet('sb_gsel:' + myName(), null); lsSet('sb_gsync:' + myName(), null); gReset();
+      await dropTodoCopy();
     },
     calendars: (force) => gCalendars(force),
     selected: async () => gSel(await gCalendars()),
@@ -378,10 +403,11 @@
     try { const r = await fetch('api/auth-config'); server = r.ok && (await r.json()).app === 'spacebase-schedule'; } catch {}
     const be = server || !(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey) ? serverBackend : cloudBackend;
     if (be.mode === 'cloud') {
-      document.getElementById('wsLogout').addEventListener('click', (e) => {
+      document.getElementById('wsLogout').addEventListener('click', async (e) => {
         e.preventDefault();
         const g = window.SBAuth && SBAuth.enabled();
         if (!confirm(g ? '이 기기에서 로그아웃할까요? 다음에 구글로 다시 로그인하면 돼요.' : '이 기기에서 로그아웃할까요? 다음에 회사 비밀번호와 이름을 다시 입력해야 해요.')) return;
+        await dropTodoCopy(); // 로그아웃하면 서버의 내 할 일 복사본도 지움
         try { localStorage.removeItem(gcalKey()); localStorage.removeItem('sb_google:' + myName()); localStorage.removeItem('sb_gsel:' + myName()); localStorage.removeItem('sb_cred'); } catch {}
         if (g) return SBAuth.signOut();
         location.reload();
@@ -506,6 +532,7 @@
         if (my !== seq) return;
         form.classList.remove('hidden'); msg.innerHTML = items.length ? '' : '이 날의 할 일이 없어요.<br>위에서 추가해 보세요.';
         ul.innerHTML = items.map((t) => `<li class="${t.done ? 'done' : ''}" data-tid="${esc(t.id)}"><input type="checkbox" ${t.done ? 'checked' : ''} aria-label="완료"><span class="tt"><textarea class="tti" rows="1" spellcheck="false" maxlength="1024" aria-label="할 일 고치기" data-orig="${esc(t.title)}">${esc(t.title)}</textarea>${t.notes ? `<small>${esc(t.notes)}</small>` : ''}</span><button class="del" type="button" title="삭제">✕</button></li>`).join('');
+        copyTodos(); // AI 비서 브리핑용 내 할 일 복사본 갱신 (조용히, 10분에 한 번 또는 바뀐 직후)
       } catch (e) {
         if (my !== seq) return;
         lists = null;
