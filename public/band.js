@@ -1047,6 +1047,7 @@
     // 읽음 표시: 익명 글은 서버에 "누가 언제 읽었나"를 남기지 않고 이 기기에만 기억
     if (p.cat === 'anon') anonMarkRead(id);
     else if (!myReads[id]) { const now = Date.now(); myReads[id] = now; db.ref('board/myreads/' + me.uid + '/' + id).set(now).catch(() => {}); }
+    if (window.SBPush && SBPush.clear) SBPush.clear([id]); // 같은 계정의 다른 기기(컴퓨터 등)에 남은 이 글 알림도 지움
     fC.text.value = '';
     if (cmtRef) cmtRef.off();
     cmtRef = db.ref('board/comments/' + id).orderByChild('at');

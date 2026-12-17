@@ -134,6 +134,15 @@ log(r.status === 200 && j.sent === 1 && got.length === g0 + 1 && got[got.length 
   log(JSON.parse(withSound(base, { mute: true })).silent === true, '조용히 받기 → silent');
   const v = JSON.parse(withSound(base, { vib: false })); log(v.vibrate === false && !v.silent && v.title === 't', '진동 끄기 → vibrate:false');
 }
+// 지우기 신호: 같은 계정의 다른 기기에만, 알림 이름(tag)만 담아 보냄
+{
+  await put('push/subs', { uidA: { phone: sub('https://push.test/ok/phone'), pc: sub('https://push.test/ok/pc') }, uidB: { b1: sub('https://push.test/ok/other') } });
+  got.length = 0;
+  const cr = (b) => push(new Request('https://x/push/clear', { method: 'POST', body: JSON.stringify(b) }), env, new URL('https://x/push/clear'), (x, st = 200) => new Response(x, { status: st }));
+  const rr = await cr({ tags: ['p1', 'cal-x', '../bad'], from: 'https://push.test/ok/phone' });
+  log(rr.status === 200 && got.length === 1 && got[0].url === 'https://push.test/ok/pc', '지우기 신호는 같은 계정의 다른 기기(컴퓨터)에만 감 (읽은 폰·남의 계정 제외)');
+  log((await cr({ tags: ['../bad'] }).then((x) => x.json())).sent === 0, '이상한 알림 이름은 걸러냄');
+}
 const env2 = { ...env, TEST_DB: 'https://evil.example' }; delete env2.TEST_UID;
 r = await push(new Request('https://x/push/notify', { method: 'POST', body: '{"post":"p1"}' }), env2, new URL('https://x/push/notify'), (b, st = 200) => new Response(b, { status: st }));
 log(r.status === 401, '실제 중계에서는 로그인 토큰 없으면 막음 (시험용 설정이 있어도)');

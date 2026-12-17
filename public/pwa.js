@@ -133,7 +133,19 @@
     try { const a = clip(t); a.pause(); a.currentTime = 0; a.volume = 1; const r = a.play(); if (r && r.catch) r.catch(() => {}); } catch {}
   }
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'sb-sound' && document.visibilityState === 'visible') playTone(); });
-  window.SBPush = { supported, ios, standalone, status, enable, disable, install, iosGuide, TONES, toneGet, toneSet, playTone };
+  // 읽은 알림(tag)을 이 계정의 다른 기기에서도 지우게 서버에 알림 (실패해도 조용히 넘어감). 이 기기의 알림은 바로 닫는다.
+  async function clear(tags) {
+    try {
+      tags = [...new Set(tags)].filter(Boolean);
+      const reg = await ready; if (!reg || !tags.length) return;
+      for (const tag of tags) (await reg.getNotifications({ tag })).forEach((n) => n.close());
+      const api = String(window.SB_BAND_API || '').replace(/\/$/, ''), u = window.firebase && firebase.auth().currentUser;
+      if (!api || !u) return;
+      const sub = await reg.pushManager.getSubscription();
+      fetch(api + '/push/clear', { method: 'POST', headers: { Authorization: 'Bearer ' + (await u.getIdToken()), 'Content-Type': 'application/json' }, body: JSON.stringify({ tags: tags.slice(0, 30), from: sub ? sub.endpoint : '' }) }).catch(() => {});
+    } catch {}
+  }
+  window.SBPush = { clear, supported, ios, standalone, status, enable, disable, install, iosGuide, TONES, toneGet, toneSet, playTone };
 })();
 
 // 아이폰 옛 방식 두 손가락 확대 막기 (Band 사진 크게 보기 안에서만 허용)

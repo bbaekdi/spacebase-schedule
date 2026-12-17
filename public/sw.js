@@ -17,6 +17,15 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   e.waitUntil((async () => {
+    // 다른 기기에서 읽어서 "지워" 신호가 온 것: 같은 이름 알림을 닫는다. (브라우저 규칙상 알림 하나는 보여야 해서, 조용히 한 번 띄웠다가 바로 닫음)
+    if (Array.isArray(d.clear)) {
+      for (const tag of d.clear.slice(0, 30)) {
+        await self.registration.showNotification('SPACEBASE', { tag, silent: true, vibrate: [], icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' });
+        (await self.registration.getNotifications({ tag })).forEach((n) => n.close());
+      }
+      await syncBadge();
+      return;
+    }
     await self.registration.showNotification(d.title || 'SPACEBASE', {
       body: d.body || 'Band 에 새 글이 올라왔어요.',
       icon: 'icons/icon-192.png',
