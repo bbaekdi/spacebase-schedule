@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
-import { dayOf, exportData, findEvents, newRequestId, postJson, SbeError, seoulDay, type Env } from "./sbe";
+import { dayOf, exportData, findEvents, newRequestId, postJson, SbeError, seoulDay, todosOf, type Env } from "./sbe";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/;
@@ -96,6 +96,29 @@ export function buildServer(env: Env, byName?: string): McpServer {
 
   const nameField = (label: string, max = 40) => z.string().trim().min(1).max(max, { message: `${label}은(는) ${max}자 이내로 적어 주세요.` });
   const shown = () => (byName ? `AI 비서(${byName})` : "AI 비서 (이 연결에는 이름이 없어요)");
+
+  // 내 할 일 (사이트 홈 TO DO LIST = 구글 할 일). 브리핑에 같이 넣으라고 만든 읽기 전용 도구.
+  server.registerTool(
+    "list_todos",
+    {
+      title: "내 할 일 조회",
+      description:
+        "연결한 본인의 스베 사이트 홈 TO DO LIST(구글 할 일)를 읽어요. 아침 브리핑 때 일정과 같이 불러 주세요. 본인 것만 돌려주고 다른 사람 이름은 받지 않아요. 사이트를 마지막으로 열었던 때의 복사본이라 그 뒤에 바뀐 건 안 보일 수 있어요(응답의 updatedAt 을 같이 알려 주세요). 날짜가 있는 할 일만 있어요.",
+      inputSchema: z.object({
+        from: dateOnly.optional().describe("시작일(포함), 비우면 전체"),
+        to: dateOnly.optional().describe("종료일(포함), 비우면 전체"),
+        includeDone: z.boolean().optional().describe("끝낸 할 일도 포함할지, 기본 false"),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ from, to, includeDone }) =>
+      guarded(async () => {
+        if (!byName) throw new SbeError("이 연결에는 이름이 없어서 누구의 할 일인지 알 수 없어요. 연결을 다시 하면서 이름을 적어 주세요.");
+        const r = (await todosOf(env, byName)) as { todos?: Array<{ title: string; date: string; done: boolean }>; updatedAt?: string; note?: string; error?: string };
+        const todos = (Array.isArray(r.todos) ? r.todos : []).filter((t) => (includeDone || !t.done) && (!from || t.date >= from) && (!to || t.date <= to));
+        return { 이름: byName, updatedAt: r.updatedAt ?? null, 개수: todos.length, 할일: todos.map((t) => ({ 날짜: t.date, 제목: t.title, 완료: t.done })), 안내: r.note ?? "" };
+      }),
+  );
 
   // 2) 현장 목록 (A/S 발주처명 고르기용)
   server.registerTool(

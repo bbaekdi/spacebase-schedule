@@ -183,6 +183,17 @@ await ok('내 알림 설정 읽기', B.ref('push/prefs/b').once('value'));
 await ok('내 알림 소리 설정', B.ref('push/prefs/b').update({ mute: true, vib: false }));
 await no('소리 설정이 참/거짓 아님', B.ref('push/prefs/b/mute').set('예'));
 await no('남의 알림 설정 쓰기', B.ref('push/prefs/a').set({ all: false }));
+// 내 할 일 복사본 (AI 비서 브리핑용): 본인만 쓰고, 아무도 읽지 못함 (서버만 읽음)
+await ok('내 할 일 복사본 저장', B.ref('todos/b').set({ at: 1, items: [{ t: '시험 할 일', d: '2026-12-17', x: false }] }));
+await ok('할 일이 하나도 없을 때(시각만) 저장', B.ref('todos/b').set({ at: 2 }));
+await no('내 할 일 복사본도 브라우저에서는 못 읽음', B.ref('todos/b').once('value'));
+await no('남의 할 일 복사본 쓰기', B.ref('todos/a').set({ at: 1, items: [] }));
+await no('남의 할 일 복사본 읽기', A.ref('todos/b').once('value'));
+await no('비회원 할 일 복사본 쓰기', X.ref('todos/x').set({ at: 1, items: [] }));
+await no('날짜 모양이 이상한 할 일', B.ref('todos/b').set({ at: 1, items: [{ t: 'a', d: '내일', x: false }] }));
+await no('제목이 너무 긴 할 일', B.ref('todos/b').set({ at: 1, items: [{ t: 'a'.repeat(121), d: '2026-12-17', x: false }] }));
+await no('정해진 칸 말고 다른 칸 넣기', B.ref('todos/b').set({ at: 1, items: [{ t: 'a', d: '2026-12-17', x: false, memo: '몰래' }] }));
+await ok('내 할 일 복사본 지우기', B.ref('todos/b').remove());
 await no('남의 알림 설정 읽기', A.ref('push/prefs/b').once('value'));
 await no('비회원 알림 설정 쓰기', X.ref('push/prefs/x').set({ all: false }));
 await no('알림 설정에 이상한 글자 시간', B.ref('push/prefs/b/quiet').set({ on: true, from: 'abc', to: '07:00' }));

@@ -99,6 +99,20 @@ log((await get('board/posts/p1')).text.includes('문 손잡이') && (await get('
 
 // ---- 캘린더 일정 ----
 log(j.events.length === 2 && j.events.some((e) => e.assignee === '영' && e.source === 'web') && j.events.some((e) => e.source === 'band'), '읽기에 캘린더 일정 2개 (사람 일정 + 밴드 일정), 담당자 포함');
+// 사이트 할 일 복사본 읽기 (본인 브라우저가 올려 둔 todos/<uid>, 회원 이름으로 찾음)
+await put('todos/uidB', { at: now, items: [{ t: '시험 할 일', d: day, x: false }, { t: '끝낸 일', d: day, x: true }] });
+{
+  const tr = await call('GET', '/agent/todos?name=' + encodeURIComponent('이시험'), { key: 'read-key-1' }); const tj = JSON.parse(tr.t);
+  log(tr.st === 200 && tj.todos.length === 2 && tj.todos[0].title === '시험 할 일' && tj.todos.some((x) => x.done), '이름으로 그 회원의 할 일 복사본을 읽음');
+  log(!/uid|uidB/.test(tr.t), '응답에 회원 식별 값(uid)은 안 나옴');
+  log(JSON.parse((await call('GET', '/agent/todos?name=' + encodeURIComponent('박끔'), { key: 'read-key-1' })).t).todos.length === 0, '복사본이 없으면 빈 목록 + 안내');
+  log((await call('GET', '/agent/todos?name=' + encodeURIComponent('없는사람'), { key: 'read-key-1' })).st === 404, '없는 이름은 404');
+  log((await call('GET', '/agent/todos', { key: 'read-key-1' })).st === 400, '이름 없이 부르면 400');
+  log((await call('GET', '/agent/todos?name=' + encodeURIComponent('이시험'))).st === 401, '열쇠 없으면 막힘');
+  await put('ws/members/uidD', { name: '이시험', email: 'd' });
+  log((await call('GET', '/agent/todos?name=' + encodeURIComponent('이시험'), { key: 'read-key-1' })).st === 409, '같은 이름 회원이 둘이면 구분 못 해 409');
+  await put('ws/members/uidD', null);
+}
 const ics = await call('GET', '/agent/calendar.ics', { key: 'read-key-1' });
 log(ics.st === 200 && ics.t.includes('BEGIN:VEVENT') && ics.t.includes('담당: 영'), 'iCal 로도 나옴 (담당자 포함)');
 log((await call('GET', '/agent/calendar.ics')).st === 401, 'iCal 도 열쇠 없으면 막힘');

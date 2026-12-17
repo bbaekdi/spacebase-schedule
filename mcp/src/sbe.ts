@@ -89,6 +89,16 @@ export async function exportData(env: Env, range?: { from: string; to: string })
   }
 }
 
+// 연결한 본인의 사이트 할 일 복사본 (이름은 연결할 때 적은 이름만. 다른 사람 것은 못 부름)
+export async function todosOf(env: Env, name: string): Promise<unknown> {
+  const res = await call(env, "/agent/todos?name=" + encodeURIComponent(name));
+  try {
+    return await res.json();
+  } catch {
+    throw new SbeError("할 일 응답이 JSON 형식이 아니에요.");
+  }
+}
+
 export async function postJson(env: Env, path: string, body: Record<string, unknown>): Promise<unknown> {
   const res = await call(env, path, {
     method: "POST",
