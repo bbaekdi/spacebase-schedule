@@ -128,7 +128,7 @@ export function withSound(payload, prefs) {
 
 // ---------- POST /push/notify ----------
 export async function push(req, env, url, reply) {
-  if (url.pathname !== '/push/notify') return reply('not found', 404);
+  if (url.pathname !== '/push/notify' && url.pathname !== '/push/clear') return reply('not found', 404);
   if (req.method !== 'POST') return reply('POST only', 405);
   if (!env.FIREBASE_SERVICE_ACCOUNT || !env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return reply('알림 설정이 아직 없습니다.', 503);
   let uid;
@@ -136,6 +136,7 @@ export async function push(req, env, url, reply) {
   const testing = /^http:\/\/127\.0\.0\.1:/.test(env.TEST_DB || '');
   try { uid = testing && env.TEST_UID ? env.TEST_UID : await verifyIdToken((req.headers.get('Authorization') || '').replace(/^Bearer /, '')); }
   catch { return reply('로그인이 필요합니다.', 401); }
+  if (url.pathname === '/push/clear') return clearOthers(req, env, uid, reply);
   let postId, cal = null;
   try { const b = await req.json(); postId = String(b.post || ''); cal = b.cal && typeof b.cal === 'object' ? b.cal : null; } catch { return reply('bad request', 400); }
   if (cal) return notifyCalendar(env, uid, cal, reply);
@@ -148,6 +149,18 @@ export async function push(req, env, url, reply) {
   if (Date.now() - post.at > (anon ? 25 : 10) * 60e3) return reply('오래된 글입니다.', 409);
   if (sent) return reply(JSON.stringify({ sent: 0, already: true }), 200, 'application/json');
   return sendPostPush(env, postId, post, uid, reply);
+}
+
+// POST /push/clear {tags:[알림 이름…], from:<이 기기 endpoint>}: 한 기기에서 글·일정을 읽으면 같은 계정의 다른 기기에 "이 알림 지워" 신호를 보낸다.
+// 내용(글 제목 등)은 안 담고 알림 이름(tag)만. 요청한 기기 본인은 뺌.
+async function clearOthers(req, env, uid, reply) {
+  let tags, from = '';
+  try { const b = await req.json(); tags = (Array.isArray(b.tags) ? b.tags : []).map(String).filter((t) => /^[A-Za-z0-9_-]{1,60}$/.test(t)).slice(0, 30); from = String(b.from || ''); } catch { return reply('bad request', 400); }
+  if (!tags.length) return reply(JSON.stringify({ sent: 0 }), 200, 'application/json');
+  const list = (await db(env, 'push/subs/' + uid)) || {};
+  const payload = JSON.stringify({ clear: tags });
+  const jobs = Object.entries(list).filter(([, s]) => s.endpoint !== from).map(([id, s]) => sendOne(env, s, payload).then((st) => ({ u: uid, id, st }), () => ({ u: uid, id, st: 0 })));
+  return finish(env, jobs, reply);
 }
 
 // 새 글 알림 보내기 (글쓴이 본인 기기는 뺌). 같은 글은 한 번만. 외부 AI 비서(worker/agent.js)도 같이 쓴다.

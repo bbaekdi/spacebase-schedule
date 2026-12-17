@@ -22,8 +22,10 @@
   // 모두 읽음: 일반 글은 Band 가 글을 열 때 남기는 것과 같은 기록(board/myreads), 익명 글은 이 기기에만 기록
   const markAll = () => {
     const now = Date.now(), up = {}, anon = ls('bd_anon_read');
-    unread().forEach((p) => { if (p.cat === 'anon') anon[p.id] = 1; else up[p.id] = now; });
+    const list = unread();
+    list.forEach((p) => { if (p.cat === 'anon') anon[p.id] = 1; else up[p.id] = now; });
     try { localStorage.setItem('bd_anon_read', JSON.stringify(anon)); } catch {}
+    if (window.SBPush && SBPush.clear) SBPush.clear(list.map((p) => p.id)); // 다른 기기 알림도 지움
     if (Object.keys(up).length) { Object.assign(reads, up); db.ref('board/myreads/' + me.uid).update(up).catch(() => {}); }
     draw();
   };

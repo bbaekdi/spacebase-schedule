@@ -525,7 +525,7 @@
     const m = decodeURIComponent(location.hash).match(/^#edit=(.+)$/); // 홈 일정 창의 '수정' 버튼
     if (m) { history.replaceState(null, '', location.pathname); const e = findEvent(m[1]); if (e) open(e).then(() => { const b = [...document.querySelectorAll('#evFoot button')].find((x) => x.textContent === '수정'); if (b) b.click(); }); }
     const n = decodeURIComponent(location.hash).match(/^#event=(.+)$/); // 새 일정 알림을 눌렀을 때: 그 일정 열기
-    if (n) { history.replaceState(null, '', location.pathname); const e = findEvent(n[1]); if (e) open(e); }
+    if (n) { history.replaceState(null, '', location.pathname); const e = findEvent(n[1]); if (e) open(e); if (window.SBPush && SBPush.clear) SBPush.clear(['cal-' + n[1]]); }
   });
   setInterval(load, 5 * 60 * 1000);
 })();
