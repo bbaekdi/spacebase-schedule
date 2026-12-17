@@ -130,18 +130,22 @@
   const bodyText = (p) => (phList(p).length && /^사진 \d+장$/.test(String(p.text || '').trim()) ? '' : p.text || '');
   const kbs = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.round(n / 1024) + 'KB');
   // 이모티콘 반응: board/posts/<글>/react/<내 uid> = {e, n, at}. 한 사람이 하나, 다시 누르면 취소.
-  const EMOJIS = ['👍', '❤️', '😍', '😋', '👏', '😮', '😢', '🔥', '🙏', '💪', '🎉', '😂'];
+  // 그림 반응(스티커): 저장할 때는 짧은 이름(:s1: …, 규칙상 8자 이하)만 쓰고, 화면에서 그림(public/reactions/)으로 바꿔 보여 준다.
+  const STICKERS = { ':s1:': ['응원', 'reactions/s1.png'], ':s2:': ['머핀', 'reactions/s2.png'], ':s3:': ['훌라', 'reactions/s3.png'] };
+  const EMOJIS = ['👍', '❤️', '😍', '😋', '👏', '😮', '😢', '🔥', '🙏', '💪', '🎉', '😂', ...Object.keys(STICKERS)];
+  const emo = (e) => (STICKERS[e] ? `<img class="bd-st" src="${STICKERS[e][1]}" alt="${STICKERS[e][0]}" draggable="false">` : e);
+  const emoTxt = (e) => (STICKERS[e] ? `[${STICKERS[e][0]}]` : e);
   const reactList = (p) => Object.entries(p.react || {}).map(([uid, v]) => ({ uid, e: v && v.e, n: (v && v.n) || '', at: (v && v.at) || 0 })).filter((x) => x.e).sort((a, b) => a.at - b.at);
   const myReact = (p) => (me && p.react && p.react[me.uid] && p.react[me.uid].e) || '';
   const rxCount = (L) => { const by = {}; L.forEach((x) => (by[x.e] = (by[x.e] || 0) + 1)); return Object.entries(by).sort((a, b) => b[1] - a[1]); };
   function rxSummary(p) {
     const L = reactList(p); if (!L.length) return '';
-    return `<span class="bd-rx" title="${p.cat === 'anon' ? '' : esc(L.map((x) => x.n + ' ' + x.e).join(', '))}">${rxCount(L).slice(0, 3).map(([e]) => e).join('')} <b>${L.length}</b></span>`;
+    return `<span class="bd-rx" title="${p.cat === 'anon' ? '' : esc(L.map((x) => x.n + ' ' + emoTxt(x.e)).join(', '))}">${rxCount(L).slice(0, 3).map(([e]) => emo(e)).join('')} <b>${L.length}</b></span>`;
   }
   function rxBox(p) {
     const L = reactList(p), mine = myReact(p);
-    return `<div class="bd-rxbox"><div class="bd-rxbar">${EMOJIS.map((e) => `<button type="button" class="${mine === e ? 'on' : ''}" data-rxe="${e}" aria-label="${e} 반응">${e}</button>`).join('')}</div>
-      ${L.length ? `<div class="bd-rxsum2">${rxCount(L).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div>${p.cat === 'anon' ? '' : `<div class="bd-rxnames">${L.map((x) => `${esc(x.n)} ${x.e}`).join(' · ')}</div>`}` : '<div class="bd-rxnames">이모티콘을 눌러 반응을 남겨 보세요. 다시 누르면 취소돼요.</div>'}</div>`;
+    return `<div class="bd-rxbox"><div class="bd-rxbar">${EMOJIS.map((e) => `<button type="button" class="${mine === e ? 'on' : ''}" data-rxe="${e}" aria-label="${emoTxt(e)} 반응">${emo(e)}</button>`).join('')}</div>
+      ${L.length ? `<div class="bd-rxsum2">${rxCount(L).map(([e, n]) => `<span>${emo(e)} ${n}</span>`).join('')}</div>${p.cat === 'anon' ? '' : `<div class="bd-rxnames">${L.map((x) => `${esc(x.n)} ${emo(x.e)}`).join(' · ')}</div>`}` : '<div class="bd-rxnames">이모티콘을 눌러 반응을 남겨 보세요. 다시 누르면 취소돼요.</div>'}</div>`;
   }
   function setReact(id, e) {
     const p = findPost(id); if (!p || !me) return;
@@ -154,7 +158,7 @@
     closeRx();
     const p = findPost(id); if (!p) return;
     rxEl = document.createElement('div'); rxEl.className = 'bd-rxpop';
-    rxEl.innerHTML = EMOJIS.map((e) => `<button type="button" class="${myReact(p) === e ? 'on' : ''}" data-e="${e}">${e}</button>`).join('');
+    rxEl.innerHTML = EMOJIS.map((e) => `<button type="button" class="${myReact(p) === e ? 'on' : ''}" data-e="${e}" aria-label="${emoTxt(e)} 반응">${emo(e)}</button>`).join('');
     rxEl.onclick = (ev) => { const b = ev.target.closest('[data-e]'); if (b) { setReact(id, b.dataset.e); closeRx(); } };
     document.body.append(rxEl);
     const r = anchor.getBoundingClientRect(), w = rxEl.offsetWidth, h = rxEl.offsetHeight;
