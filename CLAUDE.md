@@ -77,6 +77,15 @@
 - 인쇄·레이아웃을 바꾸면 PDF로 뽑아 한 장에 들어가는지, 선이 보이는지 확인한다.
 - 화면을 바꾸면 스크린샷으로 보여 준다.
 
+## 이 환경에서 일하는 요령 (배운 것)
+- 클라우드 작업 환경이라 GitHub 는 `gh api` (REST)로만 쓴다. `gh pr create` / `gh pr merge` 같은 편한 명령은 막혀 있다. PR 만들기: `gh api -X POST repos/bbaekdi/spacebase-schedule/pulls -f title=… -f head=<가지> -f base=main -f body=…`, 머지: `gh api -X PUT repos/bbaekdi/spacebase-schedule/pulls/<번호>/merge -f merge_method=squash`. 머지 뒤 개발 가지는 `git checkout -B <가지> origin/main` 로 main 과 맞춘다.
+- 배포가 끝나기를 기다릴 때는 `sleep` 를 길게 쓰지 말고 감시(Monitor)로 `gh api repos/…/actions/runs` 를 확인한다. 푸시 뒤 pages / worker / release / firebase-rules 가 모두 성공인지 본다.
+- 시험은 에뮬레이터로: `/tmp/sb-rules-test` 같은 곳에 `firebase-tools` 를 깔아 `firebase emulators:exec --config firebase/firebase.json --only auth,database --project spacebase-schedule "<명령>"` 안에서 `tools/test/*.mjs` / `e2e-*.cjs`(Playwright) 를 돌린다. 규칙은 `bash tools/test-rules.sh`.
+- 서버(`sbe-band.smbaek-1c4.workers.dev`)를 직접 부르려면 환경의 허용 주소에 들어 있어야 한다. 열쇠 값은 로그·채팅에 찍지 않는다 (열쇠 점검 단계는 HTTP 코드만 남긴다).
+- 사용자가 "해줘"라고 한 작은 일은 계획·확인을 짧게 하고 끝까지(PR·머지·배포 확인) 한다. 정할 것이 있으면 객관식. 새 외부 서비스·규칙 풀기·개인 정보 서버 저장은 반드시 먼저 허락을 받는다.
+- 스크린샷은 Playwright 로 직접 찍어 `SendUserFile` 로 보여 준다 (시험용 이름·글임을 밝힌다).
+- 앱 버전은 웹만 바뀐 일에는 올리지 않는다. 서버·MCP·규칙을 바꿔도 `RELEASE-NOTES.md` 에 `## 웹 — 날짜` 로 적는다.
+
 ## 작업 방식·배포
 - 작은 수정은 PR 없이 **main 에 바로 커밋·푸시**한다. 다른 작업이 PR 로 합쳐지기도 하니 푸시 전에 `git pull --rebase origin main`.
 - main 에 푸시하면 `pages.yml` 이 사이트를 배포한다. `pages.yml` 은 build/deploy 두 작업으로 나눠 둔다 (합치면 배포 실패).
