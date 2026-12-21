@@ -7,12 +7,12 @@ fail=0
 echo "[1] JS 문법 검사"
 while IFS= read -r f; do
   node --check "$f" 2>/tmp/check_err || { echo "  ✗ $f"; sed 's/^/    /' /tmp/check_err; fail=1; }
-done < <(git ls-files '*.js' '*.mjs' | grep -v '^public/vendor/')
+done < <(git ls-files '*.js' '*.mjs' | grep -v '^public/vendor/' | grep -v '^.claude/')
 [ $fail = 0 ] && echo "  OK"
 
 echo "[2] 비밀 값 의심 문자열 (바뀐 파일만)"
-# 외부에서 받은 라이브러리(public/vendor)는 검사하지 않는다
-files=$( { git diff --name-only HEAD; git diff --name-only --cached; git ls-files --others --exclude-standard; } | sort -u | grep -v '^tools/check.sh$' | grep -v '^public/vendor/')
+# 외부에서 받은 라이브러리(public/vendor)와 외부 스킬(.claude/)은 검사하지 않는다
+files=$( { git diff --name-only HEAD; git diff --name-only --cached; git ls-files --others --exclude-standard; } | sort -u | grep -v '^tools/check.sh$' | grep -v '^public/vendor/' | grep -v '^.claude/')
 hits=""
 for f in $files; do
   [ -f "$f" ] || continue
