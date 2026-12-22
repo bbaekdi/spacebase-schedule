@@ -111,6 +111,8 @@ firebase/            Firebase 규칙(database.rules.json) + 규칙 시험(rules.
 tools/vapid.mjs      알림 열쇠(VAPID)를 Secret FIREBASE_SERVICE_ACCOUNT 에서 만듦 (band-worker.yml 은 비밀 열쇠, pages.yml 은 공개 열쇠 SB_VAPID_PUBLIC)
 tools/test-rules.sh  규칙 시험 (연습용 Firebase), tools/fb-setup.mjs 규칙 올리기·회원 설정 (Actions 전용)
 tools/test/          시험 (연습용 Firebase): emu-seed.mjs, e2e-auth.cjs(로그인 화면), e2e-band.cjs(Band 화면), e2e-site.cjs(Site 화면), push.test.mjs(알림 보내기), drive.test.mjs(사진 중계, 가짜 드라이브), anon.test.mjs(익명 글 삭제 중계), e2e-photo.cjs(사진 화면), e2e-calendar.cjs(캘린더 화면), e2e-request.cjs(업데이트 요청 화면), e2e-memo.cjs(주간 스케줄 메모 칸·인쇄), e2e-print.cjs(한 장 인쇄), e2e-todo.cjs(할 일 글자 고치기), e2e-mobile.cjs(휴대폰: 아래 메뉴·확대 막기·사진 확대), e2e-anon.cjs(익명게시판 화면)
+tools/qa-run.sh        자동 점검: 모든 시험을 한 번에 돌리고 쉬운 말 보고서(report.md)를 만든다. `bash tools/qa-run.sh 폴더` (일부만: `QA_ONLY="e2e-site e2e-memo" bash tools/qa-run.sh 폴더`)
+                      (qa-inner.sh=시험 목록, qa-lib.sh=결과 적기, qa-report.mjs=보고서·시험 이름표). 매일 아침 `.github/workflows/qa-daily.yml` 이 돌려 GitHub 이슈로 남긴다
 tools/check.sh       배포 전 검토 (JS 문법, 비밀 값 의심 문자열, 버전↔릴리즈 노트)
 RELEASE-NOTES.md     바뀐 내용 기록 (최신이 위)
 build/               installer.nsi, release.sh, seticon.mjs

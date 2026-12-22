@@ -21,8 +21,9 @@
       else location.replace(u.href);
     } catch {}
   };
-  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'sb-open') goTo(e.data.url); });
-  (async () => {
+  // 알림 주소 메모(sb-pending)를 읽어서, 2분 안의 것이면 그 주소로 이동한다. 읽으면 지운다.
+  const clearPending = async () => { try { if (window.caches) await caches.delete('sb-pending'); } catch {} };
+  const checkPending = async () => {
     try {
       if (!window.caches) return;
       const c = await caches.open('sb-pending'), r = await c.match('/pending'); if (!r) return;
@@ -30,7 +31,15 @@
       const j = await r.json();
       if (j && j.url && Date.now() - j.at < 2 * 60e3) goTo(j.url);
     } catch {}
-  })();
+  };
+  // 알림을 누르면 서비스 워커가 "이 주소로 가" 신호를 보낸다. 받으면 이동하고 메모는 지운다 (나중에 엉뚱하게 또 튀지 않게).
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'sb-open') { clearPending(); goTo(e.data.url); } });
+  // 화면을 새로 열었을 때, 그리고 켜져 있던 앱이 다시 앞으로 나왔을 때 확인한다.
+  // (폰이 신호를 늦게 주거나 안 줘도, 메모를 보고 그 글로 이동. 예전에는 화면을 새로 열 때만 확인해서 홈에 그대로 남을 수 있었다)
+  checkPending();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPending(); });
+  addEventListener('focus', checkPending);
+  addEventListener('pageshow', (e) => { if (e.persisted) checkPending(); });
   // 화면을 보면 숫자 배지도 지우고, 컴퓨터 화면·알림 센터에 남은 알림도 모두 닫는다 (폰에서 확인해도 컴퓨터 알림은 따로라서)
   const clearBadge = () => {
     try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch {}
