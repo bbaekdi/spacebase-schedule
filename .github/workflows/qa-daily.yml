@@ -29,6 +29,7 @@ jobs:
           java-version: 21
       - name: 화면 시험 도구 설치 (Playwright 브라우저)
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils   # 인쇄 시험이 PDF 쪽수를 셀 때 씀(pdfinfo)
           mkdir -p /tmp/qa-tools && cd /tmp/qa-tools
           npm init -y > /dev/null && npm i --silent playwright
           npx playwright install --with-deps chromium

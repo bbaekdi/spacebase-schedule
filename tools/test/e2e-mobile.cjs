@@ -35,7 +35,7 @@ const put = (p, v) => fetch(DB + p + '.json' + NS, { method: 'PUT', headers: { A
   await p.goto(B + 'band.html'); await p.waitForSelector('#sbG');
   const uid = await p.evaluate(() => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'm@test.com', email: 'm@test.com', email_verified: true }))).then((r) => r.user.uid));
   await put('ws/members/' + uid, { name: '김테스트', email: 'm@test.com', joinedAt: 1 });
-  await p.reload(); await p.waitForSelector('#list');
+  await p.reload().catch(() => {}); await p.waitForLoadState(); await p.waitForSelector('#list');
   const lbTa = await p.evaluate(() => {
     const d = document.querySelector('#dlgPhoto'), img = document.querySelector('#lbImg');
     img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#69c"/></svg>');
