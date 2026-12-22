@@ -46,7 +46,8 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log(!(await a.isChecked('#editForm [name=allDay]')) && await a.locator('#editForm [name=st]').isVisible(), '새 일정은 "종일"이 꺼져 있고 시간 칸이 처음부터 보임');
   const opts = await a.locator('#editForm [name=st] option').evaluateAll((o) => o.map((x) => x.value));
   log(opts.length === 48 && opts[0] === '00:00' && opts[1] === '00:30' && opts[19] === '09:30' && opts[47] === '23:30' && opts.every((v) => /^\d\d:(00|30)$/.test(v)), '시작 시간: 00:00~23:30 30분 단위 48개 중에서 고름');
-  log((await a.inputValue('#editForm [name=st]')) === '09:00' && (await a.inputValue('#editForm [name=et]')) === '10:00', '기본값은 오전 9시 ~ 오전 10시');
+  { const labels = await a.locator('#editForm [name=st] option').allTextContents(); log(labels.length === 48 && labels[19] === '09:30' && labels.every((t) => /^\d\d:(00|30)$/.test(t)), '시간 목록 글자는 09:30 처럼 24시간 숫자만 (오전/오후·괄호 없음)'); }
+  log((await a.inputValue('#editForm [name=st]')) === '09:00' && (await a.inputValue('#editForm [name=et]')) === '10:00', '기본값은 09:00 ~ 10:00');
   await a.fill('#editForm [name=title]', '오후 미팅'); await a.selectOption('#editForm [name=st]', '14:00'); await a.selectOption('#editForm [name=et]', '16:00');
   await a.screenshot({ path: SH + '/c3-time.png' });
   await a.selectOption('#editForm [name=st]', '14:30'); await a.selectOption('#editForm [name=et]', '14:00'); await a.click('#editSave');

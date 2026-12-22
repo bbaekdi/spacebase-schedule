@@ -384,7 +384,7 @@
   function fillTimes(st, et) {
     [[f.st, st], [f.et, et]].forEach(([sel, v]) => {
       const L = HOURS.includes(v) ? HOURS : [...HOURS, v].sort();
-      sel.innerHTML = L.map((h) => { const H = +h.slice(0, 2), m = h.slice(3), h12 = H % 12 || 12; return `<option value="${h}">${H < 12 ? '오전' : '오후'} ${h12}시${m === '00' ? '' : ' ' + +m + '분'} (${h})</option>`; }).join('');
+      sel.innerHTML = L.map((h) => `<option value="${h}">${h}</option>`).join('');
       sel.value = v;
     });
   }
