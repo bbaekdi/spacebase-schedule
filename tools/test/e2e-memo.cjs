@@ -8,7 +8,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
 (async () => {
   const br = await chromium.launch(); const errs = [];
   const c = await br.newContext({ viewport: { width: 1500, height: 900 } });
-  await c.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
+  await c.addInitScript(() => { try { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#sbWn{display:none!important}'; document.head.appendChild(st); }); } catch {} try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
   const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(B + 'band.html'); await p.waitForSelector('#sbG');
   const uid = await p.evaluate(() => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'a@test.com', email: 'a@test.com', email_verified: true }))).then((r) => r.user.uid));
@@ -19,6 +19,9 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   const RIGHT = '■ 주간업무 리스트\n 1. 첫째 업무 (11/26~ ) 2. 둘째 업무 (12/3 목)\n 3. 셋째 업무 작성 (경량,금속) 4. 넷째 업무 (11/26 ~12/01)\n 5. 다섯째 (12/2 화 1차 제출) 6.여섯째 업무 검토 7. 일곱째 (~11/31일)';
   const ETC = '1. 클로드 코드 숙지 (전직원)   2. AI교육 지원 예정\n3. 동영상 시청 및 공부   4. 개인면담 진행';
   await put(M, { left: LEFT, right: RIGHT, notice: '', etc: ETC });
+  // AX 스케줄의 담당 칸은 스케줄 구성원의 약칭에서 이름을 가져온다 → 시험용 구성원 2명(가짜)을 넣어 둔다
+  await put('spaces/' + space + '/data/mteams', [{ id: 't1', name: '시험팀' }]);
+  await put('spaces/' + space + '/data/members', [{ id: 'm1', teamId: 't1', abbr: '가', rank: '', name: '시험1' }, { id: 'm2', teamId: 't1', abbr: '나', rank: '', name: '시험2' }]);
   await p.waitForTimeout(1200); await p.goto(B + 'index.html'); await p.waitForFunction(() => /실시간 연결됨/.test(document.body.innerText), null, { timeout: 20000 });
   await p.waitForFunction(() => document.querySelectorAll('#mlWeek .mi').length > 0, null, { timeout: 10000 }).catch(() => {});
   const w = await p.locator('#mlWork .mi-t').evaluateAll((a) => a.map((x) => x.value)), k = await p.locator('#mlWeek .mi-t').evaluateAll((a) => a.map((x) => x.value));
@@ -81,15 +84,19 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   const pos = await p.evaluate(() => { const a = document.querySelector('#mlEtc').getBoundingClientRect(), b = document.querySelector('#mlAx').getBoundingClientRect(); return { sameRow: Math.abs(a.top - b.top) < 4, right: b.left >= a.right - 1, aw: Math.round(b.width) }; });
   log(pos.sameRow && pos.right && pos.aw > 200, 'AX 스케줄이 기타 메모 오른쪽 옆 칸에 있음 (폭 ' + pos.aw + 'px)');
   await p.click('#mlAx .ml-add'); await p.keyboard.type('AX 첫 일정'); await p.keyboard.press('Enter'); await p.keyboard.type('AX 둘째 일정');
-  await p.locator('#mlAx .mi').nth(0).locator('.mi-w').selectOption('소박'); await p.waitForTimeout(400);
+  // AX 담당 칸은 스케줄 구성원의 약칭에서 이름을 가져온다 (주간업무 리스트의 박부/소박과 다름) → 목록에 나온 첫 이름을 고른다
+  const axWho = await p.locator('#mlAx .mi').nth(0).locator('.mi-w option').allInnerTexts();
+  log(axWho.length >= 2, 'AX 스케줄: 담당 선택칸에 스케줄 구성원 이름이 나옴 (' + axWho.slice(1).join('/') + ')');
+  const axPick = axWho[1] || '소박';
+  await p.locator('#mlAx .mi').nth(0).locator('.mi-w').selectOption(axPick, { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(400);
   const ax = Object.values((((await get(M)) || {}).items || {}).ax || {});
-  log(ax.length === 2 && ax.some((x) => x.t === 'AX 첫 일정' && x.w === '소박') && (await p.locator('#mlAx .mi-d').count()) === 0 && (await p.locator('#mlAx .mi-n').allInnerTexts()).join() === '1.,2.', 'AX 스케줄: 번호 자동 + 내용 + 담당(날짜 칸 없음), Enter 로 다음 항목');
+  log(ax.length === 2 && ax.some((x) => x.t === 'AX 첫 일정' && x.w === axPick) && (await p.locator('#mlAx .mi-d').count()) === 0 && (await p.locator('#mlAx .mi-n').allInnerTexts()).join() === '1.,2.', 'AX 스케줄: 번호 자동 + 내용 + 담당(날짜 칸 없음), Enter 로 다음 항목');
   // 공지사항: 나만 보임 (이 기기에만 저장, 서버에는 안 올라감)
   await p.click('#memoNotice'); await p.keyboard.type('나만 보는 공지'); await p.waitForTimeout(300);
   const ls = await p.evaluate(() => localStorage.getItem('sb_notice'));
   log(ls === '나만 보는 공지' && !(((await get(M)) || {}).notice || '').includes('나만'), '공지사항은 이 기기(브라우저)에만 저장되고 서버·다른 사람에게는 안 올라감');
   const c2 = await br.newContext({ viewport: { width: 1500, height: 900 } });
-  await c2.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
+  await c2.addInitScript(() => { try { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#sbWn{display:none!important}'; document.head.appendChild(st); }); } catch {} try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
   const q = await c2.newPage(); await q.goto(B + 'band.html'); await q.waitForSelector('#sbG');
   const uid2 = await q.evaluate(() => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'b@test.com', email: 'b@test.com', email_verified: true }))).then((r) => r.user.uid));
   await put('ws/members/' + uid2, { name: '이시험', email: 'b@test.com', joinedAt: 1 });

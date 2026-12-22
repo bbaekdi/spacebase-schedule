@@ -115,7 +115,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   const bCard = b.locator('.bd-post', { hasText: '사진 테스트 글' });
   log((await bCard.locator('.bd-rx').count()) === 0 && (await bCard.locator('.bd-rxb').count()) === 1, '반응이 없을 땐 "😊 반응" 버튼만 있음');
   await bCard.locator('.bd-rxb').click(); await b.waitForSelector('.bd-rxpop');
-  log((await b.locator('.bd-rxpop button').count()) === 12, '이모티콘 12개 중에서 고름');
+  log((await b.locator('.bd-rxpop button').count()) === 15, '이모티콘 15개(기본 12 + 캐릭터 3) 중에서 고름');
   await b.locator('.bd-rxpop button[data-e="😍"]').click();
   await a.waitForFunction(() => /😍\s*1/.test(document.querySelector('.bd-post .bd-rx')?.innerText || ''), null, { timeout: 8000 });
   const bUid = Object.keys(((await get('board/posts')) && Object.values(await get('board/posts')).find((x) => x.text === '사진 테스트 글').react) || {})[0];
@@ -166,7 +166,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   // ---- 7) 고치기: 사진은 그대로, 지우기: 드라이브 휴지통 ----
   await a.locator('.bd-post', { hasText: '사진 테스트 글' }).locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open]');
   await a.click('#pBody [data-a=edit]'); await a.waitForSelector('#dlgWrite[open]');
-  log(await a.locator('#wPhotos').isHidden(), '글 수정 창에는 사진 추가 칸이 없음');
+  log(await a.locator('#wPhotos').isVisible() && (await a.locator('#wThumbs .bd-th').count()) > 0, '글 수정 창에는 올려 둔 사진이 그대로 보임');
   await a.evaluate(() => { const t = document.querySelector('#fWrite [name=title]'); if (t && !t.classList.contains('hidden') && !t.value) t.value = '시험 제목'; }); await a.fill('#fWrite textarea', '사진 테스트 글 (고침)'); await a.click('#wSave'); await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
   const ed = Object.values((await get('board/posts')) || {}).find((x) => x.text === '사진 테스트 글 (고침)');
   log(ed && Object.keys(ed.photos || {}).length === 2, '글을 고쳐도 사진은 그대로');

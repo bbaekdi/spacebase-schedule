@@ -27,7 +27,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const br = await chromium.launch(); const errs = [];
   async function user(email, name, admin, opt = {}) {
     const c = await br.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, ...opt });
-    await c.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sbe_ext_later', String(Date.now())); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
+    await c.addInitScript(() => { try { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#sbWn{display:none!important}'; document.head.appendChild(st); }); } catch {} try { localStorage.setItem('sb_emu', '1'); localStorage.setItem('sb_auth', 'google'); localStorage.setItem('sbe_ext_later', String(Date.now())); localStorage.setItem('sb_install_later', String(Date.now())); } catch {} });
     const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(globalThis.PROMPT || '') : d.accept()));
     await p.goto(B + 'site.html'); await p.waitForSelector('#sbG');
     const uid = await p.evaluate((email) => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true }))).then((r) => r.user.uid), email);
@@ -431,7 +431,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // 휴대폰에도 등록 버튼
   log(await m.locator('#main [data-newsite]').isVisible(), '휴대폰: "현장 직접 등록" 버튼');
   // 구글 로그인 꺼진 기기
-  const P = await br.newContext(); await P.addInitScript(() => { try { localStorage.setItem('sb_emu', '1'); } catch {} });
+  const P = await br.newContext(); await P.addInitScript(() => { try { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#sbWn{display:none!important}'; document.head.appendChild(st); }); } catch {} try { localStorage.setItem('sb_emu', '1'); } catch {} });
   const pp = await P.newPage(); pp.on('pageerror', (e) => errs.push(e.message));
   await pp.goto(B + 'site.html'); await pp.waitForTimeout(1200);
   log((await pp.locator('#wsGate:not(.hidden)').count()) === 0 && /시험 중/.test(await pp.locator('#main').innerText()), '구글 로그인 꺼진 기기: 안내 + 버튼');

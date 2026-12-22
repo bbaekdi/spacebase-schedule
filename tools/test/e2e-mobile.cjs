@@ -25,7 +25,9 @@ const put = (p, v) => fetch(DB + p + '.json' + NS, { method: 'PUT', headers: { A
   // 2) 확대 막기
   for (const f of ['index', 'portal', 'calendar', 'band', 'site', 'members', 'login', 'guide', 'privacy']) {
     const m = await p.goto(B + f + '.html').then(() => p.evaluate(() => (document.querySelector('meta[name=viewport]') || {}).content || ''));
-    log(/user-scalable=no/.test(m) && /maximum-scale=1/.test(m), f + ': 확대 막는 설정');
+    // 위클리 스케줄(index)은 두 손가락으로 벌려 확대할 수 있게 일부러 열어 둔다 (릴리즈 노트 참고). 나머지 화면은 확대를 막는다.
+    if (f === 'index') log(!/user-scalable=no/.test(m) && /maximum-scale=([2-9]|\d\d)/.test(m), f + ': 위클리 스케줄은 확대 허용');
+    else log(/user-scalable=no/.test(m) && /maximum-scale=1/.test(m), f + ': 확대 막는 설정');
   }
   const ta = await p.evaluate(() => getComputedStyle(document.documentElement).touchAction);
   log(ta === 'pan-x pan-y', '두 손가락 확대·두 번 눌러 확대 막기 (touch-action: ' + ta + ')');

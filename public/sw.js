@@ -46,20 +46,34 @@ async function savePending(url) {
   try { const c = await caches.open('sb-pending'); await c.put('/pending', new Response(JSON.stringify({ url, at: Date.now() }))); } catch {}
 }
 
+// 오래 걸리는 일은 일정 시간만 기다리고 넘어간다. (폰에 따라 알림 목록 읽기 같은 일이 끝나지 않을 수 있는데,
+// 그걸 기다리다 보면 뒤의 "그 글로 이동"이 실행되지 않고 앱이 홈으로 열린다)
+const quick = (p, ms = 1500) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+
+// 알림을 눌렀을 때 할 일 (시험할 수 있게 함수로 분리):
+// 1) 열 주소를 적어 두고 2) 열린 창이 있으면 그 창을 옮기고, 없으면 새 창을 연다 3) 맨 마지막에 앱 아이콘 숫자를 맞춘다.
+async function openFromNotification(rawUrl) {
+  const url = new URL(rawUrl || 'band.html', self.registration.scope).href;
+  await quick(savePending(url));
+  try {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // 열린 창이 여럿이면 지금 보고 있는 창을 먼저, 그다음 화면에 보이는 창, 마지막으로 아무 창
+    const mine = all.filter((c) => c.url.startsWith(self.registration.scope));
+    const same = mine.find((c) => c.focused) || mine.find((c) => c.visibilityState === 'visible') || mine[0];
+    if (same) {
+      // 앞으로 가져오기(focus)는 기다리지 않는다: 폰에 따라 끝나지 않거나 거부돼서, 기다리면 이동이 실행되지 않는다.
+      try { same.focus().catch(() => {}); } catch {}
+      same.postMessage({ type: 'sb-open', url });
+      try { await quick(same.navigate(url), 4000); } catch {}
+    } else {
+      await self.clients.openWindow(url);
+    }
+  } finally {
+    await quick(syncBadge());
+  }
+}
+
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL(e.notification.data && e.notification.data.url || 'band.html', self.registration.scope).href;
-  e.waitUntil((async () => {
-    await savePending(url);
-    await syncBadge();
-    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const same = all.find((c) => c.url.startsWith(self.registration.scope));
-    if (same) {
-      try { await same.focus(); } catch {}
-      same.postMessage({ type: 'sb-open', url });
-      try { await same.navigate(url); } catch {}
-      return;
-    }
-    return self.clients.openWindow(url);
-  })());
+  e.waitUntil(openFromNotification(e.notification.data && e.notification.data.url));
 });
