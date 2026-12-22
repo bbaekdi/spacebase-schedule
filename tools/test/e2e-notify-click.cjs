@@ -24,7 +24,7 @@ const put = (p, v) => fetch(DB + p + '.json' + NS, { method: 'PUT', headers: { A
   await p.waitForSelector('#sbG');
   const uid = await p.evaluate((email) => firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true }))).then((r) => r.user.uid), 'a@test.com');
   await put('ws/members/' + uid, { name: '김테스트', email: 'a@test.com', joinedAt: 1 }); await put('ws/admins/' + uid, true);
-  await clearAll(p); await p.close();
+  await p.waitForTimeout(1500); await p.close(); // 로그인 직후 화면이 스스로 다시 불러올 수 있어서 잠깐 기다린 뒤 닫는다
 
   // 1) 홈이 열려 있을 때 알림을 누름 (이동 신호가 옴) → 그 글로 이동, 메모는 지워짐
   p = await open('portal.html');

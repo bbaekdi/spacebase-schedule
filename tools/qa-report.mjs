@@ -70,8 +70,11 @@ if (!rows.length) {
     else if (r.st === '멈춤') L.push('- 정해진 시간 안에 끝나지 않았어요. 화면이 멈췄거나 시험 도구가 느렸을 수 있어요.');
     else {
       const clean = (t) => t.replace(/\x1b\[[0-9;]*m/g, '').replace(/\[\d+m/g, '');
-      const tail = log.split('\n').map((l) => clean(l).trim()).filter((l) => l && !/EAFNOSUPPORT|MOTD|MetadataLookup|agent-proxy/.test(l)).slice(-5);
-      L.push('- 시험이 오류로 끝났어요. 마지막 기록:'); for (const t of tail) L.push(`  - \`${t.slice(0, 160).replace(/`/g, "'")}\``);
+      const lines = log.split('\n').map((l) => clean(l).trim()).filter((l) => l && !/EAFNOSUPPORT|MOTD|MetadataLookup|agent-proxy|trace-warnings|^\^+$/.test(l));
+      // 오류 메시지가 있는 줄을 먼저(앞뒤 1줄 포함), 없으면 마지막 줄들
+      const hit = lines.findIndex((l) => /Error|오류|시험 중단|Timeout|ENOENT|expect|⚠|실패/.test(l));
+      const pick = hit >= 0 ? lines.slice(Math.max(0, hit - 1), hit + 7) : lines.slice(-6);
+      L.push('- 시험이 오류로 끝났어요. 오류 내용:'); for (const t of pick) L.push(`  - \`${t.slice(0, 170).replace(/`/g, "'")}\``);
     }
     L.push('');
   }
