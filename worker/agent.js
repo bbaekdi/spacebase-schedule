@@ -181,8 +181,12 @@ const calItems = async (env) => 'spaces/' + (await sha256('spacebase:' + String(
 async function todosOf(env, name, json) {
   if (!name) return json({ error: 'name(회원 이름)이 필요합니다.' }, 400);
   const members = (await db(env, 'ws/members')) || {};
-  const ids = Object.entries(members).filter(([, m]) => m && str(m.name, 40) === name).map(([u]) => u);
-  if (ids.length !== 1) return json({ error: ids.length ? '같은 이름의 회원이 둘 이상이라 구분할 수 없습니다.' : '그 이름의 회원이 없습니다.' }, ids.length ? 409 : 404);
+  // 똑같은 이름이 먼저. 없으면 띄어쓰기·끝의 직함만 빼고 다시 찾는다 (연결할 때 "홍 길동", "홍길동 팀장" 처럼 적는 경우).
+  const bare = (s) => str(s, 40).replace(/\s+/g, '').replace(/(님|사원|주임|대리|과장|차장|부장|팀장|실장|소장|이사|대표)+$/, '');
+  const find = (same) => Object.entries(members).filter(([, m]) => m && same(m.name)).map(([u]) => u);
+  let ids = find((n) => str(n, 40) === name);
+  if (!ids.length && bare(name)) ids = find((n) => bare(n) === bare(name));
+  if (ids.length !== 1) return json({ error: ids.length ? '같은 이름의 회원이 둘 이상이라 구분할 수 없습니다.' : `사이트 회원 중에 '${name}' 이름이 없습니다. 커넥터 연결을 끊고 다시 연결하면서, 사이트에 가입한 이름과 똑같이 적어 주세요.` }, ids.length ? 409 : 404);
   const t = await db(env, 'todos/' + ids[0]);
   if (!t) return json({ name, todos: [], note: '아직 할 일 복사본이 없습니다. 그 분이 사이트 홈을 구글 연결된 상태로 한 번 열면 생깁니다.' });
   const todos = Object.values(t.items || {}).map((i) => ({ title: str(i.t, 120), date: str(i.d, 10), done: i.x === true })).sort((a, b) => a.date.localeCompare(b.date));

@@ -109,6 +109,7 @@ await put('todos/uidB', { at: now, items: [{ t: '시험 할 일', d: day, x: fal
   log((await call('GET', '/agent/todos?name=' + encodeURIComponent('없는사람'), { key: 'read-key-1' })).st === 404, '없는 이름은 404');
   log((await call('GET', '/agent/todos', { key: 'read-key-1' })).st === 400, '이름 없이 부르면 400');
   log((await call('GET', '/agent/todos?name=' + encodeURIComponent('이시험'))).st === 401, '열쇠 없으면 막힘');
+  for (const n of ['이 시험', '이시험 팀장', '이시험님']) log((await call('GET', '/agent/todos?name=' + encodeURIComponent(n), { key: 'read-key-1' })).st === 200, `띄어쓰기·직함이 달라도 찾음: ${n}`);
   await put('ws/members/uidD', { name: '이시험', email: 'd' });
   log((await call('GET', '/agent/todos?name=' + encodeURIComponent('이시험'), { key: 'read-key-1' })).st === 409, '같은 이름 회원이 둘이면 구분 못 해 409');
   await put('ws/members/uidD', null);
