@@ -29,7 +29,7 @@
 6. 데이터 저장 방식을 바꿨으면 에뮬레이터에서 기존 데이터가 지워지지 않는지, migrate 가 되는지 확인한다.
    - Firebase 규칙(`firebase/database.rules.json`)을 바꿨으면 `bash tools/test-rules.sh` 통과 + 막혀야 할 것/돼야 할 것 시험을 `firebase/rules.test.mjs` 에 추가한다.
    - 로그인·회원 화면을 바꿨으면 `tools/test/e2e-auth.cjs`, Band 를 바꿨으면 `tools/test/e2e-band.cjs`, Site 를 바꿨으면 `tools/test/e2e-site.cjs`, 구글 캘린더 수정은 `tools/test/e2e-gcal.cjs` 화면 시험을 돌린다. 알림(`worker/push.js`)을 바꿨으면 `tools/test/push.test.mjs`.
-7. (선택) 한 번에 다 확인하려면 `bash tools/qa-run.sh 폴더` — 전체 시험 + 쉬운 말 보고서. 매일 아침(07:00) `qa-daily.yml` 이 같은 걸 돌려 GitHub 이슈(`qa` 라벨)로 남긴다.
+7. (선택) 한 번에 다 확인하려면 `bash tools/qa-run.sh 폴더` — 전체 시험(아이폰·안드로이드 흉내 `e2e-phone.cjs` 포함) + 쉬운 말 보고서. 매일 아침(07:00) `qa-daily.yml` 이 같은 걸 돌려 GitHub 이슈(`qa` 라벨)로 남긴다.
    - 새 화면 시험(`tools/test/e2e-*.cjs`)이나 서버 시험(`*.test.mjs`)을 만들면 `tools/qa-inner.sh` 목록과 `tools/qa-report.mjs` 이름표에도 넣는다. 화면이 바뀌어 시험의 기대값이 낡으면 시험을 고친다 (시험을 빼서 초록으로 만들지 않는다).
    - 알림 누르기(`public/sw.js` 의 `openFromNotification`, `public/pwa.js`)를 바꾸면 `node tools/test/sw-click.test.mjs` + `e2e-notify-click.cjs`.
 8. 푸시 후 GitHub Actions(pages / release / worker 등)가 성공했는지 `gh api repos/bbaekdi/spacebase-schedule/actions/runs` 로 확인하고, 실패하면 바로 고친다.
