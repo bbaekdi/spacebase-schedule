@@ -12,7 +12,7 @@ const J = (o) => ({ status: 200, headers: { ...cors, 'Content-Type': 'applicatio
 
 async function run(label, device, engine) {
   let br, name = 'Chromium';
-  if (engine === webkit) { try { br = await webkit.launch(); name = 'WebKit'; } catch {} }
+  if (engine === webkit) { try { br = await webkit.launch(); name = 'WebKit'; } catch (e) { if (process.env.CI) log(false, `${label}: 사파리 엔진(WebKit)을 켜지 못함 — ${e.message.split('\n')[0]}`); } }
   br = br || await chromium.launch();
   console.log(`\n== ${label} (${name}) ==`);
   const ok = (v, m) => log(v, `${label}: ${m}`), errs = [];
