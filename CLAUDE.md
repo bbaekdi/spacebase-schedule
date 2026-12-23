@@ -1,6 +1,6 @@
 # SPACEBASE 워크스페이스 — 작업 규칙
 
-회사 주간 스케줄 + 홈 + 캘린더 사내 웹사이트 (https://bbaekdi.github.io/spacebase-schedule/) 와 같은 화면의 데스크톱 앱.
+회사 주간 스케줄 + 홈 + 캘린더 + Band(게시판) + Site(공정표) 사내 웹사이트 (https://bbaekdi.github.io/spacebase-schedule/) 와 같은 화면의 데스크톱 앱.
 - **프로그램 구조, 사용 기술, 결정한 내용은 `README.md`** 에 있다. 작업 전에 먼저 읽는다.
 - **할 일과 계획 일정표는 `Doc/`** 에 있다 (`Doc/README.md` 참고).
 - **바뀐 내용 기록은 `RELEASE-NOTES.md`** 에 있다.
@@ -25,10 +25,10 @@
 6. 데이터 저장 방식을 바꿨으면 에뮬레이터에서 기존 데이터가 지워지지 않는지, migrate 가 되는지 확인한다.
    - Firebase 규칙(`firebase/database.rules.json`)을 바꿨으면 `bash tools/test-rules.sh` 통과 + 막혀야 할 것/돼야 할 것 시험을 `firebase/rules.test.mjs` 에 추가한다.
    - 로그인·회원 화면을 바꿨으면 `tools/test/e2e-auth.cjs`, Band 를 바꿨으면 `tools/test/e2e-band.cjs`, Site 를 바꿨으면 `tools/test/e2e-site.cjs`, 구글 캘린더 수정은 `tools/test/e2e-gcal.cjs` 화면 시험을 돌린다. 알림(`worker/push.js`)을 바꿨으면 `tools/test/push.test.mjs`.
-7. (선택) 한 번에 다 확인하려면 `bash tools/qa-run.sh 폴더` — 전체 시험 + 쉬운 말 보고서. 매일 아침(월~금 07:00) `qa-daily.yml` 이 같은 걸 돌려 GitHub 이슈(`qa` 라벨)로 남긴다.
+7. (선택) 한 번에 다 확인하려면 `bash tools/qa-run.sh 폴더` — 전체 시험 + 쉬운 말 보고서. 매일 아침(07:00) `qa-daily.yml` 이 같은 걸 돌려 GitHub 이슈(`qa` 라벨)로 남긴다.
    - 새 화면 시험(`tools/test/e2e-*.cjs`)이나 서버 시험(`*.test.mjs`)을 만들면 `tools/qa-inner.sh` 목록과 `tools/qa-report.mjs` 이름표에도 넣는다. 화면이 바뀌어 시험의 기대값이 낡으면 시험을 고친다 (시험을 빼서 초록으로 만들지 않는다).
    - 알림 누르기(`public/sw.js` 의 `openFromNotification`, `public/pwa.js`)를 바꾸면 `node tools/test/sw-click.test.mjs` + `e2e-notify-click.cjs`.
-8. 푸시 후 GitHub Actions(pages / release)가 성공했는지 `gh run list` 로 확인하고, 실패하면 바로 고친다.
+8. 푸시 후 GitHub Actions(pages / release / worker 등)가 성공했는지 `gh api repos/bbaekdi/spacebase-schedule/actions/runs` 로 확인하고, 실패하면 바로 고친다.
 - 검토에서 문제가 나오면 고친 뒤 처음부터 다시 검토한다. 통과하지 못한 채 올리지 않는다.
 
 ## 버전·릴리즈 노트
@@ -91,13 +91,14 @@
 - 앱 버전은 웹만 바뀐 일에는 올리지 않는다. 서버·MCP·규칙을 바꿔도 `RELEASE-NOTES.md` 에 `## 웹 — 날짜` 로 적는다.
 
 ## 작업 방식·배포
-- 작은 수정은 PR 없이 **main 에 바로 커밋·푸시**한다. 다른 작업이 PR 로 합쳐지기도 하니 푸시 전에 `git pull --rebase origin main`.
+- 작은 수정도 **PR 을 만들어 머지까지** 한다 (위 "소통"). 다른 작업이 합쳐지기도 하니 올리기 전에 `git pull --rebase origin main`.
 - main 에 푸시하면 `pages.yml` 이 사이트를 배포한다. `pages.yml` 은 build/deploy 두 작업으로 나눠 둔다 (합치면 배포 실패).
-- `worker/**` 를 바꾸면 `band-worker.yml` / `mail-worker.yml` 이 Cloudflare 에 배포한다.
-- Secret 만 바꿨을 때는 `gh workflow run pages.yml` 로 사이트를 다시 배포한다.
+- `worker/**` 를 바꾸면 `band-worker.yml` / `mail-worker.yml` 이 Cloudflare 에 배포한다. `mcp/**`(AI 비서 커넥터)는 `mcp-worker.yml`, `firebase/**` 는 `firebase-rules.yml`(시험 통과 후 규칙 반영).
+- Secret 만 바꿨을 때는 `gh api -X POST repos/bbaekdi/spacebase-schedule/actions/workflows/pages.yml/dispatches -f ref=main` 으로 사이트를 다시 배포한다.
 - 버전을 올려 main 에 푸시하면 `release.yml` 이 Release `vX.Y.Z` 를 만들고 앱이 자동 업데이트한다 (위 "버전·릴리즈 노트").
 - 커밋 메시지는 영어 한 줄 요약 + 필요하면 설명. 회사 정보·비밀 값은 쓰지 않는다.
 - 주간 스케줄 화면은 웹(Firebase)과 데스크톱 앱(file:)에서 같이 쓰인다. 한쪽만 깨지지 않게 둘 다 생각한다.
 - makensis 는 `-INPUTCHARSET UTF8` 를 빼지 않는다 (바로가기 이름 깨짐).
 - 설치 파일을 사람에게 직접 줄 때는 **zip** 으로 (.exe 다운로드는 막힌다).
+- `.claude/`(작업 도우미 스킬·에이전트)는 외부에서 가져온 것이라 `tools/check.sh` 가 훑지 않는다.
 - 화면은 vanilla JS + HTML/CSS (빌드 도구 없음). 리눅스에서 데스크톱 빌드할 때 wine 은 필요 없다.
