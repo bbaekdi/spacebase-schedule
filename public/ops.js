@@ -65,15 +65,24 @@
         for (const k of Object.keys(db.cells)) if (k.startsWith(op.id + '|')) delete db.cells[k];
         return true;
       }
-      case 'moveProj': { // dir: -1 위로, 1 아래로 (같은 그룹 안에서)
+      case 'moveProj': { // dir: -1 위로, 1 아래로. 구분 끝에서는 옆 구분으로 넘어감 (수주 전 → PROJECT). 일정 칸은 행 id 에 붙어 있어 같이 감
         const i = db.projects.findIndex((x) => x.id === op.id);
         if (i < 0) return false;
-        const g = db.projects[i].groupId;
-        let j = i + (op.dir < 0 ? -1 : 1);
-        while (j >= 0 && j < db.projects.length && db.projects[j].groupId !== g) j += op.dir < 0 ? -1 : 1;
-        if (j < 0 || j >= db.projects.length) return false;
+        const g = db.projects[i].groupId, step = op.dir < 0 ? -1 : 1;
+        let j = i + step;
+        while (j >= 0 && j < db.projects.length && db.projects[j].groupId !== g) j += step;
+        if (j >= 0 && j < db.projects.length) {
+          const [x] = db.projects.splice(i, 1);
+          db.projects.splice(j, 0, x);
+          return true;
+        }
+        const next = db.groups[db.groups.findIndex((x) => x.id === g) + step];
+        if (!next) return false;
         const [x] = db.projects.splice(i, 1);
-        db.projects.splice(j, 0, x);
+        x.groupId = next.id;
+        const ids = db.projects.map((p) => p.groupId);
+        const to = step < 0 ? ids.lastIndexOf(next.id) + 1 : ids.indexOf(next.id); // 위로 가면 그 구분 맨 아래, 아래로 가면 맨 위
+        db.projects.splice(to < 0 ? i : to, 0, x);
         return true;
       }
       case 'addGroup': {

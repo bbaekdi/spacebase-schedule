@@ -13,6 +13,6 @@ want() { [ -z "$QA_ONLY" ] || [[ " $QA_ONLY " == *" $1 "* ]]; }   # QA_ONLY="e2e
 for t in e2e-auth e2e-calendar e2e-notify e2e-notify-click e2e-band e2e-anon e2e-bandfile e2e-folder e2e-photo e2e-react e2e-request e2e-unread e2e-site e2e-gcal e2e-todo e2e-memo e2e-mobile e2e-phone e2e-print; do
   want "$t" && e2e "$t"
 done
-for t in push calwatch agent anon drive; do
+for t in push calwatch agent anon drive ops; do
   want "$t" && mjs "$t"
 done
