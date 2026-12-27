@@ -28,6 +28,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log((await a.locator('#bandHint, #toBandRow, #bandDlg').count()) === 0, '밴드 안내·"밴드에도 등록하기" 칸·밴드 창이 없음');
   await a.click('#addBtn'); await a.waitForSelector('#edit[open]');
   log(opened.length === nOpen0, '새 창(밴드)이 열리지 않음');
+  await a.waitForTimeout(150); // 창은 열리고 30ms 뒤 제목 칸으로 커서를 옮긴다. 그 전에 입력하면 다른 칸 글자가 제목에 들어간다
   await a.fill('#editForm [name=title]', '월간 회의'); await a.fill('#editForm [name=assignee]', '영, 윤'); await a.fill('#editForm [name=location]', '회의실');
   await a.screenshot({ path: SH + '/c1-add.png' }); await a.click('#editSave');
   await a.waitForFunction(() => !document.querySelector('#edit').open);
