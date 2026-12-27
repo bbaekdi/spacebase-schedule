@@ -68,6 +68,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const cm = Object.entries((await get('board/comments/' + aid)) || {}), [bcid, bc] = cm[0] || [];
   log(cm.length === 1 && !('uid' in bc) && !('name' in bc) && !JSON.stringify(bc).includes('이시험') && bc.at % 60000 === 0 && /^[0-9a-f]{64}$/.test(bc.dh) && !bcid.startsWith('-'), '익명 댓글에도 쓴 사람 정보가 없고 시각은 분 단위, 번호는 무작위');
   log((await b.locator('.bd-cmts li .who b').innerText()) === '익명' && (await b.locator('.bd-cmts li [data-a=cdel]').count()) === 1, '댓글: "익명", 쓴 기기(이 직원)에는 삭제 버튼');
+  for (let i = 0; i < 40 && (await get('board/posts/' + aid + '/commentCount')) !== 1; i++) await sleep(100); // 댓글 수는 댓글이 보인 뒤에 따로 저장된다
   log((await get('board/posts/' + aid + '/commentCount')) === 1, '댓글 수 1');
   await b.screenshot({ path: SH + '/an2-post.png' });
   await b.click('#dlgPost [data-close]');
