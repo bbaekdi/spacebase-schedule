@@ -215,6 +215,9 @@ await no('남의 이름으로 기록', B.ref('site/p1/tasks/t1/by').set('관리'
 await no('모르는 칸', B.ref('site/p1/tasks/t1/hack').set('x'));
 await no('비회원 공정 추가', X.ref('site/p1/tasks/t3').set({ name: 'x', order: 1 }));
 await ok('공정 삭제', B.ref('site/p1/tasks/t1').remove());
+await ok('설계 항목 추가', B.ref('site/p1/design/d1').set({ cat: '수주 전', name: '견적', order: 1, by: '비', at: 1 }));
+await no('설계 항목에 모르는 칸', B.ref('site/p1/design/d1/hack').set('x'));
+await no('비회원 설계 항목 추가', X.ref('site/p1/design/d2').set({ name: 'x', order: 1 }));
 await ok('출근 (나, 하루 한 번)', B.ref('site/p1/attend/2026-12-01/b').set({ name: '비', at: 1 }));
 await no('같은 날 출근 다시', B.ref('site/p1/attend/2026-12-01/b').set({ name: '비', at: 2 }));
 await no('남 대신 출근', B.ref('site/p1/attend/2026-12-01/a').set({ name: '관리', at: 1 }));

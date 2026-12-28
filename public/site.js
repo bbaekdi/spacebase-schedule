@@ -9,6 +9,10 @@
 //   삭제 = 현장 이름을 그대로 써야 지워짐(info + 공정 + 캘린더 일정). 수주되면 "주간 스케줄 현장으로 옮기기" = 공정을 그 현장으로 옮기고 직접 등록 현장은 정리.
 (function () {
   const S = SBSite, esc = WS.esc;
+  // Design 메뉴(design.html) = 같은 화면을 설계팀 스케줄로 씀. 저장 자리만 site/<id>/design (시공 공정 tasks 와 따로)
+  const DESIGN = document.body.dataset.page === 'design', NODE = DESIGN ? 'design' : 'tasks';
+  const W = DESIGN ? { sheet: '설계 스케줄', cal: '설계 캘린더', cat: '단계', item: '항목' } : { sheet: '공정표', cal: '공정 캘린더', cat: '공종', item: '공정' };
+  const PRESET = [['수주 전', ['실측 및 미팅', '도면 및 이미지', '3D', '제안서', '견적']], ['수주 후', ['평면', '3D', '제안서', '평면류', '입면류', '마감재 리스트', '먹미팅', '제작 가구 도면', '제작 가구 미팅', '기성가구·조명·하드웨어 제안서', '사인 작업', '사인 미팅', '준공']]];
   const $ = (s) => document.querySelector(s);
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const H = () => window.SB_HOLIDAYS || {};
@@ -23,15 +27,19 @@
   const isLive = (id) => !!(preview && preview.tasks[id]);
 
   // 공정표 고치기: 관리자 + 공무팀·시공팀(구성원 표의 팀) + 그 현장 소장 + 직접 등록 현장 만든 사람. 나머지는 보기만
-  const canEdit = (site) => S.canEditSite(site, sched.members, sched.mteams, me);
+  const canEdit = (site) => (DESIGN ? S.canEditDesign : S.canEditSite)(site, sched.members, sched.mteams, me);
   // 직접 등록 현장의 정보 고치기·삭제·옮기기: 만든 사람 + 관리자 (규칙도 같음)
-  const canManage = (site) => !!me && !!site && site.manual && (me.admin || site.uid === me.uid);
-  const canCreate = () => !!me;
-  const tasksOf = (id) => (siteData[id] && siteData[id].tasks) || {};
+  const canManage = (site) => !DESIGN && !!me && !!site && site.manual && (me.admin || site.uid === me.uid);
+  const canCreate = () => !DESIGN && !!me;
+  const tasksOf = (id) => (siteData[id] && siteData[id][NODE]) || {};
   const dayCls = (d) => { const w = S.parse(d).getDay(); return w === 0 || H()[d] ? 'red' : w === 6 ? 'blue' : ''; };
   // 파스텔 그라데이션 (노랑 → 연두 → 초록 → 민트 → 하늘 → 파랑) 14칸. 옆 공종끼리 색이 멀도록 5칸씩 건너 고름
   const PAL = Array.from({ length: 14 }, (_, i) => { const h = Math.round(48 + i * (170 / 13)); return { fill: `hsl(${h} 70% 76%)`, line: `hsl(${h} 48% 36%)` }; });
-  const lists = () => S.sites(sched, undefined, siteData);
+  const lists = () => {
+    const L = S.sites(sched, undefined, siteData, DESIGN);
+    if (DESIGN) L.all.forEach((s) => { s.st = s.en = null; });
+    return L;
+  };
   const flash = (msg) => { const d = document.createElement('div'); d.className = 'st-flash'; d.textContent = msg; document.body.append(d); setTimeout(() => d.remove(), 3500); };
   const catOf = (t) => String(t.cat || '').trim() || '기타';
   const bigDate = (d) => (d ? `${d.slice(2, 4)}.${d.slice(5, 7)}.${d.slice(8)}<em>${WD[S.parse(d).getDay()]}</em>` : '<em class="no">미정</em>');
@@ -40,7 +48,7 @@
   function sitesHtml() {
     const L = lists();
     const item = (s) => `<a href="#s=${encodeURIComponent(s.id)}" class="${cur && cur.id === s.id ? 'on' : ''}"><span class="dot"></span><span class="nm">${esc(s.name)}</span><span class="pc">${S.progress(tasksOf(s.id))}%</span></a>`;
-    return `<h3>진행 현장</h3>${L.active.length ? L.active.map(item).join('') : '<div class="st-none">지금 공사기간인 현장이 없어요.</div>'}
+    return `${L.bid.length ? `<h3>수주 전</h3>${L.bid.map(item).join('')}` : ''}<h3 style="margin-top:14px">진행 현장</h3>${L.active.length ? L.active.map(item).join('') : '<div class="st-none">지금 공사기간인 현장이 없어요.</div>'}
       ${L.undated.length ? `<h3 style="margin-top:14px">준비 · 기간 미정</h3>${L.undated.map(item).join('')}` : ''}
       ${L.past.length ? `<details><summary>지난 현장 (${L.past.length})</summary>${L.past.map(item).join('')}</details>` : ''}
       ${L.manual.length ? `<h3 style="margin-top:14px">수주 전 · 직접 등록</h3>${L.manual.map(item).join('')}` : ''}
@@ -50,7 +58,7 @@
   function pickHtml() {
     const L = lists();
     const opt = (s) => `<option value="${esc(s.id)}" ${cur && cur.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`;
-    return `<select class="st-pick" id="pick" aria-label="현장 고르기">${L.active.length ? `<optgroup label="진행 현장">${L.active.map(opt).join('')}</optgroup>` : ''}${L.undated.length ? `<optgroup label="준비 · 기간 미정">${L.undated.map(opt).join('')}</optgroup>` : ''}${L.past.length ? `<optgroup label="지난 현장">${L.past.map(opt).join('')}</optgroup>` : ''}${L.manual.length ? `<optgroup label="수주 전 · 직접 등록">${L.manual.map(opt).join('')}</optgroup>` : ''}</select>${canCreate() ? '<button type="button" class="btn st-newm" data-newsite>＋ 현장 직접 등록</button>' : ''}`;
+    return `<select class="st-pick" id="pick" aria-label="현장 고르기">${L.bid.length ? `<optgroup label="수주 전">${L.bid.map(opt).join('')}</optgroup>` : ''}${L.active.length ? `<optgroup label="진행 현장">${L.active.map(opt).join('')}</optgroup>` : ''}${L.undated.length ? `<optgroup label="준비 · 기간 미정">${L.undated.map(opt).join('')}</optgroup>` : ''}${L.past.length ? `<optgroup label="지난 현장">${L.past.map(opt).join('')}</optgroup>` : ''}${L.manual.length ? `<optgroup label="수주 전 · 직접 등록">${L.manual.map(opt).join('')}</optgroup>` : ''}</select>${canCreate() ? '<button type="button" class="btn st-newm" data-newsite>＋ 현장 직접 등록</button>' : ''}`;
   }
 
   // ---------- 오른쪽: 현장 머리 + 공정표 ----------
@@ -72,20 +80,20 @@
     $('#main').innerHTML = `${pickHtml()}
       <div class="st-head card">
         <div class="tt"><h1>${esc(s.name)}${s.manual ? '<span class="st-mtag" title="주간 스케줄에 없는, Site 에서 직접 등록한 현장이에요">수주 전 · 직접 등록</span>' : ''}</h1>
-          <div class="st-per"><span class="pd"><small>착공</small><b>${bigDate(s.st)}</b></span><span class="pa">→</span><span class="pd"><small>준공</small><b>${bigDate(s.en)}</b></span>${!s.st && !s.en ? `<span class="pt">공사기간: ${esc(s.period || '미정')}</span>` : ''}${(s.manual ? canManage(s) : canEdit(s)) ? '<button type="button" class="btn st-peredit" data-per>수정</button>' : ''}</div>
-          <div class="sub">소장: ${mg.length ? mg.map((m) => esc((m.name + ' ' + m.rank).trim())).join(', ') : s.manual ? '아직 안 정했어요' : '주간 스케줄 "시공 담당"이 비어 있어요'}</div>
+          <div class="st-per">${DESIGN ? `<span class="pt">공사기간: ${esc(s.period || '미정')}</span>` : `<span class="pd"><small>착공</small><b>${bigDate(s.st)}</b></span><span class="pa">→</span><span class="pd"><small>준공</small><b>${bigDate(s.en)}</b></span>${!s.st && !s.en ? `<span class="pt">공사기간: ${esc(s.period || '미정')}</span>` : ''}`}${!DESIGN && (s.manual ? canManage(s) : canEdit(s)) ? '<button type="button" class="btn st-peredit" data-per>수정</button>' : ''}</div>
+          <div class="sub">${DESIGN ? '설계 담당: ' + esc((s.p && s.p.design) || '아직 없어요') : '소장: ' + (mg.length ? mg.map((m) => esc((m.name + ' ' + m.rank).trim())).join(', ') : s.manual ? '아직 안 정했어요' : '주간 스케줄 "시공 담당"이 비어 있어요')}</div>
           ${perOpen && (s.manual ? canManage(s) : canEdit(s)) ? (s.manual ? infoForm(s) : perForm(s)) : ''}
           ${moveOpen && canManage(s) ? moveForm(s) : ''}
           ${calOpen && canEdit(s) ? calForm(s) : ''}</div>
-        <div class="st-attend"><span class="st-badge ${state[0]}">${state[1]}</span>
-          ${canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 오늘 하루(종일) 일정과 오늘 공정 내용을 올려요">일정 등록</button>' : ''}
+        <div class="st-attend">${DESIGN ? '' : `<span class="st-badge ${state[0]}">${state[1]}</span>`}
+          ${!DESIGN && canEdit(s) ? '<button class="btn primary" type="button" data-calreg title="회사 캘린더에 현장 이름으로 오늘 하루(종일) 일정과 오늘 공정 내용을 올려요">일정 등록</button>' : ''}
           ${canManage(s) ? '<span class="st-mbtns"><button class="btn" type="button" data-movesite title="수주되어 주간 스케줄에 현장이 생기면, 이 공정표를 그 현장으로 옮겨요">주간 스케줄로 옮기기</button><button class="btn danger" type="button" data-delsite title="이 현장과 공정표를 모두 지워요">현장 삭제</button></span>' : ''}</div>
       </div>
       <div class="st-stats">
         <div class="st-stat"><div class="k">진행 현장</div><div class="v">${L.active.length}</div><div class="s">공사기간 안 (착공 7일 전부터)</div></div>
-        <div class="st-stat"><div class="k">오늘 공정</div><div class="v">${nowT.length}<small> 개</small></div><div class="s">${nowT.length ? nowT.map((t) => esc(t.name)).join(', ') : '오늘은 공정이 없어요'}</div></div>
-        <div class="st-stat"><div class="k">이번 주 공정</div><div class="v">${weekCount}<small> / ${tl.length}</small></div><div class="s">${S.md(weekDays[0])} ~ ${S.md(weekDays[6])}</div></div>
-        <div class="st-stat"><div class="k">진행률</div><div class="v">${pc}<small>%</small></div><div class="st-bar"><i style="width:${pc}%"></i></div><div class="s">공정 일정이 지난 만큼 · 완료 ${tl.filter((t) => t.done).length} / ${tl.length}</div></div>
+        <div class="st-stat"><div class="k">오늘 ${W.item}</div><div class="v">${nowT.length}<small> 개</small></div><div class="s">${nowT.length ? nowT.map((t) => esc(t.name)).join(', ') : `오늘은 ${W.item}이 없어요`}</div></div>
+        <div class="st-stat"><div class="k">이번 주 ${W.item}</div><div class="v">${weekCount}<small> / ${tl.length}</small></div><div class="s">${S.md(weekDays[0])} ~ ${S.md(weekDays[6])}</div></div>
+        <div class="st-stat"><div class="k">진행률</div><div class="v">${pc}<small>%</small></div><div class="st-bar"><i style="width:${pc}%"></i></div><div class="s">${W.item} 일정이 지난 만큼 · 완료 ${tl.filter((t) => t.done).length} / ${tl.length}</div></div>
       </div>
       ${calCard(s, withPreview(tl), canEdit(s))}
       ${gtCard(s, tl, canEdit(s))}`;
@@ -108,28 +116,29 @@
     let a = s.st || ds[0] || S.today(), b = s.en || ds[ds.length - 1] || S.addDays(a, 34);
     if (ds.length) { if (ds[0] < a) a = ds[0]; if (ds[ds.length - 1] > b) b = ds[ds.length - 1]; }
     if (b < a) b = a;
+    if (DESIGN) { const t = S.today(); a = S.addDays(a < t ? a : t, -7); b = S.addDays(b > t ? b : t, 45); }
     if (S.diffDays(a, b) > 240) b = S.addDays(a, 240);
     const out = []; for (let d = a; d <= b; d = S.addDays(d, 1)) out.push(d);
     return out;
   }
   // 공종별로 묶기 (공정 순서대로, 공종이 처음 나온 자리에)
-  function groupsOf(tl) {
+  function groupsOf(tl, key = catOf) {
     const m = new Map();
-    tl.forEach((t) => { const c = catOf(t); if (!m.has(c)) m.set(c, []); m.get(c).push(t); });
+    tl.forEach((t) => { const c = key(t); if (!m.has(c)) m.set(c, []); m.get(c).push(t); });
     return [...m];
   }
 
   function gtCard(s, tlRaw, edit) {
     const tl = tlRaw, drag = edit && canDrag();
-    const help = !edit ? '보기만 (수정: 공무팀·시공팀·소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
-    return `<div class="card gt-card"><div class="card-h"><h2>공정표</h2><span class="st-ro">${help}</span>
-        <span class="gt-btns">${edit ? `<button type="button" class="btn" data-xlsx title="회사에서 작업한 공정표 엑셀 파일(.xlsx)로 이 현장 공정표를 채워요">엑셀 올리기</button><input type="file" data-xlsxfile accept=".xlsx" hidden>${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
+    const help = !edit ? DESIGN ? '보기만 (수정: 설계팀·설계 담당·관리자)' : '보기만 (수정: 공무팀·시공팀·소장님·관리자)' : drag ? '빈 칸을 마우스로 끌어 칠하면 일정이 돼요(다른 날도 또 칠할 수 있어요) · 회색 칸을 끌면 옮기기 · 끝을 끌면 늘리기 · 줄에 마우스를 올리면 ＋ － (줄 추가·삭제) · 이름은 눌러서 바로 수정 · ⋮⋮ 를 끌면 줄 순서 · Ctrl+Z = 되돌리기' : '칸을 눌러 그날 켜고 끄기 · 이름 옆 ✕ = 일정 지우기';
+    return `<div class="card gt-card"><div class="card-h"><h2>${W.sheet}</h2><span class="st-ro">${help}</span>
+        <span class="gt-btns">${edit ? `${DESIGN ? '' : `<button type="button" class="btn" data-xlsx title="회사에서 작업한 공정표 엑셀 파일(.xlsx)로 이 현장 공정표를 채워요">엑셀 올리기</button><input type="file" data-xlsxfile accept=".xlsx" hidden>`}${tl.length ? '<button type="button" class="btn danger" data-clearall title="이 현장의 공정을 모두 지워요 (Ctrl+Z 로 되돌려요)">전체 삭제</button>' : ''}` : ''}<button type="button" class="btn" data-print>인쇄</button>${shareOk() ? '<button type="button" class="btn" data-share title="PDF 파일로 만들어 굿노트 등 다른 앱으로 보내요">PDF 공유</button>' : ''}</span></div>
       <div class="gt-pc">PC에서 확인해 주세요${shareOk() ? '<br><button type="button" class="btn" data-share title="PDF 공유" aria-label="PDF 공유" style="margin-top:12px;padding:7px 11px;line-height:0"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/></svg></button>' : ''}</div>
       ${gpSheet(s, tl)}
       <div class="gt-scroll">${gtTable(s, withPreview(tl), edit)}</div>
       ${edit && drag ? catList(tl) : ''}
-      ${edit && !tl.length ? '<button type="button" class="btn" data-addfirst style="margin-top:10px">+ 첫 공정 줄 추가</button>' : ''}
-      ${!tl.length ? `<div class="st-none" style="margin-top:10px">아직 공정이 없어요. ${edit ? '"엑셀 올리기"를 누르고 회사 공정표 엑셀 파일(.xlsx)을 고르면 공종·공정·일정이 그대로 들어가요.' : ''}</div>` : ''}
+      ${edit && !tl.length ? `<button type="button" class="btn" data-addfirst style="margin-top:10px">${DESIGN ? '＋ 설계 항목 18줄 넣기' : '+ 첫 공정 줄 추가'}</button>` : ''}
+      ${!tl.length ? `<div class="st-none" style="margin-top:10px">아직 ${W.item}이 없어요. ${edit && !DESIGN ? '"엑셀 올리기"를 누르고 회사 공정표 엑셀 파일(.xlsx)을 고르면 공종·공정·일정이 그대로 들어가요.' : ''}</div>` : ''}
     </div>`;
   }
   // ---------- 인쇄 전용 공정표 (회사 엑셀 공정표 PDF 와 같은 모양) ----------
@@ -170,7 +179,7 @@
       return `<tr class="${k === 0 ? 'g1' : ''}">${k === 0 ? `<td class="cat${catSm}" rowspan="${ts.length}">${esc(cat)}</td>` : ''}<td class="nm${nmSm}">${esc(t.name)}</td><td class="lb"></td>${cells}<td class="bg"></td></tr>`;
     }).join('')).join('');
     const foot = `<tr class="ft"><td colspan="3" class="hb">비 &nbsp;고</td><td colspan="${days.length}" class="note">※ 자재수급 및 현장 조건에 따라 일정의 변화가 있을 수 있습니다.</td><td class="bg"></td></tr>`;
-    return `<div class="gp" aria-hidden="true"><div class="gp-in" style="--r:${nRows}"><h1 class="gp-t">INTERIOR PROGRESS SCHEDULE</h1><div class="gp-n">공 사 명 : &nbsp;${esc(s.name)}</div>
+    return `<div class="gp" aria-hidden="true"><div class="gp-in" style="--r:${nRows}"><h1 class="gp-t">${DESIGN ? 'DESIGN SCHEDULE' : 'INTERIOR PROGRESS SCHEDULE'}</h1><div class="gp-n">공 사 명 : &nbsp;${esc(s.name)}</div>
       <div class="gp-tw"><table class="gpt"><colgroup><col class="c-cat"><col class="c-nm"><col class="c-lb">${days.map(() => '<col>').join('')}<col class="c-bg"></colgroup><thead>${head}</thead><tbody>${rows || `<tr class="g1"><td class="cat"></td><td class="nm"></td><td class="lb"></td>${days.map((d) => `<td class="d ${moStart.has(d) ? 'ms' : ''}"></td>`).join('')}<td class="bg"></td></tr>`}</tbody><tfoot>${foot}</tfoot></table><div class="gp-f"><span>SPACEBASE SCHEDULE</span><span>스페이스베이스</span></div></div></div></div>`;
   }
   // 공종 이름 후보 (공종 칸 입력 자동완성)
@@ -182,7 +191,7 @@
     const colCls = (d) => [d === day ? 'td' : '', d === jg ? 'jg' : '', S.parse(d).getDay() === 0 ? 'wk' : ''].join(' ');
     // 머리: 월 / 일 / 요일 / 기간
     const months = []; days.forEach((d) => { const m = +d.slice(5, 7); if (!months.length || months[months.length - 1].m !== m) months.push({ m, n: 0 }); months[months.length - 1].n++; });
-    const head = `<thead><tr><th rowspan="4" class="cat">공종</th><th rowspan="4" class="nm">공종 상세</th>${months.map((m) => `<th colspan="${m.n}" class="mo">${m.m}월</th>`).join('')}</tr>
+    const head = `<thead><tr><th rowspan="4" class="cat">${W.cat}</th><th rowspan="4" class="nm">${DESIGN ? '항목' : '공종 상세'}</th>${months.map((m) => `<th colspan="${m.n}" class="mo">${m.m}월</th>`).join('')}</tr>
       <tr>${days.map((d) => `<th class="dn ${dayCls(d)} ${colCls(d)}">${+d.slice(8)}</th>`).join('')}</tr>
       <tr>${days.map((d) => `<th class="dw ${dayCls(d)} ${colCls(d)}">${WD[S.parse(d).getDay()]}</th>`).join('')}</tr>
       <tr>${days.map((d) => { const n = n0 ? S.diffDays(n0, d) + 1 : 0; return `<th class="dp ${colCls(d)}">${d === jg ? '준공' : n > 0 ? n : ''}</th>`; }).join('')}</tr></thead>`;
@@ -248,12 +257,13 @@
   }
 
   // ---------- 3주 캘린더 (지난주 · 이번 주 · 다음 주): 공종별 막대 ----------
-  const catColor = (tl, cat) => PAL[(Math.max(0, groupsOf(tl).findIndex(([c]) => c === cat)) * 5) % PAL.length];
+  const barOf = (t) => (DESIGN ? catOf(t) + ' · ' + t.name : catOf(t));
+  const catColor = (tl, cat) => PAL[(Math.max(0, groupsOf(tl, barOf).findIndex(([c]) => c === cat)) * 5) % PAL.length];
   function calCard(s, tl, edit) {
     const day = S.today(), thisWeek = sundayOf(day), drag = edit && canDrag();
     const weeks = [0, 1, 2].map((k) => [...Array(7)].map((_, i) => S.addDays(weekBase, k * 7 + i)));
     // 공종마다: 일이 있는 날(그 공종 공정이 하나라도 있는 날)과 이어진 날 수
-    const cats = groupsOf(tl).map(([cat, ts]) => {
+    const cats = groupsOf(tl, barOf).map(([cat, ts]) => {
       const set = new Set(ts.flatMap((t) => S.daysOf(t))), run = new Map(), ds = [...set].sort();
       for (let i = 0; i < ds.length;) { let j = i; while (j + 1 < ds.length && S.addDays(ds[j], 1) === ds[j + 1]) j++; for (let k = i; k <= j; k++) run.set(ds[k], j - i + 1); i = j + 1; }
       return { cat, set, run, col: catColor(tl, cat) };
@@ -279,16 +289,16 @@
       return `<div class="st-wk ${isNow ? 'now' : ''}" style="min-height:${Math.max(84, 38 + lanes.length * 24)}px">${cells}${bars}</div>`;
     }).join('');
     const a = weeks[0][0], b = weeks[2][6];
-    const help = drag ? '막대를 끌면 그 공종의 공정이 모두 같이 옮겨져요 · 이번 주는 색, 지난주·다음 주는 점선' : '이번 주는 색, 지난주·다음 주는 점선';
+    const help = drag ? `막대를 끌면 ${DESIGN ? '그 항목의 일정이' : '그 공종의 공정이 모두 같이'} 옮겨져요 · 이번 주는 색, 지난주·다음 주는 점선` : '이번 주는 색, 지난주·다음 주는 점선';
     return `<div class="card st-calcard"><div class="card-h"><div class="st-nav" style="margin-left:0"><button type="button" data-wk="-7" aria-label="한 주 앞">‹</button></div>
-      <h2>${S.md(a)} ~ ${S.md(b)} 공정 캘린더</h2><div class="st-nav" style="margin-left:0"><button type="button" data-wk="7" aria-label="한 주 뒤">›</button><button type="button" data-wk="0">이번 주</button></div>
+      <h2>${S.md(a)} ~ ${S.md(b)} ${W.cal}</h2><div class="st-nav" style="margin-left:0"><button type="button" data-wk="7" aria-label="한 주 뒤">›</button><button type="button" data-wk="0">이번 주</button></div>
       <span class="st-ro" style="margin-left:auto">${help}</span></div>
       <div class="st-scroll"><div class="st-month"><div class="st-wh">${WD.map((d, i) => `<span class="${i === 0 ? 'red' : i === 6 ? 'blue' : ''}">${d}</span>`).join('')}</div>${rows}</div></div></div>`;
   }
-  const ts_live = (tl, cat) => !!preview && tl.some((t) => catOf(t) === cat && isLive(t.id));
+  const ts_live = (tl, cat) => !!preview && tl.some((t) => barOf(t) === cat && isLive(t.id));
 
   // ---------- 저장 ----------
-  const tRef = (id) => db.ref('site/' + cur.id + '/tasks/' + id);
+  const tRef = (id) => db.ref('site/' + cur.id + '/' + NODE + '/' + id);
   // 되돌리기(Ctrl+Z) · 다시 하기(Ctrl+Shift+Z / Ctrl+Y): 공정 쓰기는 모두 write() 를 거쳐 "바꾸기 전 값"을 기억함 (이 화면을 열어 둔 동안만, 현장을 바꾸면 비움)
   let undoStack = [], redoStack = [];
   const clone = (v) => (v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)));
@@ -299,7 +309,7 @@
     const pid = cur.id, T = tasksOf(pid);
     if (fresh && fresh.entry.pid === pid && undoStack[undoStack.length - 1] === fresh.entry && Object.keys(up).every((k) => k.split('/')[0] === fresh.key && k.includes('/'))) {
       const obj = fresh.entry.after[fresh.key];
-      if (obj && typeof obj === 'object') { Object.entries(clone(up)).forEach(([k, v]) => setAt(obj, k.slice(fresh.key.length + 1), v)); redoStack = []; return db.ref('site/' + pid + '/tasks').update(up).catch(fail); }
+      if (obj && typeof obj === 'object') { Object.entries(clone(up)).forEach(([k, v]) => setAt(obj, k.slice(fresh.key.length + 1), v)); redoStack = []; return db.ref('site/' + pid + '/' + NODE).update(up).catch(fail); }
     }
     fresh = null;
     const before = {};
@@ -307,7 +317,7 @@
     const entry = { pid, label, before, after: clone(up) || {} };
     undoStack.push(entry); if (undoStack.length > 60) undoStack.shift(); redoStack = [];
     if (opts.fresh) fresh = { key: opts.fresh, entry };
-    return db.ref('site/' + pid + '/tasks').update(up).catch(fail);
+    return db.ref('site/' + pid + '/' + NODE).update(up).catch(fail);
   }
   const writeTask = (id, obj, label) => write(Object.fromEntries(Object.entries(obj).map(([k, v]) => [id + '/' + k, v === undefined ? null : v])), label);
   // 되돌릴 때는 쓴 사람 표시(by/at)를 지금 사람으로 새로 찍음 (규칙: by 는 내 이름이어야 함)
@@ -326,7 +336,7 @@
     const from = redo ? redoStack : undoStack, e = from.pop();
     if (!e || !cur || cur.id !== e.pid) { if (e) from.length = 0; return flash(redo ? '다시 할 게 없어요.' : '되돌릴 게 없어요.'); }
     (redo ? undoStack : redoStack).push(e);
-    return db.ref('site/' + e.pid + '/tasks').update(restoreMap(redo ? e.after : e.before)).then(() => flash((redo ? '다시 했어요: ' : '되돌렸어요: ') + e.label)).catch(fail);
+    return db.ref('site/' + e.pid + '/' + NODE).update(restoreMap(redo ? e.after : e.before)).then(() => flash((redo ? '다시 했어요: ' : '되돌렸어요: ') + e.label)).catch(fail);
   }
   // 글자를 쓰는 중(바꾼 글자가 있는 입력칸)에는 글자 되돌리기, 아니면 공정표 되돌리기
   document.addEventListener('keydown', (e) => {
@@ -426,7 +436,7 @@
     if (typed === null) return;
     if (S.norm(typed) !== S.norm(s.name)) return alert('현장 이름이 달라서 지우지 않았어요.');
     const up = { ['site/' + s.id + '/info']: null };
-    Object.keys(tasksOf(s.id)).forEach((t) => { up['site/' + s.id + '/tasks/' + t] = null; });
+    ['tasks', 'design'].forEach((n) => Object.keys((siteData[s.id] || {})[n] || {}).forEach((t) => { up['site/' + s.id + '/' + n + '/' + t] = null; }));
     return db.ref().update(up).then(() => {
       removeCal(s.id); // 캘린더 일정(있으면)도 정리
       undoStack = []; redoStack = []; fresh = null;
@@ -440,6 +450,8 @@
     if (!confirm(`"${s.name}" 공정 ${src.length}개를 주간 스케줄 현장 "${tg.name}"(으)로 옮길까요?${dst.length ? `\n"${tg.name}"에 이미 공정 ${dst.length}개가 있어요. 지우지 않고 그 아래에 붙여요.` : ''}\n옮긴 뒤 이 직접 등록 현장은 목록에서 없어져요.`)) return;
     const base0 = dst.reduce((m, t) => Math.max(m, t.order || 0), 0), up = {};
     src.forEach((t) => { const { id, ...v } = t; up['site/' + tg.id + '/tasks/' + id] = { ...v, order: base0 + (t.order || 0), by: me.name, at: Date.now() }; up['site/' + s.id + '/tasks/' + id] = null; });
+    const d0 = Object.values((siteData[tg.id] || {}).design || {}).reduce((m, t) => Math.max(m, t.order || 0), 0);
+    Object.entries((siteData[s.id] || {}).design || {}).forEach(([id, v]) => { up['site/' + tg.id + '/design/' + id] = { ...v, order: d0 + (v.order || 0), by: me.name, at: Date.now() }; up['site/' + s.id + '/design/' + id] = null; });
     up['site/' + s.id + '/info'] = null;
     return db.ref().update(up).then(() => {
       removeCal(s.id);
@@ -456,6 +468,12 @@
       calOpen = false; drawMain();
       flash(r === 'new' ? `캘린더에 오늘(${S.md(day)}) "${s.name}" 일정을 등록했어요.` : r === 'updated' ? `오늘(${S.md(day)}) "${s.name}" 일정의 공정 내용을 고쳤어요.` : `오늘(${S.md(day)}) "${s.name}" 일정은 이미 같은 내용으로 캘린더에 있어요.`);
     } catch (e) { fail(e); }
+  }
+  function addPreset() {
+    if (S.taskList(tasksOf(cur.id)).length) return;
+    const up = {}; let order = 0;
+    PRESET.forEach(([cat, names]) => names.forEach((name) => { up[db.ref().push().key] = { cat, name, order: ++order, ...stamp() }; }));
+    return write(up, '설계 항목 넣기');
   }
   // 줄 넣기(＋): 고른 줄 아래에 같은 공종의 새 줄 ("새 공정") — 만들자마자 이름 칸에 커서
   function insertRow(id, dir) {
@@ -563,7 +581,7 @@
     if (e.target.closest('[data-perclose]')) { perOpen = false; return drawMain(); }
     if (e.target.closest('[data-clearall]')) return clearAll();
     if (e.target.closest('[data-xlsx]')) { const f = $('[data-xlsxfile]'); if (f) { f.value = ''; f.click(); } return; }
-    if (e.target.closest('[data-addfirst]')) return insertRow(null, 1);
+    if (e.target.closest('[data-addfirst]')) return DESIGN ? addPreset() : insertRow(null, 1);
     const tr = e.target.closest('tr[data-t]');
     const clr = e.target.closest('[data-clear]');
     if (clr) { const host = clr.closest('[data-t]'); if (host) clearSchedule(host.dataset.t); return; }
@@ -614,7 +632,7 @@
     const seg = e.target.closest && e.target.closest('.st-seg.drag');
     if (seg && e.button === 0 && cur) { // 캘린더 막대: 그 공종의 공정을 모두 같이 옮기기
       const day = dayAt(e.clientX, e.clientY); if (!day) return;
-      const ts = S.taskList(tasksOf(cur.id)).filter((t) => catOf(t) === seg.dataset.cat && S.daysOf(t).length);
+      const ts = S.taskList(tasksOf(cur.id)).filter((t) => barOf(t) === seg.dataset.cat && S.daysOf(t).length);
       if (!ts.length) return;
       e.preventDefault();
       drag = { src: 'cal', mode: 'move', cat: seg.dataset.cat, ts, from: day, to: day };
@@ -715,7 +733,7 @@
   document.addEventListener('pointerup', () => setTimeout(() => { if (pending && !drag && !rowDrag) redraw(true); }, 50));
   if (!window.SBAuth || !SBAuth.enabled()) {
     $('#side').style.display = 'none';
-    $('#main').innerHTML = `<div class="st-empty"><b>Site 는 지금 시험 중이에요.</b><br>관리자에게 초대받은 분은 아래 버튼을 눌러<br>구글 계정으로 로그인해 주세요.<br><br><a class="btn primary" href="site.html?login=google">구글 로그인으로 들어가기</a></div>`;
+    $('#main').innerHTML = `<div class="st-empty"><b>${DESIGN ? 'Design' : 'Site'} 는 지금 시험 중이에요.</b><br>관리자에게 초대받은 분은 아래 버튼을 눌러<br>구글 계정으로 로그인해 주세요.<br><br><a class="btn primary" href="${DESIGN ? 'design' : 'site'}.html?login=google">구글 로그인으로 들어가기</a></div>`;
     return;
   }
   SBAuth.start().then((a) => {
