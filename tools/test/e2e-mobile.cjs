@@ -48,7 +48,7 @@ const put = (p, v) => fetch(DB + p + '.json' + NS, { method: 'PUT', headers: { A
     const list = pts.map(mk);
     img.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : list, changedTouches: list, bubbles: true, cancelable: true }));
   }, { type, pts });
-  const tf = () => p.evaluate(() => document.querySelector('#lbImg').style.transform || '');
+  const tf = () => p.evaluate(() => document.querySelector('#lbWrap').style.transform || '');
   await touch('touchstart', [[150, 400, 1], [250, 400, 2]]);
   await touch('touchmove', [[100, 400, 1], [300, 400, 2]]);
   const t1 = await tf(); await touch('touchend', [[100, 400, 1], [300, 400, 2]]);

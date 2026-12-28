@@ -248,6 +248,25 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   const anonPost = Object.values((await get('board/posts')) || {}).find((p) => p.title === '익명 캡처');
   log(S.up.length === nUp + 1 && S.up[nUp].anon === '1' && !S.up[nUp].site && anonPost && anonPost.cat === 'anon' && anonPost.photos.length === 1 && !('uid' in anonPost) && !('name' in anonPost), '익명 글: 사진은 익명으로 올리고 글에 쓴 사람 정보 없음');
 
+  // ---- 사진 핀 (현장 사진 글) ----
+  await put('board/posts/pinpost', { cat: 'photo', text: '핀 시험 사진', uid: 'x', name: '누군가', at: Date.now(), commentCount: 0, siteName: '시험 현장', photos: [{ id: 'FAKEPHOTO000001' }, { id: 'FAKEPHOTO000002' }] });
+  await a.reload().catch(() => {}); await a.click('#cats button:has-text("전체")');
+  const card = a.locator('.bd-post', { hasText: '핀 시험 사진' });
+  await card.locator('.bd-phi').nth(1).click(); await a.waitForSelector('#dlgPhoto[open]'); await a.waitForSelector('#lbImg[src]');
+  await a.evaluate(() => { const i = document.querySelector('#lbImg'); i.style.width = '600px'; i.style.height = '400px'; }); // 시험 사진은 1x1 이라 키움
+  await a.click('#lbPinBtn'); await a.locator('#lbImg').click({ position: { x: 150, y: 300 } });
+  await a.fill('#lbText', '이 부분 확인 부탁드립니다'); await a.click('#lbPinForm [type=submit]'); await a.waitForSelector('.bd-pin.on');
+  const pins = Object.values((await get('board/comments/pinpost')) || {});
+  log(pins.length === 1 && pins[0].pin.ph === 'FAKEPHOTO000002' && Math.abs(pins[0].pin.x - 0.25) < 0.02 && Math.abs(pins[0].pin.y - 0.75) < 0.02 && pins[0].name === '김테스트', '핀 찍기: 고른 자리와 글이 댓글로 저장');
+  await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const x = c.getContext('2d'); x.fillStyle = '#d8d2c4'; x.fillRect(0, 0, 600, 400); x.fillStyle = '#b08d62'; x.fillRect(0, 290, 600, 110); x.fillStyle = '#fff'; x.fillRect(60, 70, 190, 160); x.fillStyle = '#8fb3c9'; x.fillRect(360, 90, 170, 130); document.querySelector('#lbImg').src = c.toDataURL(); });
+  await a.screenshot({ path: SH + '/p6-pin.png' });
+  await a.click('#dlgPhoto [data-lbx]');
+  await card.locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open] [data-cpin]');
+  log(/사진 2 · 핀 1/.test(await a.locator('[data-cpin]').innerText()), '댓글 목록에 "📍 사진 2 · 핀 1"');
+  await a.click('[data-cpin]'); await a.waitForSelector('#dlgPhoto[open] .bd-pin.on');
+  log((await a.locator('#lbCnt').innerText()) === '2 / 2' && (await a.locator('#lbNote').innerText()).includes('이 부분 확인'), '누르면 그 사진의 그 핀이 열림');
+  await a.click('#dlgPhoto [data-lbx]'); await a.click('#dlgPost [data-close]');
+
   // ---- 8) 휴대폰 ----
   const m = await user('m@test.com', '박연습', false, { ...devices['iPhone 13'] });
   await m.waitForSelector('.bd-post .bd-ph'); await sleep(800);

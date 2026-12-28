@@ -121,6 +121,10 @@ await no('익명 글 dh 모양이 틀림', B.ref('board/posts/an5').set({ cat: '
 await no('익명 글 시각이 5분 단위가 아님', B.ref('board/posts/an6').set({ cat: 'anon', title: '제목', text: 'x', at: T5 + 1234, dh: DH }));
 await no('익명 글 시각이 너무 옛날', B.ref('board/posts/an7').set({ cat: 'anon', title: '제목', text: 'x', at: T5 - 3 * 3600e3 + (3600e3 % 300000), dh: DH }));
 await ok('익명 글에 사진', B.ref('board/posts/an8').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: DH, photos: [{ id: 'abcdefghij1' }] }));
+await B.ref('board/posts/pinP').set({ cat: 'photo', text: '사진', uid: 'b', name: '비', at: 1, photos: [{ id: 'abcdefghij1' }] });
+await ok('현장 사진에 핀 댓글', B.ref('board/comments/pinP/c1').set({ uid: 'b', name: '비', text: '확인', at: 2, pin: { ph: 'abcdefghij1', x: 0.5, y: 0 } }));
+await no('핀 자리가 사진 밖', B.ref('board/comments/pinP/c2').set({ uid: 'b', name: '비', text: '확인', at: 2, pin: { ph: 'abcdefghij1', x: 1.5, y: 0 } }));
+await no('익명 글에는 핀 없음', B.ref('board/comments/an1/cp').set({ text: 'x', at: T5, dh: DH, pin: { ph: 'abcdefghij1', x: 0.5, y: 0.5 } }));
 await no('익명 글에 엑셀', B.ref('board/posts/an8b').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: DH, docs: [{ id: 'abcdefghij1', n: 'a.xlsx' }] }));
 await no('비회원 익명 글', X.ref('board/posts/an9').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: DH }));
 await no('일반 회원은 익명 글을 못 고침 (쓴 사람 본인도 서버가 모르므로)', B.ref('board/posts/an1/text').set('바꿈'));

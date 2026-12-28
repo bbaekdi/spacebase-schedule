@@ -170,7 +170,7 @@
   // 크게 보기: 밀어서(또는 ‹ ›, 방향키) 넘기기
   const dLB = $('#dlgPhoto'); let lb = { ids: [], i: 0 };
   function openLB(p, i) {
-    lb = { ids: phList(p).map((x) => x.id), i: Math.max(0, i) };
+    lb = { ids: phList(p).map((x) => x.id), of: phList(p).map((x) => (x.pid ? { pid: x.pid, cat: x.cat } : { pid: p.id, cat: p.cat })), i: Math.max(0, i) };
     if (!lb.ids.length) return;
     dLB.classList.toggle('one', lb.ids.length === 1);
     if (!dLB.open) dLB.showModal();
@@ -180,6 +180,7 @@
     const id = lb.ids[lb.i], img = $('#lbImg'), msg = $('#lbMsg');
     $('#lbCnt').textContent = `${lb.i + 1} / ${lb.ids.length}`;
     zReset(); img.removeAttribute('src'); msg.textContent = '불러오는 중…';
+    pinPhoto();
     photoUrl(id).then((u) => { if (lb.ids[lb.i] === id) { img.src = u; msg.textContent = ''; } }).catch(() => { if (lb.ids[lb.i] === id) msg.textContent = '사진을 불러오지 못했어요'; });
     [lb.i - 1, lb.i + 1].forEach((j) => { if (lb.ids[j]) photoUrl(lb.ids[j]).catch(() => {}); });
   }
@@ -188,12 +189,12 @@
     if (e.target.closest('[data-lbx]') || e.target === dLB || e.target.classList.contains('bd-lbimg')) return dLB.close();
     const b = e.target.closest('[data-lb]'); if (b) lbGo(+b.dataset.lb);
   });
-  dLB.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') lbGo(-1); if (e.key === 'ArrowRight') lbGo(1); });
+  dLB.addEventListener('keydown', (e) => { if (e.target.matches('input')) return; if (e.key === 'ArrowLeft') lbGo(-1); if (e.key === 'ArrowRight') lbGo(1); });
   // 사진 크게 보기: 두 손가락으로 확대·축소, 확대한 뒤에는 한 손가락으로 움직이기, 두 번 누르면 확대/원래대로. 확대 안 했을 때 옆으로 밀면 앞뒤 사진.
   // (사이트 다른 화면은 확대·축소가 막혀 있고, 사진만 됨)
   const Z = { s: 1, x: 0, y: 0 };
   const lbImgEl = () => $('#lbImg');
-  const zApply = () => { lbImgEl().style.transform = Z.s === 1 && !Z.x && !Z.y ? '' : `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`; };
+  const zApply = () => { const w = $('#lbWrap'); w.style.transform = Z.s === 1 && !Z.x && !Z.y ? '' : `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`; w.style.setProperty('--z', Z.s); };
   const zReset = () => { Z.s = 1; Z.x = 0; Z.y = 0; zApply(); };
   {
     let x0 = null, pinch = null, pan = null, lastTap = 0, gesture = false;
@@ -204,7 +205,7 @@
         const t = e.touches[0];
         if (Z.s > 1) pan = { x: t.clientX, y: t.clientY, ox: Z.x, oy: Z.y };
         x0 = Z.s === 1 ? t.clientX : null;
-        if (e.target === lbImgEl()) { const n = Date.now(); if (n - lastTap < 300) { Z.s === 1 ? (Z.s = 2.5, Z.x = 0, Z.y = 0) : zReset(); zApply(); lastTap = 0; x0 = null; } else lastTap = n; }
+        if (e.target === lbImgEl() && !pinning) { const n = Date.now(); if (n - lastTap < 300) { Z.s === 1 ? (Z.s = 2.5, Z.x = 0, Z.y = 0) : zReset(); zApply(); lastTap = 0; x0 = null; } else lastTap = n; }
       }
     }, { passive: true });
     dLB.addEventListener('touchmove', (e) => {
@@ -219,6 +220,60 @@
       const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) lbGo(dx < 0 ? 1 : -1);
     });
   }
+  // ---------- 사진 핀 (현장 사진만): 핀 = 자리 {ph, x, y} 가 붙은 댓글. 삭제·권한은 댓글 규칙 그대로 ----------
+  let pinning = false, pinAt = null, pinOn = null, pinRef = null, pinFn = null, pinList = [];
+  const pinsOf = (list, ph) => list.filter((c) => c.pin && c.pin.ph === ph);
+  const pinPost = () => (lb.of[lb.i] && lb.of[lb.i].cat === 'photo' ? lb.of[lb.i].pid : null);
+  // 댓글 목록의 "📍 사진 2 · 1" 단추 (사진을 글에서 뺐으면 안 보임)
+  function pinTag(p, c) {
+    const i = c.pin ? phList(p).findIndex((x) => x.id === c.pin.ph) : -1;
+    return i < 0 ? '' : `<button type="button" class="bd-cpin" data-cpin="${esc(c.id)}">📍 ${phList(p).length > 1 ? `사진 ${i + 1} · ` : ''}핀 ${pinsOf(cmts, c.pin.ph).findIndex((x) => x.id === c.id) + 1}</button>`;
+  }
+  function pinReset() { pinning = false; pinAt = null; $('#lbText').value = ''; }
+  function pinListen(pid) {
+    if (pinRef && pinRef.key === pid) return;
+    if (pinRef) pinRef.off('value', pinFn);
+    pinRef = null; pinList = [];
+    if (!pid) return;
+    pinRef = db.ref('board/comments/' + pid);
+    pinFn = pinRef.on('value', (s) => { const out = []; s.forEach((c) => { out.push({ id: c.key, ...c.val() }); }); pinList = out.sort((a, b) => a.at - b.at); drawPins(); });
+  }
+  function pinPhoto(show) { pinReset(); pinOn = show || null; pinListen(pinPost()); drawPins(); }
+  function drawPins() {
+    const L = pinsOf(pinList, lb.ids[lb.i]), at = (x, y) => `left:${x * 100}%;top:${y * 100}%`;
+    $('#lbPins').innerHTML = L.map((c, n) => `<button type="button" class="bd-pin ${c.id === pinOn ? 'on' : ''}" style="${at(c.pin.x, c.pin.y)}" data-pin="${esc(c.id)}" aria-label="핀 ${n + 1}">${n + 1}</button>`).join('') + (pinAt ? `<span class="bd-pin new" style="${at(pinAt.x, pinAt.y)}">+</span>` : '');
+    $('#lbPinBtn').classList.toggle('hidden', !pinPost());
+    $('#lbPinBtn').textContent = pinning ? '✕ 핀 그만' : '📍 핀 찍기';
+    const c = L.find((x) => x.id === pinOn), n = L.indexOf(c) + 1;
+    $('#lbNote').innerHTML = c ? `<b>📍${n} ${esc(c.name || '')}</b> <small>${ago(c.at)}</small><div>${esc(c.text)}</div>` : pinning && !pinAt ? '확인할 곳을 눌러 주세요' : '';
+    $('#lbPinForm').classList.toggle('hidden', !pinAt);
+  }
+  $('#lbPinBtn').onclick = () => { const on = !pinning; pinReset(); pinning = on; pinOn = null; drawPins(); };
+  $('#lbImg').addEventListener('click', (e) => {
+    if (!pinning) { if (pinOn) { pinOn = null; drawPins(); } return; }
+    const r = e.target.getBoundingClientRect(), f = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+    pinAt = { x: f((e.clientX - r.left) / r.width), y: f((e.clientY - r.top) / r.height) };
+    drawPins(); $('#lbText').focus();
+  });
+  $('#lbPins').onclick = (e) => { const b = e.target.closest('[data-pin]'); if (b) { pinReset(); pinOn = b.dataset.pin; drawPins(); } };
+  $('#lbPinForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $('#lbText').value.trim(), pid = pinPost(); if (!text || !pinAt || !pid) return;
+    const pin = { ph: lb.ids[lb.i], ...pinAt }, btn = e.submitter; if (btn) btn.disabled = true;
+    try { const id = await addComment(pid, text, pin); pinReset(); pinOn = id; drawPins(); }
+    catch (er) { alert('핀을 저장하지 못했어요: ' + er.message); }
+    finally { if (btn) btn.disabled = false; }
+  };
+  dLB.addEventListener('close', () => { pinReset(); pinListen(null); });
+  // 이름 있는 댓글 (핀도 같은 길)
+  async function addComment(id, text, pin) {
+    const now = Date.now(), ref = db.ref('board/comments/' + id).push();
+    await ref.set({ uid: me.uid, name: me.name, text, at: now, ...(pin ? { pin } : {}) });
+    db.ref('board/posts/' + id + '/commentCount').transaction((n) => (n || 0) + 1);
+    db.ref('board/posts/' + id + '/lastAt').set(now);
+    return ref.key;
+  }
+
   // 글을 완전히 지울 때 드라이브의 사진도 휴지통으로 (실패해도 글 지우기는 계속)
   async function dropPhotos(id) {
     if (!API) return;
@@ -308,7 +363,7 @@
   function drawAlbum(shown) {
     const ph = [], dc = [];
     shown.forEach((p) => { phList(p).forEach((x) => ph.push({ x, p })); docList(p).forEach((x) => dc.push({ x, p })); });
-    albPh = ph.map((o) => o.x);
+    albPh = ph.map((o) => ({ ...o.x, pid: o.p.id, cat: o.p.cat }));
     const tabs = [['t', `글 ${shown.length}`], ['p', `사진 ${ph.length}`], ['d', `문서 ${dc.length}`]];
     let last = '', body = '';
     const day = (t) => { const d = dayLabel(t), h = d !== last ? `<div class="bd-day">${d}</div>` : ''; last = d; return h; };
@@ -1042,7 +1097,7 @@
       ${rxBox(p)}
       ${asBox(p)}
       ${actionsHtml(p)}
-      <ul class="bd-cmts">${cmts.length ? cmts.map((c) => `<li data-cid="${esc(c.id)}"><div class="who"><b>${esc(c.name || '익명')}</b><span>${ago(c.at)}</span>${me && (c.uid === me.uid || me.admin || (p.cat === 'anon' && anonGet('c:' + p.id + '/' + c.id))) ? '<button type="button" data-a="cdel">삭제</button>' : ''}</div><div class="t">${linkPhones(c.text)}</div></li>`).join('') : '<li class="none">첫 댓글을 달아 보세요.</li>'}</ul>`;
+      <ul class="bd-cmts">${cmts.length ? cmts.map((c) => `<li data-cid="${esc(c.id)}"><div class="who"><b>${esc(c.name || '익명')}</b><span>${ago(c.at)}</span>${me && (c.uid === me.uid || me.admin || (p.cat === 'anon' && anonGet('c:' + p.id + '/' + c.id))) ? '<button type="button" data-a="cdel">삭제</button>' : ''}</div>${pinTag(p, c)}<div class="t">${linkPhones(c.text)}</div></li>`).join('') : '<li class="none">첫 댓글을 달아 보세요.</li>'}</ul>`;
     hydrate($('#pBody'));
     $('#pBody').querySelectorAll('input[name=asOwner]').forEach((x) => (x.onchange = () => {
       const o = [...$('#pBody').querySelectorAll('input[name=asOwner]:checked')].map((y) => y.value).join(', ');
@@ -1079,6 +1134,8 @@
   $('#pBody').onclick = async (e) => {
     const rxe = e.target.closest('[data-rxe]'); if (rxe) return setReact(openId, rxe.dataset.rxe);
     const dcb = e.target.closest('[data-doc]'); if (dcb) return downloadDoc(dcb);
+    const cp = e.target.closest('[data-cpin]');
+    if (cp) { const pp = findPost(openId), c = cmts.find((x) => x.id === cp.dataset.cpin); if (pp && c && c.pin) { openLB(pp, phList(pp).findIndex((x) => x.id === c.pin.ph)); pinOn = c.id; drawPins(); } return; }
     const phb = e.target.closest('.bd-phi');
     if (phb) { const pp = findPost(openId); if (pp) openLB(pp, +phb.dataset.pi); return; }
     if (e.target.closest('a[href^="#site="]')) { dP.close(); return; }
@@ -1114,16 +1171,14 @@
     const id = openId;
     fC.text.disabled = true;
     try {
-      const now = Date.now(), pp = findPost(id);
+      const pp = findPost(id);
       if (pp && pp.cat === 'anon') { // 익명 댓글: 쓴 사람 정보 없이, 시각은 분 단위로, 지울 열쇠는 이 기기에만
         const key = hexRand(16), cid = rid();
         anonSave('c:' + id + '/' + cid, key);
         await db.ref('board/comments/' + id + '/' + cid).set({ text, at: Math.floor(srvNow() / 60000) * 60000, n: cmts.length + 1, dh: await sha256hex(key) });
         db.ref('board/posts/' + id + '/commentCount').transaction((n) => (n || 0) + 1);
       } else {
-        await db.ref('board/comments/' + id).push({ uid: me.uid, name: me.name, text, at: now });
-        db.ref('board/posts/' + id + '/commentCount').transaction((n) => (n || 0) + 1);
-        db.ref('board/posts/' + id + '/lastAt').set(now);
+        await addComment(id, text);
       }
       fC.text.value = '';
     } catch (err) { alert('댓글을 달지 못했어요: ' + err.message); }
