@@ -12,7 +12,7 @@
   // Design 메뉴(design.html) = 같은 화면을 설계팀 스케줄로 씀. 저장 자리만 site/<id>/design (시공 공정 tasks 와 따로)
   const DESIGN = document.body.dataset.page === 'design', NODE = DESIGN ? 'design' : 'tasks';
   const CAL = DESIGN ? '설계 캘린더' : '공정 캘린더';
-  const PRESET = [['수주 전', ['실측 및 미팅', '도면 및 이미지', '3D', '제안서', '견적']], ['수주 후', ['평면', '3D', '제안서', '평면류', '입면류', '마감재 리스트', '먹미팅', '제작 가구 도면', '제작 가구 미팅', '기성가구·조명·하드웨어 제안서', '사인 작업', '사인 미팅', '준공']]];
+  const PRESET = [['수주 전', ['실측 및 미팅', '도면 및 이미지', '3D', '제안서', '견적']], ['수주 후', ['평면 수정', '3D 수정', '수정안 제출', '제안서', '평면류', '입면류', '마감재 선정', '마감재 리스트', '먹미팅', '제작 가구 도면', '제작 가구 미팅', '기성가구·조명·하드웨어 제안서', '기성가구 미팅', '사인 작업', '사인 미팅', '준공']]];
   const $ = (s) => document.querySelector(s);
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const H = () => window.SB_HOLIDAYS || {};
@@ -261,7 +261,9 @@
   }
 
   // ---------- 3주 캘린더 (지난주 · 이번 주 · 다음 주): 공종별 막대 ----------
-  const barOf = (t) => (DESIGN ? catOf(t) + ' · ' + t.name : catOf(t));
+  // 이름이 바뀐 항목: 예전 이름으로 저장된 일정도 새 이름으로 묶어 보여 줌
+  const RENAMED = { '수주 후 · 평면': '수주 후 · 평면 수정', '수주 후 · 3D': '수주 후 · 3D 수정' };
+  const barOf = (t) => { if (!DESIGN) return catOf(t); const k = catOf(t) + ' · ' + t.name; return RENAMED[k] || k; };
   const catColor = (tl, cat) => PAL[(Math.max(0, groupsOf(tl, barOf).findIndex(([c]) => c === cat)) * 5) % PAL.length];
   function calCard(s, tl, edit) {
     const day = S.today(), thisWeek = sundayOf(day), drag = edit && canDrag();

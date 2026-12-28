@@ -441,7 +441,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const dragTo = async (from, to) => { await a.mouse.move(...await midD(from)); await a.mouse.down(); await a.mouse.move(...await midD(to), { steps: 8 }); await a.mouse.up(); };
   await a.locator(day(0)).scrollIntoViewIfNeeded();
   await dragTo(day(0), day(2)); await a.waitForSelector('.st-entry[open]');
-  log((await a.inputValue('.st-entry [name=st]')) === TODAY && (await a.inputValue('.st-entry [name=en]')) === S_add(TODAY, 2) && (await a.locator('.st-entry option[value]:not([value=""])').count()) === 18, 'Design: 날짜를 끌면 창 (시작·끝 채워짐, 항목 18개)');
+  log((await a.inputValue('.st-entry [name=st]')) === TODAY && (await a.inputValue('.st-entry [name=en]')) === S_add(TODAY, 2) && (await a.locator('.st-entry option[value]:not([value=""])').count()) === 21, 'Design: 날짜를 끌면 창 (시작·끝 채워짐, 항목 21개)');
   await a.selectOption('.st-entry [name=item]', '수주 전 · 실측 및 미팅'); await a.click('.st-entry [type=submit]'); await a.waitForSelector('.st-seg'); await a.waitForTimeout(400);
   let d = await dz();
   log(d.length === 1 && d[0].cat === '수주 전' && d[0].name === '실측 및 미팅' && d[0].start === TODAY && d[0].end === S_add(TODAY, 2) && (await get('site/p4/tasks')) === null, 'Design: 설계 자리에만 저장');
@@ -456,7 +456,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   log((await dz())[0].start === TODAY, 'Design: Ctrl+Z 로 되돌림');
   await a.locator('.st-seg.now').first().click(); await a.click('.st-entry [data-x=del]'); await a.waitForTimeout(500);
   log((await dz()).length === 0, 'Design: 삭제');
-  await a.click('[data-entry]'); await a.selectOption('.st-entry [name=item]', '수주 후 · 평면'); await a.click('.st-entry [type=submit]'); await a.waitForSelector('.st-seg');
+  await a.click('[data-entry]'); await a.selectOption('.st-entry [name=item]', '수주 후 · 평면 수정'); await a.click('.st-entry [type=submit]'); await a.waitForSelector('.st-seg');
   log(JSON.stringify(await get('site/p1/tasks')) === siteBefore, 'Design 을 써도 시공 공정표는 그대로');
   const { p: z } = await user('z@test.com', '정시공', false);
   await z.goto(B + 'design.html#s=p4'); await z.waitForSelector('.st-seg');
@@ -464,7 +464,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   log((await z.locator('[data-entry], .st-entry[open], .st-seg.drag').count()) === 0 && /보기만/.test(await z.locator('.st-calcard').innerText()), 'Design: 설계팀이 아니면 보기만');
   await a.setViewportSize({ width: 390, height: 800 }); await a.reload().catch(() => {}); await a.waitForSelector('.st-head h1'); await a.screenshot({ path: SH + '/s10-design-phone.png' });
   await a.locator('.st-seg').first().click(); await a.waitForSelector('.st-entry[open]');
-  log((await a.inputValue('.st-entry [name=item]')) === '수주 후 · 평면' && (await a.locator('.st-entry [data-x=del]').count()) === 1, 'Design 휴대폰: 막대를 누르면 고치기 창');
+  log((await a.inputValue('.st-entry [name=item]')) === '수주 후 · 평면 수정' && (await a.locator('.st-entry [data-x=del]').count()) === 1, 'Design 휴대폰: 막대를 누르면 고치기 창');
   await a.screenshot({ path: SH + '/s11-design-entry.png' });
   // 구글 로그인 꺼진 기기
   const P = await br.newContext(); await P.addInitScript(() => { try { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#sbWn{display:none!important}'; document.head.appendChild(st); }); } catch {} try { localStorage.setItem('sb_emu', '1'); } catch {} });
