@@ -6,6 +6,7 @@
 //   POST /anon/edit {post, key, text, title}   글 고치기 (열쇠가 맞을 때만, 글만. 고친 시각은 저장하지 않고 edited: true 만 남김)
 
 import { db, authUid } from './push.js';
+import { trashAnon } from './drive.js';
 
 const sha256hex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
@@ -38,6 +39,7 @@ export async function anon(req, env, url, reply) {
   }
   if (b.kind === 'post') {
     if (!pv.dh || (await sha256hex(key)) !== pv.dh) return reply('이 기기에서 쓴 글이 아니에요.', 403);
+    if (pv.photos) await trashAnon(env, pv.photos).catch(() => {}); // 드라이브가 안 되어도 글은 지워짐
     await Promise.all(['board/posts/' + post, 'board/comments/' + post, 'board/reads/' + post].map((p) => db(env, p, 'DELETE')));
     return ok({ deleted: 'post' });
   }

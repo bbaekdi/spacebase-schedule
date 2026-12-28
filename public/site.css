@@ -447,3 +447,14 @@ html.gp-cap body { overflow: hidden; }
 .st-calf { align-items: flex-end; }
 .st-calf .st-calnote { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 12px; }
 .st-calf textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 13px; font-weight: 400; background: #fff; line-height: 1.5; }
+
+/* Design: 캘린더에서 일정 넣기 */
+.st-month.pick .st-day { cursor: pointer; }
+.st-month.pick .st-seg { pointer-events: auto; cursor: pointer; }
+.st-month.pick .st-seg.drag { cursor: grab; }
+.st-month .st-day.sel { background: #fff0c2; }
+.st-entry form { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.st-entry label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 13px; }
+.st-entry select, .st-entry input { font: inherit; padding: 8px; }
+.st-entry .bt { display: flex; gap: 8px; justify-content: flex-end; }
+.st-entry .bt .danger { margin-right: auto; }

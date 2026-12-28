@@ -98,7 +98,7 @@ public/
                      읽음 확인: board/reads/<글>/<uid>, board/myreads/<uid>/<글> (안 읽은 최근 14일 글 "새 글"). 휴지통(#trash): 삭제 표시 글 30일 보관, 관리자가 열 때 30일 지난 글 정리
   manifest.webmanifest, icons/, sw.js, pwa.js  휴대폰에 앱처럼 설치(홈 화면 아이콘) + 새 글 알림 받기·켜고 끄기.
                      안드로이드는 "설치하기", 아이폰은 공유 → 홈 화면에 추가 안내(아이폰은 설치한 앱에서만 알림). 구독은 Firebase push/subs/<uid>/<id>
-  design.html        Design: 설계팀 스케줄 (site.js 를 같이 씀, 저장은 site/<현장id>/design, 고치기는 설계팀·설계 담당·관리자)
+  design.html        Design: 설계팀 스케줄, 3주 캘린더만 (날짜를 끌어 넣고 막대를 눌러 고침. site.js 를 같이 씀, 저장은 site/<현장id>/design, 고치기는 설계팀·설계 담당·관리자)
   site.html, site.js, site.css, site-core.js  Site: 현장 공정표 + 3주 캘린더 + 일정 등록 (구글 로그인 회원만). 현장 목록 = 주간 스케줄 PROJECT 현장(읽기만),
                      + 직접 등록 현장(수주 전): site/m-<번호>/info {name, st, en, boss(소장 이름), uid, by, at}, 주간 스케줄엔 안 넣음. 회원 누구나 등록, 정보 고치기·삭제·"주간 스케줄로 옮기기"(공정을 고른 PROJECT 현장 tasks 뒤에 붙이고 m- 현장 정리)는 만든 사람·관리자(규칙도 같음). 삭제 = 현장 이름을 그대로 써야 함, info + 공정 + 캘린더 일정 site-<id> 함께 지움. Band 현장 고르기에는 안 나옴.
                      진행 = 공사기간 안(착공 7일 전부터), 소장 = 시공 담당 약칭 → 직원표 이름. 공정표 고치기 = 관리자 + 공무팀·시공팀(로그인 이름 → 직원표 팀 이름에 "공무"/"시공", 모든 현장) + 그 현장 소장 + 직접 등록 현장 만든 사람, 나머지는 보기·인쇄만 (화면에서 막음, 규칙은 회원이면 공정 쓰기 가능). Firebase site/<현장id>/tasks/<공정id> {name, cat, order, start, end, plus, minus, done, by, at},

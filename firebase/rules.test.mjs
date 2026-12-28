@@ -120,7 +120,8 @@ await no('익명 글에 삭제 열쇠(dh)가 없음', B.ref('board/posts/an4').s
 await no('익명 글 dh 모양이 틀림', B.ref('board/posts/an5').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: 'zz' }));
 await no('익명 글 시각이 5분 단위가 아님', B.ref('board/posts/an6').set({ cat: 'anon', title: '제목', text: 'x', at: T5 + 1234, dh: DH }));
 await no('익명 글 시각이 너무 옛날', B.ref('board/posts/an7').set({ cat: 'anon', title: '제목', text: 'x', at: T5 - 3 * 3600e3 + (3600e3 % 300000), dh: DH }));
-await no('익명 글에 사진', B.ref('board/posts/an8').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: DH, photos: [{ id: 'abcdefghij1' }] }));
+await ok('익명 글에 사진', B.ref('board/posts/an8').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: DH, photos: [{ id: 'abcdefghij1' }] }));
+await no('익명 글에 엑셀', B.ref('board/posts/an8b').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: DH, docs: [{ id: 'abcdefghij1', n: 'a.xlsx' }] }));
 await no('비회원 익명 글', X.ref('board/posts/an9').set({ cat: 'anon', title: '제목', text: 'x', at: T5, dh: DH }));
 await no('일반 회원은 익명 글을 못 고침 (쓴 사람 본인도 서버가 모르므로)', B.ref('board/posts/an1/text').set('바꿈'));
 await no('공지글에 제목이 없음', B.ref('board/posts/ti1').set({ cat: 'notice', text: 'x', uid: 'b', name: '비', at: 2000 }));
