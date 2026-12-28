@@ -15,7 +15,7 @@ const put = (p, v) => fetch(DB + p + '.json' + NS, { method: 'PUT', headers: { A
   log(await vis('.wsbottom') && !(await vis('.wsnav nav')), '주간 스케줄(휴대폰): 메뉴가 아래에 있고 위쪽 메뉴 글자는 없음');
   const bot = await p.evaluate(() => { const r = document.querySelector('.wsbottom').getBoundingClientRect(); return Math.round(window.innerHeight - r.bottom); });
   log(bot === 0, '아래 메뉴가 화면 맨 아래에 붙어 있음');
-  log((await p.locator('.wsbottom a').allInnerTexts()).join('|') === 'Home|Weekly Schedule|Calendar|Band|Site', '아래 메뉴 5개: ' + (await p.locator('.wsbottom a').allInnerTexts()).join(' / '));
+  log((await p.locator('.wsbottom a').allInnerTexts()).join('|') === 'Home|Weekly Schedule|Calendar|Band|Design|Site', '아래 메뉴 6개: ' + (await p.locator('.wsbottom a').allInnerTexts()).join(' / '));
   log((await p.locator('.wsbottom a.on').innerText()) === 'Weekly Schedule', '지금 화면(Weekly Schedule)이 표시됨');
   await p.screenshot({ path: SH + '/m1-schedule.png' });
   // 데스크톱 폭에서는 아래 메뉴 없음

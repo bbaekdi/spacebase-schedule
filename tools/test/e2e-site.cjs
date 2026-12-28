@@ -430,6 +430,22 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   log((await get(`site/${did}`)) === null && Object.keys((await get('site/p3/tasks')) || {}).length === 37 && Object.keys((await get('site/p1/tasks')) || {}).length > 10, '현장 삭제 → 그 현장과 공정만 지워짐 (다른 현장은 그대로)');
   // 휴대폰에도 등록 버튼
   log(await m.locator('#main [data-newsite]').isVisible(), '휴대폰: "현장 직접 등록" 버튼');
+  // ---- Design 메뉴: 설계팀 스케줄 (저장 자리 site/<id>/design) ----
+  const siteBefore = JSON.stringify(await get('site/p1/tasks'));
+  await a.goto(B + 'design.html#s=p4'); await a.waitForSelector('[data-addfirst]');
+  log(/수주 전\s*수주 전 현장/.test(await a.locator('#side').innerText()) && (await a.locator('#main [data-calreg], #main [data-xlsx], #main [data-per], #side [data-newsite]').count()) === 0, 'Design: "수주 전" 현장도 목록에, 시공용 버튼은 없음');
+  await a.click('[data-addfirst]'); await a.waitForFunction(() => document.querySelectorAll('tr[data-t]').length === 18);
+  await a.click(`tr[data-t] td.d[data-day="${TODAY}"] >> nth=0`); await a.waitForSelector('.st-seg');
+  await a.waitForTimeout(500);
+  const dz = Object.values((await get('site/p4/design')) || {});
+  log(dz.length === 18 && dz.filter((t) => t.cat === '수주 전').length === 5 && dz.some((t) => t.name === '실측 및 미팅' && t.start === TODAY) && (await get('site/p4/tasks')) === null, 'Design: 항목 18줄 + 날짜 칸 누르면 설계 자리에만 저장');
+  log((await a.locator('.st-seg').innerText()).includes('수주 전 · 실측 및 미팅'), 'Design: 캘린더 막대는 항목 이름');
+  await a.screenshot({ path: SH + '/s9-design.png' });
+  log(JSON.stringify(await get('site/p1/tasks')) === siteBefore, 'Design 을 써도 시공 공정표는 그대로');
+  const { p: z } = await user('z@test.com', '정시공', false);
+  await z.goto(B + 'design.html#s=p4'); await z.waitForSelector('tr[data-t]');
+  log((await z.locator('table.gt.edit, [data-clearall]').count()) === 0 && /보기만/.test(await z.locator('.gt-card').innerText()), 'Design: 설계팀이 아니면 보기만');
+  await a.setViewportSize({ width: 390, height: 800 }); await a.reload().catch(() => {}); await a.waitForSelector('.st-head h1'); await a.screenshot({ path: SH + '/s10-design-phone.png' });
   // 구글 로그인 꺼진 기기
   const P = await br.newContext(); await P.addInitScript(() => { try { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#sbWn{display:none!important}'; document.head.appendChild(st); }); } catch {} try { localStorage.setItem('sb_emu', '1'); } catch {} });
   const pp = await P.newPage(); pp.on('pageerror', (e) => errs.push(e.message));

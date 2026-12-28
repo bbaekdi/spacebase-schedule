@@ -50,10 +50,12 @@
 
   // 현장 목록: 진행(공사기간 안, 착공 7일 전부터) / 기간 미정 / 지난 현장
   // siteData(Firebase site 전체)를 주면 Site 에서 직접 등록한 현장(site/m-…/info, 수주 전)도 manual 묶음으로 더함 (주간 스케줄에는 없음)
-  function sites(data, ref = today(), siteData = null) {
+  // design = true (Design 메뉴): "수주 전" 구분 현장도 bid 묶음으로. 줄을 PROJECT 로 올려도 id 가 같아 일정이 따라간다
+  function sites(data, ref = today(), siteData = null, design = false) {
     const groups = list(data.groups).filter((g) => /PROJECT/i.test(g.name || ''));
     const gids = new Set(groups.map((g) => g.id));
-    const out = { active: [], undated: [], past: [], all: [], manual: [] };
+    const bids = new Set(list(data.groups).filter((g) => design && /수주\s*전/.test(g.name || '')).map((g) => g.id));
+    const out = { active: [], undated: [], past: [], all: [], manual: [], bid: [] };
     Object.entries(siteData || {}).forEach(([id, v]) => {
       const i = v && v.info;
       if (!/^m-/.test(id) || !i || !String(i.name || '').trim()) return;
@@ -62,11 +64,12 @@
     });
     out.manual.sort((a, b) => (a.st || '9').localeCompare(b.st || '9') || a.name.localeCompare(b.name));
     for (const p of list(data.projects)) {
-      if (!gids.has(p.groupId) || !String(p.name || '').trim()) continue;
+      if ((!gids.has(p.groupId) && !bids.has(p.groupId)) || !String(p.name || '').trim()) continue;
       const r = periodRange(p.period, ref);
       const s = { id: p.id, name: String(p.name).trim(), type: p.type || '', period: p.period || '', st: r && r.st, en: r && r.en, build: p.build || '', p };
       out.all.push(s);
-      if (!r) out.undated.push(s);
+      if (bids.has(p.groupId)) out.bid.push(s);
+      else if (!r) out.undated.push(s);
       else if (r.en && r.en < ref) out.past.push(s);
       else if (!r.st || addDays(r.st, -7) <= ref) out.active.push(s);
       else out.undated.push(s); // 아직 먼 현장은 "준비" 쪽에
@@ -148,5 +151,7 @@
     await ref.set({ title: String(site.name).slice(0, 100), start: new Date(day + 'T00:00:00+09:00').toISOString(), end: new Date(addDays(day, 1) + 'T00:00:00+09:00').toISOString(), allDay: true, description: desc, location: '', by: who, updatedAt: new Date().toISOString() });
     return 'new';
   }
-  window.SBSite = { today, addDays, diffDays, parse, ymdOf, yy, md, periodRange, sites, managers, isManager, teamOf, isSiteTeam, canEditSite, dayNote, calId, calKey, registerCal, canAttend, activeOn, daysOf, taskList, progress, todayTasks, nextTask, list, norm };
+  // 설계 스케줄: 관리자 + 설계팀 + 그 현장의 주간 스케줄 "설계 담당"
+  const canEditDesign = (site, members, mteams, me) => !!me && !!site && (!!me.admin || /설계/.test(teamOf(members, mteams, me.name)) || isManager({ build: site.p && site.p.design }, members, me.name));
+  window.SBSite = { canEditDesign, today, addDays, diffDays, parse, ymdOf, yy, md, periodRange, sites, managers, isManager, teamOf, isSiteTeam, canEditSite, dayNote, calId, calKey, registerCal, canAttend, activeOn, daysOf, taskList, progress, todayTasks, nextTask, list, norm };
 })();
