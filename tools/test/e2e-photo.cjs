@@ -38,7 +38,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
       if (u.pathname === '/drive/upload') {
         if (S.fail > 0) { S.fail--; return r.fulfill({ status: 502, headers: cors, body: '사진 처리 중 문제가 생겼어요' }); }
         const body = req.postDataBuffer();
-        S.up.push({ auth: req.headers().authorization || '', type: req.headers()['content-type'], size: body.length, dim: jpegSize(body), head: [body[0], body[1]], site: u.searchParams.get('site'), day: u.searchParams.get('day') });
+        S.up.push({ auth: req.headers().authorization || '', type: req.headers()['content-type'], size: body.length, dim: jpegSize(body), head: [body[0], body[1]], anon: u.searchParams.get('anon'), site: u.searchParams.get('site'), day: u.searchParams.get('day') });
         return j({ id: 'FAKEPHOTO' + String(++S.seq).padStart(6, '0'), size: body.length });
       }
       if (u.pathname.startsWith('/drive/photo/')) { if (!(req.headers().authorization || '').startsWith('Bearer ')) return r.fulfill({ status: 401, headers: cors, body: 'x' }); return r.fulfill({ status: 200, headers: { ...cors, 'Content-Type': 'image/jpeg' }, body: TINY }); }
@@ -228,6 +228,25 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await a.click('#pBody [data-a=edit]'); await a.waitForSelector('#dlgWrite[open]');
   log((await a.locator('#wExtra select[name=site]').inputValue()) === 'sp3', '글을 고칠 때 고른 현장이 그대로 선택돼 있음');
   await a.click('#dlgWrite [data-close]');
+
+  // ---- 캡처 붙여넣기 (Ctrl+V) + 익명 글 사진 ----
+  await a.click('#write'); await a.waitForSelector('#dlgWrite[open]'); await a.click('#wCats label:has-text("익명게시판")');
+  log(await a.locator('#wPhotos').isVisible() && await a.locator('label[for=wDoc]').isHidden(), '익명게시판: 사진 칸은 있고 엑셀 첨부는 없음');
+  const paste = (withText) => a.evaluate(async (withText) => {
+    const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(10, 10, 100, 100);
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'image.png', { type: 'image/png' })); if (withText) dt.items.add('표 글자', 'text/plain');
+    document.querySelector('#fWrite textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, withText);
+  await paste(true); await sleep(300);
+  log((await a.locator('.bd-th').count()) === 0, '글자도 같이 복사된 것(엑셀 칸)은 사진으로 안 붙음');
+  await paste(false); await a.waitForSelector('.bd-th.ready');
+  log((await a.locator('.bd-th').count()) === 1, '캡처한 그림을 Ctrl+V 하면 사진으로 붙음');
+  const nUp = S.up.length;
+  await a.fill('#fWrite [name=title]', '익명 캡처'); await a.fill('#fWrite textarea', '캡처를 붙였어요'); await a.click('#wSave');
+  await a.waitForFunction(() => !document.querySelector('#dlgWrite').open);
+  const anonPost = Object.values((await get('board/posts')) || {}).find((p) => p.title === '익명 캡처');
+  log(S.up.length === nUp + 1 && S.up[nUp].anon === '1' && !S.up[nUp].site && anonPost && anonPost.cat === 'anon' && anonPost.photos.length === 1 && !('uid' in anonPost) && !('name' in anonPost), '익명 글: 사진은 익명으로 올리고 글에 쓴 사람 정보 없음');
 
   // ---- 8) 휴대폰 ----
   const m = await user('m@test.com', '박연습', false, { ...devices['iPhone 13'] });

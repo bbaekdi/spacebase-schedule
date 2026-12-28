@@ -124,6 +124,19 @@ async function countDupFolders(env) {
   return [...by.values()].reduce((n, c) => n + Math.max(0, c - 1), 0);
 }
 
+// 익명 글의 사진만 휴지통으로 (파일 이름이 anon- 인 것만)
+export async function trashAnon(env, photos) {
+  let n = 0;
+  for (const x of Object.values(photos || {})) {
+    const id = String((x && x.id) || '');
+    if (!/^[A-Za-z0-9_-]{10,80}$/.test(id)) continue;
+    const g = await gfetch(env, '/drive/v3/files/' + id + '?fields=name');
+    if (!g.ok || !String((await g.json()).name || '').startsWith('anon-')) continue;
+    if ((await gfetch(env, '/drive/v3/files/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) })).ok) n++;
+  }
+  return n;
+}
+
 // ---------- 로그인·회원 확인 ----------
 async function member(req, env) {
   let uid;
@@ -231,12 +244,14 @@ export async function drive(req, env, url, reply) {
     if (buf.length > MAX_BYTES) return reply('사진이 너무 커요 (3MB 이하).', 413);
     if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8) return reply('JPEG 사진이 아니에요.', 400);
     const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    const site = safeName(url.searchParams.get('site'), '기타');
+    // 익명게시판 사진: 파일 이름·폴더에 올린 사람 표시를 남기지 않는다 (anon- 로 시작 = 익명 글 사진)
+    const anonPh = url.searchParams.get('anon') === '1';
+    const site = anonPh ? '익명게시판' : safeName(url.searchParams.get('site'), '기타');
     try {
       let dayFolder;
       try { dayFolder = await ensureFolder(env, day, await ensureFolder(env, site, auth.root)); }
       catch (e) { folders.clear(); dayFolder = await ensureFolder(env, day, await ensureFolder(env, site, auth.root)); }
-      const name = `${Date.now().toString(36)}-${w.uid.slice(0, 6)}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+      const name = anonPh ? `anon-${crypto.randomUUID()}.jpg` : `${Date.now().toString(36)}-${w.uid.slice(0, 6)}-${Math.random().toString(36).slice(2, 6)}.jpg`;
       const b = 'sbe' + Math.random().toString(36).slice(2);
       const body = concat(enc.encode(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [dayFolder] })}\r\n--${b}\r\nContent-Type: image/jpeg\r\n\r\n`), buf, enc.encode(`\r\n--${b}--`));
       const r = await gfetch(env, '/upload/drive/v3/files?uploadType=multipart&fields=id,size', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body });
@@ -304,6 +319,8 @@ export async function drive(req, env, url, reply) {
     const v = await db(env, 'board/posts/' + post);
     if (!v) return reply(JSON.stringify({ trashed: 0 }), 200, 'application/json');
     if (!w.admin && v.uid !== w.uid) return reply('글쓴이나 관리자만 할 수 있어요.', 403);
+    // 익명 글은 누가 적었는지 모르므로, 남의 사진 번호를 적어 둔 것은 지우지 않는다
+    if (v.cat === 'anon') { try { return reply(JSON.stringify({ trashed: await trashAnon(env, v.photos) }), 200, 'application/json'); } catch (e) { return fail(e); } }
     const listOf = (a) => (Array.isArray(a) ? a : Object.values(a || {}));
     const ids = [...listOf(v.photos), ...listOf(v.docs)].map((x) => x && x.id).filter((x) => /^[A-Za-z0-9_-]{10,80}$/.test(x || ''));
     let n = 0;

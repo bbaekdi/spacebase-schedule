@@ -547,17 +547,24 @@
   $('#wDoc').onchange = (e) => { const f = e.target.files; if (f && f.length) pickDocs(f); e.target.value = ''; };
   $('#wDocs').onclick = (e) => { const b = e.target.closest('[data-rmdoc]'); if (!b) return; const k = +b.closest('.bd-doc').dataset.k; docs = docs.filter((x) => x.key !== k); drawDocs(); };
   $('#wFile').onchange = (e) => { const f = e.target.files; if (f && f.length) pickFiles(f); e.target.value = ''; };
+  // 캡처한 그림은 Ctrl+V 로 바로 붙임. 글자도 같이 있으면(엑셀 칸 복사 등) 글자로 붙게 둔다
+  dW.addEventListener('paste', (e) => {
+    const c = e.clipboardData, imgs = c ? [...c.files].filter((f) => f.type.startsWith('image/')) : [];
+    if (!imgs.length || c.getData('text/plain') || $('#wPhotos').classList.contains('hidden')) return;
+    e.preventDefault(); pickFiles(imgs);
+  });
   $('#wThumbs').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; const k = +b.closest('.bd-th').dataset.k, it = picked.find((x) => x.key === k); if (it && it.url) URL.revokeObjectURL(it.url); picked = picked.filter((x) => x.key !== k); drawThumbs(); };
   dW.addEventListener('close', clearPicked);
   // 줄인 사진을 하나씩 올림 (못 올린 것만 다시 시도, 글은 전부 올라간 뒤에 저장)
-  async function uploadPicked(siteName) {
-    const todo = picked.filter((x) => x.state !== 'done' && x.state !== 'old'), n = picked.length;
+  async function uploadPicked(siteName, anon = false) {
+    // 이름 있는 글로 올리다 실패한 사진은 익명 글에 다시 쓰지 않고 새로 올림 (파일 이름에 올린 사람 표시가 있음)
+    const todo = picked.filter((x) => (x.state !== 'done' || !!x.anon !== anon) && x.state !== 'old'), n = picked.length;
     let done = n - todo.length, bad = 0, why = '';
     const one = async (it) => {
       for (let t = 0; t < 2; t++) {
         try {
-          const r = await fetch(`${API}/drive/upload?site=${encodeURIComponent(siteName || '')}&day=${kstDay()}`, { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'image/jpeg' }, body: it.blob });
-          if (r.ok) { it.id = (await r.json()).id; it.state = 'done'; return; }
+          const r = await fetch(`${API}/drive/upload?${anon ? 'anon=1&' : ''}site=${encodeURIComponent(siteName || '')}&day=${kstDay()}`, { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'image/jpeg' }, body: it.blob });
+          if (r.ok) { it.id = (await r.json()).id; it.state = 'done'; it.anon = anon; return; }
           why = (await r.text()).slice(0, 60); if (r.status < 500) break;
         } catch (e) { why = '인터넷 연결을 확인해 주세요'; }
       }
@@ -587,8 +594,10 @@
   }
   function showPhotoBox(p) {
     const has = !!p && (phList(p).length > 0 || docList(p).length > 0);
-    const on = (driveReady || has) && ((fW.querySelector('input[name=cat]:checked') || {}).value) !== 'anon' && !(p && p.cat === 'anon');
+    const anon = ((fW.querySelector('input[name=cat]:checked') || {}).value) === 'anon';
+    const on = (driveReady || has) && !(p && p.cat === 'anon'); // 익명 글은 올린 뒤에는 사진을 못 고침
     $('#wPhotos').classList.toggle('hidden', !on);
+    $('#wDoc').previousElementSibling.classList.toggle('hidden', anon); // 익명 글은 사진만
   }
   let editing = null;
   // 자동 양식 (지금 밴드에 올리던 글 모양을 따름). 칸에 넣은 값은 form 에, 번호 줄 모양 글은 text 에 저장한다.
@@ -717,7 +726,7 @@
         if (!editing) h += `<div class="bd-f"><span>담당자 (여러 명 고를 수 있어요)</span>${ownerChips([], 'owner')}</div>`;
       }
     }
-    if (c === 'anon') { h += '<div class="bd-hint bd-anonnote">🕶 익명으로 올라가요. 이 기기에서만 내 글을 고치고 지울 수 있어요.</div>'; clearPicked(); }
+    if (c === 'anon') { h += '<div class="bd-hint bd-anonnote">🕶 익명으로 올라가요. 이 기기에서만 내 글을 고치고 지울 수 있어요.</div>'; docs = []; drawDocs(); }
     $('#wExtra').innerHTML = h;
     showPhotoBox(editing);
     fW.text.classList.toggle('hidden', form);
@@ -876,16 +885,18 @@
     }
     if (c === 'anon' && !editing) { // 익명 글: 쓴 사람 번호·이름 없음, 시각은 5분 단위, 글 번호는 시각이 안 드러나게 무작위
       const t = fW.text.value.trim(), ti = fW.title.value.trim(); if (!ti) return err('제목을 써 주세요.'); if (!t) return err('내용을 써 주세요.');
+      if (picked.some((x) => x.state === 'busy')) return err('사진을 줄이는 중이에요. 잠시 뒤에 다시 눌러 주세요.');
       $('#wSave').disabled = true;
       try {
+        const photos = picked.length ? await uploadPicked('', true) : null;
         const key = hexRand(16), id = rid();
         anonSave('p:' + id, key);
-        await db.ref('board/posts/' + id).set({ cat: 'anon', title: ti, text: t, at: Math.floor(srvNow() / 300000) * 300000, dh: await sha256hex(key), commentCount: 0 });
+        await db.ref('board/posts/' + id).set({ cat: 'anon', title: ti, text: t, at: Math.floor(srvNow() / 300000) * 300000, dh: await sha256hex(key), commentCount: 0, ...(photos ? { photos } : {}) });
         notifyPush(id);
         if (!site && cat && cat !== 'anon') { cat = 'anon'; drawCats(); drawList(); }
         dW.close();
       } catch (er) { err('저장하지 못했어요: ' + er.message); }
-      finally { $('#wSave').disabled = false; }
+      finally { $('#wSave').disabled = false; $('#wSave').textContent = '올리기'; }
       return;
     }
     const form = useForm(c);
@@ -982,11 +993,11 @@
     if (p.cat === 'request') { // 업데이트 요청: 처리 상태는 관리자만 바꿈
       if (!me || !me.admin) return '';
       const st = asStatus(p), s = p.asState || {};
-      return `<div class="bd-asbox"><div class="bd-asrow">${Object.entries(AS).map(([k, l]) => `<button type="button" class="bd-asbtn ${k} ${k === st ? 'on' : ''}" data-as="${k}">${l}</button>`).join('')}</div><div class="bd-asrow"><span class="bd-sub">${s.by ? `${esc(s.by)} · ${ago(s.at)} 바꿈` : ''}</span></div></div>`;
+      return `<div class="bd-asbox"><div class="bd-asrow">${Object.entries(AS).map(([k, l]) => `<button type="button" class="bd-asbtn ${k} ${k === st ? 'on' : ''}" data-as="${k}">${k === st ? '✓ ' : ''}${l}</button>`).join('')}</div><div class="bd-asrow"><span class="bd-sub">${s.by ? `${esc(s.by)} · ${ago(s.at)} 바꿈` : ''}</span></div></div>`;
     }
     if (p.cat !== 'as') return '';
     const st = asStatus(p), s = p.asState || {};
-    return `<div class="bd-asbox"><div class="bd-asrow">${Object.entries(AS).map(([k, l]) => `<button type="button" class="bd-asbtn ${k} ${k === st ? 'on' : ''}" data-as="${k}">${l}</button>`).join('')}</div>
+    return `<div class="bd-asbox"><div class="bd-asrow">${Object.entries(AS).map(([k, l]) => `<button type="button" class="bd-asbtn ${k} ${k === st ? 'on' : ''}" data-as="${k}">${k === st ? '✓ ' : ''}${l}</button>`).join('')}</div>
       <div class="bd-asrow"><b>담당자</b><span class="bd-sub">${s.by ? `${esc(s.by)} · ${ago(s.at)} 바꿈` : ''}</span></div>
       ${ownerChips(ownersOf(p), 'asOwner')}</div>`;
   }
@@ -1039,6 +1050,7 @@
     }));
   }
   function setAs(p, status, owner) {
+    if (p.asState && asStatus(p) === status && String(p.asState.owner || '') === String(owner || '')) return; // 같은 값은 다시 저장 안 함
     const v = { status, by: me.name, at: Date.now() };
     if (owner) v.owner = owner.slice(0, 120);
     return db.ref('board/posts/' + p.id + '/asState').set(v).catch((e) => alert('바꾸지 못했어요: ' + e.message));

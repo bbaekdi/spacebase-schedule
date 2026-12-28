@@ -179,5 +179,15 @@ log(files.get(q1).parents[0] === e1 && files.get(q2).parents[0] === e1 && files.
 log(files.get(t2).trashed && files.get(e2).trashed && tj.trashed >= 2 && tj.moved >= 2, `남은 빈 중복 폴더는 휴지통으로 (옮긴 것 ${tj.moved}, 휴지통 ${tj.trashed})`);
 r = await call('/drive/info', 'uidA'); log((await r.json()).dups === 0, '합친 뒤 중복 폴더 0개');
 
+// ---- 익명 사진: 파일 이름에 올린 사람이 없고, 익명 글을 지워도 남의 사진은 안 지워짐 ----
+{
+  const up = await (await call('/drive/upload?anon=1&site=아무&day=2027-01-06', 'uidB', { method: 'POST', body: jpeg(700, 2) })).json();
+  const f = files.get(up.id), dd = files.get(f.parents[0]);
+  log(/^anon-[0-9a-f-]{36}\.jpg$/.test(f.name) && files.get(dd.parents[0]).name === '익명게시판', '익명 사진: 이름에 올린 사람 표시 없음, "익명게시판" 폴더');
+  const other = (await (await call('/drive/upload?site=x', 'uidC', { method: 'POST', body: jpeg(700, 3) })).json()).id;
+  await put('board/posts/anonPh', { cat: 'anon', title: 't', text: 'x', at: 1, photos: [{ id: up.id }, { id: other }] });
+  const t = await (await call('/drive/trash', 'uidA', { method: 'POST', body: JSON.stringify({ post: 'anonPh' }) })).json();
+  log(t.trashed === 1 && files.get(up.id).trashed === true && files.get(other).trashed === false, '익명 글 지우기: 익명 사진만 휴지통 (남의 사진 번호를 적어 둬도 안 지워짐)');
+}
 console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과');
 process.exit(fails ? 1 : 0);
