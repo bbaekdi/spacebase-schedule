@@ -433,7 +433,9 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   // ---- Design 메뉴: 설계팀 스케줄 (저장 자리 site/<id>/design) ----
   const siteBefore = JSON.stringify(await get('site/p1/tasks'));
   await a.goto(B + 'design.html#s=p4'); await a.waitForSelector('.st-calcard [data-entry]');
-  log(/수주 전\s*수주 전 현장/.test(await a.locator('#side').innerText()) && (await a.locator('#main [data-calreg], #main [data-per], #side [data-newsite], .gt, .st-stats').count()) === 0, 'Design: "수주 전" 현장도 목록에, 캘린더만 (표·통계·시공 버튼 없음)');
+  const ds = await a.locator('#side').innerText();
+  log(/^PROJECT \(수주\)\s*테스트 오피스[\s\S]*지난 현장[\s\S]*수주 전\s*수주 전 현장$/.test(ds.trim()) && !/직접 등록|진행 현장|기간 미정$/m.test(ds.replace('기간 미정 현장', '')), 'Design 목록 = 주간 스케줄 그대로 (PROJECT 는 전부, 수주 전 따로, 직접 등록 없음)');
+  log(/수주 전 현장/.test(ds) && (await a.locator('#main [data-calreg], #main [data-per], #side [data-newsite], .gt, .st-stats').count()) === 0, 'Design: "수주 전" 현장도 목록에, 캘린더만 (표·통계·시공 버튼 없음)');
   const day = (n) => `.st-month .st-day[data-day="${S_add(TODAY, n)}"]`, dz = async () => Object.values((await get('site/p4/design')) || {});
   const midD = async (sel) => { const r = await a.locator(sel).boundingBox(); return [r.x + r.width / 2, r.y + r.height - 8]; };
   const dragTo = async (from, to) => { await a.mouse.move(...await midD(from)); await a.mouse.down(); await a.mouse.move(...await midD(to), { steps: 8 }); await a.mouse.up(); };

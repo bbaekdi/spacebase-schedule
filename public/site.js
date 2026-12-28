@@ -37,8 +37,11 @@
   const PAL = Array.from({ length: 14 }, (_, i) => { const h = Math.round(48 + i * (170 / 13)); return { fill: `hsl(${h} 70% 76%)`, line: `hsl(${h} 48% 36%)` }; });
   const lists = () => {
     const L = S.sites(sched, undefined, siteData, DESIGN);
-    if (DESIGN) L.all.forEach((s) => { s.st = s.en = null; });
-    return L;
+    if (!DESIGN) return L;
+    // Design 은 주간 스케줄과 똑같이: PROJECT(수주) + 수주 전, 적힌 순서대로. Site 에서 직접 등록한 현장은 안 보임
+    L.all.forEach((s) => { s.st = s.en = null; });
+    const won = L.all.filter((s) => !s.manual && !L.bid.includes(s));
+    return { active: won, bid: L.bid, undated: [], past: [], manual: [], all: won.concat(L.bid) };
   };
   const flash = (msg) => { const d = document.createElement('div'); d.className = 'st-flash'; d.textContent = msg; document.body.append(d); setTimeout(() => d.remove(), 3500); };
   const catOf = (t) => String(t.cat || '').trim() || '기타';
@@ -48,7 +51,8 @@
   function sitesHtml() {
     const L = lists();
     const item = (s) => `<a href="#s=${encodeURIComponent(s.id)}" class="${cur && cur.id === s.id ? 'on' : ''}"><span class="dot"></span><span class="nm">${esc(s.name)}</span>${DESIGN ? '' : `<span class="pc">${S.progress(tasksOf(s.id))}%</span>`}</a>`;
-    return `${L.bid.length ? `<h3>수주 전</h3>${L.bid.map(item).join('')}` : ''}<h3 style="margin-top:14px">진행 현장</h3>${L.active.length ? L.active.map(item).join('') : '<div class="st-none">지금 공사기간인 현장이 없어요.</div>'}
+    return `<h3>${DESIGN ? 'PROJECT (수주)' : '진행 현장'}</h3>${L.active.length ? L.active.map(item).join('') : `<div class="st-none">${DESIGN ? '수주한 현장이 없어요.' : '지금 공사기간인 현장이 없어요.'}</div>`}
+      ${L.bid.length ? `<h3 style="margin-top:14px">수주 전</h3>${L.bid.map(item).join('')}` : ''}
       ${L.undated.length ? `<h3 style="margin-top:14px">준비 · 기간 미정</h3>${L.undated.map(item).join('')}` : ''}
       ${L.past.length ? `<details><summary>지난 현장 (${L.past.length})</summary>${L.past.map(item).join('')}</details>` : ''}
       ${L.manual.length ? `<h3 style="margin-top:14px">수주 전 · 직접 등록</h3>${L.manual.map(item).join('')}` : ''}
@@ -58,7 +62,7 @@
   function pickHtml() {
     const L = lists();
     const opt = (s) => `<option value="${esc(s.id)}" ${cur && cur.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`;
-    return `<select class="st-pick" id="pick" aria-label="현장 고르기">${L.bid.length ? `<optgroup label="수주 전">${L.bid.map(opt).join('')}</optgroup>` : ''}${L.active.length ? `<optgroup label="진행 현장">${L.active.map(opt).join('')}</optgroup>` : ''}${L.undated.length ? `<optgroup label="준비 · 기간 미정">${L.undated.map(opt).join('')}</optgroup>` : ''}${L.past.length ? `<optgroup label="지난 현장">${L.past.map(opt).join('')}</optgroup>` : ''}${L.manual.length ? `<optgroup label="수주 전 · 직접 등록">${L.manual.map(opt).join('')}</optgroup>` : ''}</select>${canCreate() ? '<button type="button" class="btn st-newm" data-newsite>＋ 현장 직접 등록</button>' : ''}`;
+    return `<select class="st-pick" id="pick" aria-label="현장 고르기">${L.active.length ? `<optgroup label="${DESIGN ? 'PROJECT (수주)' : '진행 현장'}">${L.active.map(opt).join('')}</optgroup>` : ''}${L.bid.length ? `<optgroup label="수주 전">${L.bid.map(opt).join('')}</optgroup>` : ''}${L.undated.length ? `<optgroup label="준비 · 기간 미정">${L.undated.map(opt).join('')}</optgroup>` : ''}${L.past.length ? `<optgroup label="지난 현장">${L.past.map(opt).join('')}</optgroup>` : ''}${L.manual.length ? `<optgroup label="수주 전 · 직접 등록">${L.manual.map(opt).join('')}</optgroup>` : ''}</select>${canCreate() ? '<button type="button" class="btn st-newm" data-newsite>＋ 현장 직접 등록</button>' : ''}`;
   }
 
   // ---------- 오른쪽: 현장 머리 + 공정표 ----------
