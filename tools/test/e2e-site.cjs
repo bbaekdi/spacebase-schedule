@@ -441,7 +441,7 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   const dragTo = async (from, to) => { await a.mouse.move(...await midD(from)); await a.mouse.down(); await a.mouse.move(...await midD(to), { steps: 8 }); await a.mouse.up(); };
   await a.locator(day(0)).scrollIntoViewIfNeeded();
   await dragTo(day(0), day(2)); await a.waitForSelector('.st-entry[open]');
-  log((await a.inputValue('.st-entry [name=st]')) === TODAY && (await a.inputValue('.st-entry [name=en]')) === S_add(TODAY, 2) && (await a.locator('.st-entry option[value]:not([value=""])').count()) === 21, 'Design: 날짜를 끌면 창 (시작·끝 채워짐, 항목 21개)');
+  log((await a.inputValue('.st-entry [name=st]')) === TODAY && (await a.inputValue('.st-entry [name=en]')) === S_add(TODAY, 2) && (await a.locator('.st-entry option[value]:not([value=""])').count()) === 23, 'Design: 날짜를 끌면 창 (시작·끝 채워짐, 항목 22개 + 직접 입력)');
   await a.selectOption('.st-entry [name=item]', '수주 전 · 실측 및 미팅'); await a.click('.st-entry [type=submit]'); await a.waitForSelector('.st-seg'); await a.waitForTimeout(400);
   let d = await dz();
   log(d.length === 1 && d[0].cat === '수주 전' && d[0].name === '실측 및 미팅' && d[0].start === TODAY && d[0].end === S_add(TODAY, 2) && (await get('site/p4/tasks')) === null, 'Design: 설계 자리에만 저장');
@@ -457,6 +457,9 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await a.locator('.st-seg.now').first().click(); await a.click('.st-entry [data-x=del]'); await a.waitForTimeout(500);
   log((await dz()).length === 0, 'Design: 삭제');
   await a.click('[data-entry]'); await a.selectOption('.st-entry [name=item]', '수주 후 · 평면 수정'); await a.click('.st-entry [type=submit]'); await a.waitForSelector('.st-seg');
+  await a.click('[data-entry]'); await a.selectOption('.st-entry [name=item]', '_own'); await a.fill('.st-entry [name=own]', '모형 제작'); await a.click('.st-entry [type=submit]'); await a.waitForTimeout(500);
+  log((await dz()).some((t) => t.name === '모형 제작' && t.cat === '수주 후' && t.start === TODAY), 'Design: 직접 입력한 항목이 저장됨');
+  await a.locator('.st-seg.now', { hasText: '모형 제작' }).click(); await a.click('.st-entry [data-x=del]'); await a.waitForTimeout(500);
   log(JSON.stringify(await get('site/p1/tasks')) === siteBefore, 'Design 을 써도 시공 공정표는 그대로');
   const { p: z } = await user('z@test.com', '정시공', false);
   await z.goto(B + 'design.html#s=p4'); await z.waitForSelector('.st-seg');

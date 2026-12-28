@@ -458,3 +458,6 @@ html.gp-cap body { overflow: hidden; }
 .st-entry select, .st-entry input { font: inherit; padding: 8px; }
 .st-entry .bt { display: flex; gap: 8px; justify-content: flex-end; }
 .st-entry .bt .danger { margin-right: auto; }
+.st-entry .own { display: flex; gap: 8px; }
+.st-entry .own[hidden] { display: none; }
+.st-entry .own label:last-child { flex: 1; }
