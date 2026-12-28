@@ -12,7 +12,7 @@
   // Design 메뉴(design.html) = 같은 화면을 설계팀 스케줄로 씀. 저장 자리만 site/<id>/design (시공 공정 tasks 와 따로)
   const DESIGN = document.body.dataset.page === 'design', NODE = DESIGN ? 'design' : 'tasks';
   const CAL = DESIGN ? '설계 캘린더' : '공정 캘린더';
-  const PRESET = [['수주 전', ['실측 및 미팅', '도면 및 이미지', '3D', '제안서', '견적']], ['수주 후', ['평면 수정', '3D 수정', '수정안 제출', '견적 수정', '제안서', '평면류', '입면류', '마감재 선정', '마감재 리스트', '먹미팅', '제작 가구 도면', '제작 가구 미팅', '기성가구·조명·하드웨어 제안서', '기성가구 미팅', '사인 작업', '사인 미팅', '준공']]];
+  const PRESET = [['수주 전', ['실측 및 미팅', '도면 및 이미지', '3D', '제안서', '견적']], ['수주 후', ['평면 수정', '3D 수정', '수정안 제출', '견적 수정', '제안서', '평면류', '입면류', '도면 최종', '마감재 선정', '마감재 리스트', '먹미팅', '제작 가구 도면', '제작 가구 미팅', '기성가구·조명·하드웨어 제안서', '기성가구 미팅', '사인 작업', '사인 미팅', '준공']]];
   const $ = (s) => document.querySelector(s);
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const H = () => window.SB_HOLIDAYS || {};
@@ -267,7 +267,7 @@
   const catColor = (tl, cat) => PAL[(Math.max(0, groupsOf(tl, barOf).findIndex(([c]) => c === cat)) * 5) % PAL.length];
   function calCard(s, tl, edit) {
     const day = S.today(), thisWeek = sundayOf(day), drag = edit && canDrag();
-    const weeks = [0, 1, 2].map((k) => [...Array(7)].map((_, i) => S.addDays(weekBase, k * 7 + i)));
+    const weeks = [...Array(DESIGN ? 5 : 3).keys()].map((k) => [...Array(7)].map((_, i) => S.addDays(weekBase, k * 7 + i)));
     // 공종마다: 일이 있는 날(그 공종 공정이 하나라도 있는 날)과 이어진 날 수
     const cats = groupsOf(tl, barOf).map(([cat, ts]) => {
       const set = new Set(ts.flatMap((t) => S.daysOf(t))), run = new Map(), ds = [...set].sort();
@@ -294,8 +294,8 @@
       }).join('');
       return `<div class="st-wk ${isNow ? 'now' : ''}" style="min-height:${Math.max(84, 38 + lanes.length * 24)}px">${cells}${bars}</div>`;
     }).join('');
-    const a = weeks[0][0], b = weeks[2][6];
-    const help = DESIGN ? (!edit ? '보기만 (수정: 설계팀·설계 담당·관리자)' : drag ? '날짜를 누르거나 끌면 일정 넣기 · 막대를 누르면 고치기·삭제, 끌면 옮기기 · Ctrl+Z = 되돌리기' : '날짜를 누르면 일정 넣기 · 막대를 누르면 고치기·삭제')
+    const a = weeks[0][0], b = weeks[weeks.length - 1][6];
+    const help = DESIGN ? (!edit ? '보기만 (수정: 설계팀·설계 담당·관리자)' : drag ? '지난주부터 5주 · 날짜를 누르거나 끌면 일정 넣기 · 막대를 누르면 고치기·삭제, 끌면 옮기기 · Ctrl+Z = 되돌리기' : '날짜를 누르면 일정 넣기 · 막대를 누르면 고치기·삭제')
       : drag ? '막대를 끌면 그 공종의 공정이 모두 같이 옮겨져요 · 이번 주는 색, 지난주·다음 주는 점선' : '이번 주는 색, 지난주·다음 주는 점선';
     return `<div class="card st-calcard"><div class="card-h"><div class="st-nav" style="margin-left:0"><button type="button" data-wk="-7" aria-label="한 주 앞">‹</button></div>
       <h2>${S.md(a)} ~ ${S.md(b)} ${CAL}</h2><div class="st-nav" style="margin-left:0"><button type="button" data-wk="7" aria-label="한 주 뒤">›</button><button type="button" data-wk="0">이번 주</button></div>
