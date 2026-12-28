@@ -12,7 +12,7 @@
   // Design 메뉴(design.html) = 같은 화면을 설계팀 스케줄로 씀. 저장 자리만 site/<id>/design (시공 공정 tasks 와 따로)
   const DESIGN = document.body.dataset.page === 'design', NODE = DESIGN ? 'design' : 'tasks';
   const CAL = DESIGN ? '설계 캘린더' : '공정 캘린더';
-  const PRESET = [['수주 전', ['실측 및 미팅', '도면 및 이미지', '3D', '제안서', '견적']], ['수주 후', ['평면 수정', '3D 수정', '수정안 제출', '제안서', '평면류', '입면류', '마감재 선정', '마감재 리스트', '먹미팅', '제작 가구 도면', '제작 가구 미팅', '기성가구·조명·하드웨어 제안서', '기성가구 미팅', '사인 작업', '사인 미팅', '준공']]];
+  const PRESET = [['수주 전', ['실측 및 미팅', '도면 및 이미지', '3D', '제안서', '견적']], ['수주 후', ['평면 수정', '3D 수정', '수정안 제출', '견적 수정', '제안서', '평면류', '입면류', '마감재 선정', '마감재 리스트', '먹미팅', '제작 가구 도면', '제작 가구 미팅', '기성가구·조명·하드웨어 제안서', '기성가구 미팅', '사인 작업', '사인 미팅', '준공']]];
   const $ = (s) => document.querySelector(s);
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const H = () => window.SB_HOLIDAYS || {};
@@ -346,12 +346,16 @@
     const groups = [...new Set(keys.map((k) => k.split(' · ')[0]))];
     const a = old ? old.a : from || S.today(), b = old ? old.b : to || a, pid = cur.id;
     entry.innerHTML = `<form><h3>${old ? '일정 고치기' : '일정 넣기'}</h3>
-      <label>항목 <select name="item" required><option value="">골라 주세요</option>${groups.map((g) => `<optgroup label="${esc(g)}">${keys.filter((k) => k.split(' · ')[0] === g).map((k) => `<option value="${esc(k)}" ${k === key ? 'selected' : ''}>${esc(k.slice(g.length + 3))}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <label>항목 <select name="item" required><option value="">골라 주세요</option>${groups.map((g) => `<optgroup label="${esc(g)}">${keys.filter((k) => k.split(' · ')[0] === g).map((k) => `<option value="${esc(k)}" ${k === key ? 'selected' : ''}>${esc(k.slice(g.length + 3))}</option>`).join('')}</optgroup>`).join('')}<option value="_own">직접 입력…</option></select></label>
+      <div class="own" hidden><label>단계 <select name="phase"><option>수주 전</option><option selected>수주 후</option></select></label><label>항목 이름 <input type="text" name="own" maxlength="30" autocomplete="off"></label></div>
       <label>시작 <input type="date" name="st" value="${a}" required></label><label>끝 <input type="date" name="en" value="${b}" required></label>
       <div class="bt">${old ? '<button type="button" class="btn danger" data-x="del">삭제</button>' : ''}<button type="button" class="btn" data-x="close">취소</button><button type="submit" class="btn primary">저장</button></div></form>`;
-    entry.querySelector('form').onsubmit = (e) => {
+    const fm = entry.querySelector('form');
+    fm.item.onchange = () => { const own = fm.item.value === '_own'; fm.querySelector('.own').hidden = !own; fm.own.required = own; if (own) fm.own.focus(); };
+    fm.onsubmit = (e) => {
       e.preventDefault();
-      const f = e.target, next = { key: f.item.value, a: f.st.value, b: f.en.value };
+      const f = e.target, name = f.own.value.trim(), next = { key: f.item.value === '_own' ? name && f.phase.value + ' · ' + name : f.item.value, a: f.st.value, b: f.en.value };
+      if (!next.key) return alert('항목 이름을 써 주세요.');
       if (next.b < next.a) return alert('끝나는 날이 시작보다 빨라요.');
       if (S.diffDays(next.a, next.b) > 365) return alert('한 번에 1년까지만 넣을 수 있어요.');
       entry.close(); if (cur && cur.id === pid) saveEntry(old, next, old ? '일정 고치기' : '일정 넣기');
