@@ -241,11 +241,11 @@
   function pinPhoto(show) { pinReset(); pinOn = show || null; pinListen(pinPost()); drawPins(); }
   function drawPins() {
     const L = pinsOf(pinList, lb.ids[lb.i]), at = (x, y) => `left:${x * 100}%;top:${y * 100}%`;
-    $('#lbPins').innerHTML = L.map((c, n) => `<button type="button" class="bd-pin ${c.id === pinOn ? 'on' : ''}" style="${at(c.pin.x, c.pin.y)}" data-pin="${esc(c.id)}" aria-label="핀 ${n + 1}">${n + 1}</button>`).join('') + (pinAt ? `<span class="bd-pin new" style="${at(pinAt.x, pinAt.y)}">+</span>` : '');
+    $('#lbPins').innerHTML = L.map((c, n) => `<button type="button" class="bd-pin ${c.id === pinOn ? 'on' : ''}" style="${at(c.pin.x, c.pin.y)}" data-pin="${esc(c.id)}" aria-label="핀 ${n + 1}: ${esc(c.text)}">${n + 1}<span class="bd-pintip ${c.pin.x > 0.5 ? 'left' : ''}">${c.id === pinOn ? `<b>${esc(c.name || '')}</b> <small>${ago(c.at)}</small><br>` : ''}${esc(c.text)}</span></button>`).join('') + (pinAt ? `<span class="bd-pin new" style="${at(pinAt.x, pinAt.y)}">+</span>` : '');
     $('#lbPinBtn').classList.toggle('hidden', !pinPost());
     $('#lbPinBtn').textContent = pinning ? '✕ 핀 그만' : '📍 핀 찍기';
-    const c = L.find((x) => x.id === pinOn), n = L.indexOf(c) + 1;
-    $('#lbNote').innerHTML = c ? `<b>📍${n} ${esc(c.name || '')}</b> <small>${ago(c.at)}</small><div>${esc(c.text)}</div>` : pinning && !pinAt ? '확인할 곳을 눌러 주세요' : '';
+    $('#lbPins').classList.toggle('adding', pinning); // 핀을 찍는 중에는 말풍선이 누르기를 가로채지 않음
+    $('#lbNote').textContent = pinning && !pinAt ? '확인할 곳을 눌러 주세요' : '';
     $('#lbPinForm').classList.toggle('hidden', !pinAt);
   }
   $('#lbPinBtn').onclick = () => { const on = !pinning; pinReset(); pinning = on; pinOn = null; drawPins(); };
@@ -255,7 +255,7 @@
     pinAt = { x: f((e.clientX - r.left) / r.width), y: f((e.clientY - r.top) / r.height) };
     drawPins(); $('#lbText').focus();
   });
-  $('#lbPins').onclick = (e) => { const b = e.target.closest('[data-pin]'); if (b) { pinReset(); pinOn = b.dataset.pin; drawPins(); } };
+  $('#lbPins').onclick = (e) => { const b = e.target.closest('[data-pin]'); if (b && !pinning) { pinReset(); pinOn = b.dataset.pin; drawPins(); } };
   $('#lbPinForm').onsubmit = async (e) => {
     e.preventDefault();
     const text = $('#lbText').value.trim(), pid = pinPost(); if (!text || !pinAt || !pid) return;

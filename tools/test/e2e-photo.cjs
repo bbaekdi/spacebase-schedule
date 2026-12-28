@@ -266,7 +266,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await card.locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open] [data-cpin]');
   log(/사진 2 · 핀 1/.test(await a.locator('[data-cpin]').innerText()), '댓글 목록에 "📍 사진 2 · 핀 1"');
   await a.click('[data-cpin]'); await a.waitForSelector('#dlgPhoto[open] .bd-pin.on');
-  log((await a.locator('#lbCnt').innerText()) === '2 / 2' && (await a.locator('#lbNote').innerText()).includes('이 부분 확인'), '누르면 그 사진의 그 핀이 열림');
+  log((await a.locator('#lbCnt').innerText()) === '2 / 2' && (await a.locator('.bd-pin.on .bd-pintip').innerText()).includes('이 부분 확인') && await a.locator('.bd-pin.on .bd-pintip').isVisible(), '누르면 그 사진의 그 핀이 열림');
   await a.click('#dlgPhoto [data-lbx]'); await a.click('#dlgPost [data-close]');
 
   // ---- 8) 휴대폰 ----
