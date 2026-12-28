@@ -284,5 +284,5 @@ button.bd-doc.busy { opacity: .5; cursor: progress; }
 .bd-lbnote:empty { display: none; }
 .bd-lbform { display: flex; gap: 8px; }
 .bd-lbform.hidden { display: none; }
-.bd-lbform input { flex: 1; min-width: 0; font: inherit; padding: 10px; border: 0; border-radius: 8px; }
+.bd-lbform input { flex: 1; min-width: 0; font: inherit; padding: 10px; border: 0; border-radius: 8px; background: #fff; color: #111; }
 .bd-cpin { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 2px 10px; margin-top: 4px; font-size: 12px; font-weight: 700; cursor: pointer; }
