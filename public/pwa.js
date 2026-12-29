@@ -108,16 +108,21 @@
     const r = await ready; const sub = r && (await r.pushManager.getSubscription());
     return sub && sameKey(sub, window.SB_VAPID_PUBLIC || '') ? 'on' : 'off';
   }
+  // 폰·브라우저가 답을 안 주면 스위치가 흐린 채 멈추므로, 어디서 멈췄는지 알려 주고 끝냄
+  const wait = (p, what, ms = 20000) => new Promise((ok, no) => {
+    const t = setTimeout(() => no(new Error(`알림을 켜다가 "${what}" 단계에서 멈췄어요.\n· 휴대폰 설정 → 애플리케이션 → 쓰는 브라우저(또는 SPACEBASE) → 알림을 허용해 주세요.\n· 카카오톡 안에서 열었다면 Chrome 이나 삼성 인터넷으로 열어 다시 해 주세요.`)), ms);
+    p.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); no(e); });
+  });
   async function enable(db, uid) {
     if (ios && !standalone()) { const e = new Error('아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요.'); e.code = 'ios-install'; throw e; }
     if (!supported()) throw new Error('이 브라우저는 알림을 지원하지 않아요.');
     const key = window.SB_VAPID_PUBLIC; if (!key) throw new Error('알림 설정이 아직 준비되지 않았어요. (관리자 확인 필요)');
-    const perm = await Notification.requestPermission();
+    const perm = await wait(Notification.requestPermission(), '알림 허용', 40000);
     if (perm !== 'granted') { const e = new Error('알림이 꺼져 있어요. 휴대폰 설정에서 이 앱(또는 브라우저)의 알림을 허용해 주세요.'); e.code = 'denied'; throw e; }
-    const r = await ready; if (!r) throw new Error('알림 준비에 실패했어요.');
-    let sub = await r.pushManager.getSubscription();
-    if (sub && !sameKey(sub, key)) { await sub.unsubscribe(); sub = null; }
-    if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    const r = await wait(ready, '알림 준비'); if (!r) throw new Error('알림 준비에 실패했어요.');
+    let sub = await wait(r.pushManager.getSubscription(), '기기 확인');
+    if (sub && !sameKey(sub, key)) { await wait(sub.unsubscribe(), '이전 등록 지우기'); sub = null; }
+    if (!sub) sub = await wait(r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) }), '기기 등록');
     const j = sub.toJSON(), id = await subId(j.endpoint);
     await db.ref('push/subs/' + uid + '/' + id).set({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, at: Date.now(), dev: (ios ? 'iPhone' : /Android/i.test(ua) ? 'Android' : 'PC') + (standalone() ? ' 앱' : '') });
     lsSet('sb_push_id', id);

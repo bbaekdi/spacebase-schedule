@@ -25,10 +25,10 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log(await bell.count() === 1, '홈 위쪽 아이콘 줄에 알림 설정 아이콘이 있음');
   await p.screenshot({ path: SH + '/n1-home.png', clip: { x: 0, y: 0, width: 390, height: 120 } });
   await bell.click(); await p.waitForSelector('.master');
-  log(await p.locator('#rest.hidden').count() === 1, '이 기기 알림이 꺼져 있으면 세부 설정은 숨김');
+  log(await p.locator('#tones').isVisible() && /이 기기는 알림이 꺼져/.test(await p.locator('#root').innerText()), '이 기기 알림이 꺼져 있어도 알림음·세부 설정이 보이고, 꺼져 있다고 알려 줌');
   await p.screenshot({ path: SH + '/n2-off.png' });
-  await p.evaluate(() => { window.__devOn = true; }); await p.locator('#dev').click(); await p.waitForSelector('#rest:not(.hidden)');
-  log(true, '전체 푸시 알림 켜면 세부 설정이 나옴');
+  await p.evaluate(() => { window.__devOn = true; }); await p.locator('#dev').click(); await p.waitForTimeout(800);
+  log(await p.locator('#dev').isChecked() && !/이 기기는 알림이 꺼져/.test(await p.locator('#root').innerText()), '전체 푸시 알림 켜기');
   await p.click('#qon + i, #qon', { force: true }); await p.waitForTimeout(800); 
   log((await get('push/prefs/' + UID + '/quiet/on')) === true, '알림 차단 시간 켜기 저장: ' + JSON.stringify(await get('push/prefs/' + UID)));
   await p.fill('#qf', '21:30'); await p.locator('#qf').dispatchEvent('change'); await p.waitForTimeout(500);
@@ -48,6 +48,14 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   await p.click('[data-p="0"]'); await p.waitForTimeout(500);
   log((await get('push/prefs/' + UID + '/until')) === null, '정지 풀기');
   await p.evaluate(() => { window.__devOn = true; });
+  // 폰이 답을 안 주면 (진짜 pwa.js, 허용 창이 끝나지 않는 상태)
+  const c2 = await br.newContext();
+  await c2.addInitScript(() => { window.Notification = class { static permission = 'default'; static requestPermission() { return new Promise(() => {}); } }; window.PushManager = window.PushManager || class {}; });
+  const q = await c2.newPage(); await q.clock.install(); await q.goto(B + 'portal.html'); await q.waitForFunction(() => window.SBPush && window.SBPush.enable);
+  await q.evaluate(() => { window.SB_VAPID_PUBLIC = window.SB_VAPID_PUBLIC || 'AAAA'; window.__r = ''; SBPush.enable(null, 'x').catch((e) => { window.__r = e.message; }); });
+  await q.clock.fastForward(41000); await q.waitForFunction(() => window.__r);
+  log(/"알림 허용" 단계에서 멈췄어요/.test(await q.evaluate(() => window.__r)), '폰이 답을 안 주면 어디서 멈췄는지 알려 줌');
+  await c2.close();
   log(errs.length === 0, '화면 오류 없음' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await br.close(); console.log(fails ? `실패 ${fails}개` : '모두 통과'); process.exit(fails ? 1 : 0);
 })();
