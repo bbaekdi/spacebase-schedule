@@ -459,6 +459,17 @@ const S_add = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
   await a.click('[data-entry]'); await a.selectOption('.st-entry [name=item]', '수주 후 · 평면 수정'); await a.click('.st-entry [type=submit]'); await a.waitForSelector('.st-seg');
   await a.click('[data-entry]'); await a.selectOption('.st-entry [name=item]', '_own'); await a.fill('.st-entry [name=own]', '모형 제작'); await a.click('.st-entry [type=submit]'); await a.waitForTimeout(500);
   log((await dz()).some((t) => t.name === '모형 제작' && t.cat === '수주 후' && t.start === TODAY), 'Design: 직접 입력한 항목이 저장됨');
+  const far = S_add(TODAY, 70);
+  await a.click('[data-entry]'); await a.selectOption('.st-entry [name=item]', '수주 후 · 준공'); await a.fill('.st-entry [name=st]', far); await a.fill('.st-entry [name=en]', far); await a.click('.st-entry [type=submit]'); await a.waitForTimeout(500);
+  await a.click('[data-all]');
+  log((await a.locator(`.st-day[data-day="${far}"]`).count()) === 1 && (await a.locator('.st-wk').count()) >= 11 && (await a.locator('[data-wk]').count()) === 0, 'Design 전체 보기: 첫 일정부터 준공까지');
+  await a.screenshot({ path: SH + '/s12-design-all.png', fullPage: true });
+  const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 30000 }), a.click('[data-flow]').then(async () => { await a.waitForSelector('.sp-ov button'); await a.locator('.sp-ov button', { hasText: '저장' }).click(); })]);
+  await dl.saveAs(SH + '/s13-flow.pdf');
+  { const f = require('fs').readFileSync(SH + '/s13-flow.pdf'); log(f.subarray(0, 4).toString() === '%PDF' && f.length > 20000, 'Design: 흐름표 PDF 저장'); } // 시험 브라우저는 한글 파일 이름을 안 알려 줌
+  await a.locator('.sp-ov button', { hasText: '닫기' }).click(); await a.click('[data-all]');
+  log((await a.locator('.st-wk').count()) === 5 && (await a.locator('.st-flow').count()) === 0, 'Design: 5주 보기로 돌아옴');
+  await a.click('[data-all]'); await a.locator(`.st-seg[data-d="${far}"]`).click(); await a.click('.st-entry [data-x=del]'); await a.waitForTimeout(500); await a.click('[data-all]');
   await a.locator('.st-seg.now', { hasText: '모형 제작' }).click(); await a.click('.st-entry [data-x=del]'); await a.waitForTimeout(500);
   log(JSON.stringify(await get('site/p1/tasks')) === siteBefore, 'Design 을 써도 시공 공정표는 그대로');
   const { p: z } = await user('z@test.com', '정시공', false);
