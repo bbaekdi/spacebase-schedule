@@ -265,9 +265,49 @@
   const RENAMED = { '수주 후 · 평면': '수주 후 · 평면 수정', '수주 후 · 3D': '수주 후 · 3D 수정' };
   const barOf = (t) => { if (!DESIGN) return catOf(t); const k = catOf(t) + ' · ' + t.name; return RENAMED[k] || k; };
   const catColor = (tl, cat) => PAL[(Math.max(0, groupsOf(tl, barOf).findIndex(([c]) => c === cat)) * 5) % PAL.length];
+  // ---------- 설계: 처음 일정 ~ 준공 (전체 보기 · PDF 흐름표) ----------
+  let calAll = false;
+  // 시작 = 처음 넣은 일정, 끝 = 준공 일정(없으면 공사기간 끝). 그 뒤에 넣은 일정이 있으면 거기까지
+  function fullRange(s) {
+    const tl = S.taskList(tasksOf(s.id)), days = tl.flatMap((t) => S.daysOf(t)).sort();
+    if (!days.length) return null;
+    const done = tl.filter((t) => t.name === '준공').flatMap((t) => S.daysOf(t)).sort().pop();
+    const end = done || s.en || '', last = days[days.length - 1];
+    return { a: days[0], b: end > last ? end : last };
+  }
+  // 흐름표: 항목마다 한 줄, A4 가로 한 장
+  function flowSheet(s) {
+    const tl = S.taskList(tasksOf(s.id)), r = fullRange(s), a = sundayOf(r.a), n = Math.round((S.diffDays(a, sundayOf(r.b)) + 7)), pc = (d) => (S.diffDays(a, d) / n) * 100;
+    const order = PRESET.flatMap(([c, ns]) => ns.map((x) => c + ' · ' + x));
+    const rows = groupsOf(tl, barOf).map(([key, ts]) => ({ key, days: [...new Set(ts.flatMap((t) => S.daysOf(t)))].sort() })).filter((g) => g.days.length)
+      .sort((x, y) => x.days[0].localeCompare(y.days[0]) || order.indexOf(x.key) - order.indexOf(y.key));
+    const step = Math.ceil(n / 7 / 20), weeks = [...Array(n / 7).keys()].map((k) => S.addDays(a, k * 7));
+    const grid = weeks.map((w, k) => `<i style="left:${pc(w)}%">${k % step ? '' : S.md(w)}</i>`).join('');
+    const bars = (g) => {
+      const out = [];
+      for (let i = 0; i < g.days.length;) { let j = i; while (j + 1 < g.days.length && S.addDays(g.days[j], 1) === g.days[j + 1]) j++; out.push([g.days[i], g.days[j]]); i = j + 1; }
+      return out.map(([x, y]) => `<b style="left:${pc(x)}%;width:${pc(S.addDays(y, 1)) - pc(x)}%;background:${catColor(tl, g.key).fill}"></b>`).join('');
+    };
+    const span = (g) => (g.days.length > 1 ? `${S.md(g.days[0])} ~ ${S.md(g.days[g.days.length - 1])}` : S.md(g.days[0]));
+    const el = document.createElement('div'); el.className = 'st-flow';
+    el.innerHTML = `<h1>${esc(s.name)} <small>설계 일정 흐름표</small></h1><p>${S.md(r.a)} ~ ${S.md(r.b)} (${r.a.slice(0, 4)}~${r.b.slice(0, 4)}) · 공사기간 ${esc(s.period || '미정')} · 설계 담당 ${esc((s.p && s.p.design) || '-')}</p>
+      <div class="fl-row fl-head"><span>항목</span><em>날짜</em><div>${grid}</div></div>
+      ${rows.map((g) => `<div class="fl-row"><span>${esc(g.key)}</span><em>${span(g)}</em><div>${weeks.map((w) => `<i style="left:${pc(w)}%"></i>`).join('')}${bars(g)}</div></div>`).join('')}
+      <footer><span>SPACEBASE SCHEDULE</span><span>스페이스베이스</span></footer>`;
+    return el;
+  }
+  function shareDesign() {
+    if (!fullRange(cur)) return alert('먼저 일정을 넣어 주세요.');
+    let el = null;
+    SBSharePdf.sharePdf({ name: '설계일정_' + cur.name, title: cur.name + ' 설계 일정', paper: 'A4', margin: 8, fill: true, ask: true,
+      prepare: () => { el = flowSheet(cur); document.body.append(el); return el; }, cleanup: () => el.remove() });
+  }
   function calCard(s, tl, edit) {
     const day = S.today(), thisWeek = sundayOf(day), drag = edit && canDrag();
-    const weeks = [...Array(DESIGN ? 5 : 3).keys()].map((k) => [...Array(7)].map((_, i) => S.addDays(weekBase, k * 7 + i)));
+    // 범위는 저장된 일정으로 (끄는 중 미리보기로 정하면 칸이 밀림). shortcut: 2년까지만, 더 긴 현장이 생기면 늘리기
+    const full = DESIGN && calAll && fullRange(s), from = full ? sundayOf(full.a) : weekBase;
+    const n = full ? Math.min(104, S.diffDays(from, sundayOf(full.b)) / 7 + 1) : DESIGN ? 5 : 3;
+    const weeks = [...Array(n).keys()].map((k) => [...Array(7)].map((_, i) => S.addDays(from, k * 7 + i)));
     // 공종마다: 일이 있는 날(그 공종 공정이 하나라도 있는 날)과 이어진 날 수
     const cats = groupsOf(tl, barOf).map(([cat, ts]) => {
       const set = new Set(ts.flatMap((t) => S.daysOf(t))), run = new Map(), ds = [...set].sort();
@@ -295,10 +335,12 @@
       return `<div class="st-wk ${isNow ? 'now' : ''}" style="min-height:${Math.max(84, 38 + lanes.length * 24)}px">${cells}${bars}</div>`;
     }).join('');
     const a = weeks[0][0], b = weeks[weeks.length - 1][6];
-    const help = DESIGN ? (!edit ? '보기만 (수정: 설계팀·설계 담당·관리자)' : drag ? '지난주부터 5주 · 날짜를 누르거나 끌면 일정 넣기 · 막대를 누르면 고치기·삭제, 끌면 옮기기 · Ctrl+Z = 되돌리기' : '날짜를 누르면 일정 넣기 · 막대를 누르면 고치기·삭제')
+    const help = DESIGN ? (!edit ? '보기만 (수정: 설계팀·설계 담당·관리자)' : drag ? (full ? '첫 일정부터 준공까지' : '지난주부터 5주') + ' · 날짜를 누르거나 끌면 일정 넣기 · 막대를 누르면 고치기·삭제, 끌면 옮기기 · Ctrl+Z = 되돌리기' : '날짜를 누르면 일정 넣기 · 막대를 누르면 고치기·삭제')
       : drag ? '막대를 끌면 그 공종의 공정이 모두 같이 옮겨져요 · 이번 주는 색, 지난주·다음 주는 점선' : '이번 주는 색, 지난주·다음 주는 점선';
-    return `<div class="card st-calcard"><div class="card-h"><div class="st-nav" style="margin-left:0"><button type="button" data-wk="-7" aria-label="한 주 앞">‹</button></div>
-      <h2>${S.md(a)} ~ ${S.md(b)} ${CAL}</h2><div class="st-nav" style="margin-left:0"><button type="button" data-wk="7" aria-label="한 주 뒤">›</button><button type="button" data-wk="0">이번 주</button></div>
+    const nav = (h) => (full ? '' : `<div class="st-nav" style="margin-left:0">${h}</div>`);
+    return `<div class="card st-calcard"><div class="card-h">${nav('<button type="button" data-wk="-7" aria-label="한 주 앞">‹</button>')}
+      <h2>${S.md(a)} ~ ${S.md(b)} ${CAL}</h2>${nav('<button type="button" data-wk="7" aria-label="한 주 뒤">›</button><button type="button" data-wk="0">이번 주</button>')}
+      ${DESIGN ? `<div class="st-nav" style="margin-left:0"><button type="button" data-all>${calAll ? '5주 보기' : '전체 보기'}</button><button type="button" data-flow>PDF 공유·저장</button></div>` : ''}
       <span class="st-ro" style="margin-left:auto">${help}</span>${DESIGN && edit ? '<button type="button" class="btn primary" data-entry>＋ 일정 추가</button>' : ''}</div>
       <div class="st-scroll"><div class="st-month ${DESIGN && edit ? 'pick' : ''}"><div class="st-wh">${WD.map((d, i) => `<span class="${i === 0 ? 'red' : i === 6 ? 'blue' : ''}">${d}</span>`).join('')}</div>${rows}</div></div></div>`;
   }
@@ -629,6 +671,8 @@
     if (e.target.closest('[data-share]')) return sharePdf();
     const wk = e.target.closest('[data-wk]');
     if (wk) { weekBase = +wk.dataset.wk ? S.addDays(weekBase, +wk.dataset.wk) : home(); return renderCal(); }
+    if (e.target.closest('[data-all]')) { if (!calAll && !fullRange(cur)) return alert('먼저 일정을 넣어 주세요.'); calAll = !calAll; return renderCal(); }
+    if (e.target.closest('[data-flow]')) return shareDesign();
     if (e.target.closest('[data-newsite]') && canCreate()) { newOpen = true; return drawMain(); }
     if (e.target.closest('[data-newclose]')) { newOpen = false; return drawMain(); }
     if (cur && canManage(cur)) {

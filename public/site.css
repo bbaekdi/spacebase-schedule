@@ -461,3 +461,17 @@ html.gp-cap body { overflow: hidden; }
 .st-entry .own { display: flex; gap: 8px; }
 .st-entry .own[hidden] { display: none; }
 .st-entry .own label:last-child { flex: 1; }
+
+/* 설계 흐름표 (PDF 로만 씀: 화면 밖에 그려서 찍음) */
+.st-flow { position: absolute; left: -10000px; top: 0; width: 1400px; padding: 10px; background: #fff; color: #111; font-size: 15px; }
+.st-flow h1 { margin: 0; font-size: 30px; }
+.st-flow h1 small { font-size: 18px; font-weight: 500; }
+.st-flow p { margin: 4px 0 14px; color: #555; }
+.st-flow .fl-row { display: flex; align-items: stretch; height: 32px; border-bottom: 1px solid #ccc; }
+.st-flow .fl-row > span { width: 300px; line-height: 31px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.st-flow .fl-row > em { width: 130px; line-height: 31px; font-style: normal; font-size: 13px; color: #555; }
+.st-flow .fl-row > div { position: relative; flex: 1; }
+.st-flow .fl-row i { position: absolute; top: 0; bottom: 0; border-left: 1px solid #ccc; font-style: normal; font-size: 12px; line-height: 31px; padding-left: 3px; white-space: nowrap; }
+.st-flow .fl-row b { position: absolute; top: 7px; height: 18px; border: 1px solid #111; border-radius: 3px; box-sizing: border-box; }
+.st-flow .fl-head { border-bottom: 2px solid #111; }
+.st-flow footer { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; font-weight: 700; }

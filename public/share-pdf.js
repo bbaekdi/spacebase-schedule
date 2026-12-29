@@ -44,7 +44,7 @@
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, opts.fill ? m : (ph - h) / 2, w, h, undefined, 'FAST');
       const file = new File([pdf.output('blob')], (opts.name || 'SPACEBASE').replace(/[\\/:*?"<>|]/g, '_') + '.pdf', { type: 'application/pdf' });
       // 바로 공유 창 열기. 만드는 시간이 길어 브라우저가 막으면(NotAllowedError) 아래 "공유하기" 버튼 창으로 대신함
-      if (canShareFiles()) {
+      if (canShareFiles() && !opts.ask) { // ask: PC 도 쓰는 곳은 공유·저장을 고르게
         try { await navigator.share({ files: [file], title: opts.title || file.name }); return close(); }
         catch (e) { if (e && e.name === 'AbortError') return close(); }
       }
