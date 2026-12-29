@@ -266,7 +266,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await card.locator('.bd-text').click(); await a.waitForSelector('#dlgPost[open] [data-cpin]');
   log(/사진 2 · 핀 1/.test(await a.locator('[data-cpin]').innerText()), '댓글 목록에 "📍 사진 2 · 핀 1"');
   await a.click('[data-cpin]'); await a.waitForSelector('#dlgPhoto[open] .bd-pin.on');
-  log((await a.locator('#lbCnt').innerText()) === '2 / 2' && (await a.locator('.bd-pin.on .bd-pintip').innerText()).includes('이 부분 확인') && await a.locator('.bd-pin.on .bd-pintip').isVisible(), '누르면 그 사진의 그 핀이 열림');
+  log((await a.locator('#lbCnt').innerText()) === '2 / 2' && (await a.locator('.bd-pinat.on .bd-pintip').innerText()).includes('이 부분 확인') && await a.locator('.bd-pinat.on .bd-pintip').isVisible(), '누르면 그 사진의 그 핀이 열림');
   // 핀 삭제: 남의 핀은 관리자만 (이 시험의 a 가 관리자인지에 따라 단추가 정해짐), 내 핀은 지워짐
   await put('board/comments/pinpost/other', { uid: 'x', name: '누군가', text: '남의 핀', at: Date.now() - 1000, pin: { ph: 'FAKEPHOTO000002', x: 0.7, y: 0.3 } });
   await a.waitForFunction(() => document.querySelectorAll('button.bd-pin').length === 2);
