@@ -291,3 +291,5 @@ button.bd-doc.busy { opacity: .5; cursor: progress; }
 .bd-pintip.left { left: auto; right: 30px; }
 .bd-pin.on .bd-pintip { max-height: 30vh; overflow: auto; }
 #lbPins.adding .bd-pin { pointer-events: none; }
+.bd-lbnote:has(.bd-pindel) { background: none; padding: 0; text-align: center; }
+.bd-pindel { border: 0; border-radius: 99px; padding: 9px 18px; background: #fff; color: #c0282d; font: inherit; font-weight: 700; cursor: pointer; }

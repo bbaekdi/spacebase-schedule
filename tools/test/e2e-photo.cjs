@@ -267,7 +267,19 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   log(/사진 2 · 핀 1/.test(await a.locator('[data-cpin]').innerText()), '댓글 목록에 "📍 사진 2 · 핀 1"');
   await a.click('[data-cpin]'); await a.waitForSelector('#dlgPhoto[open] .bd-pin.on');
   log((await a.locator('#lbCnt').innerText()) === '2 / 2' && (await a.locator('.bd-pin.on .bd-pintip').innerText()).includes('이 부분 확인') && await a.locator('.bd-pin.on .bd-pintip').isVisible(), '누르면 그 사진의 그 핀이 열림');
+  // 핀 삭제: 남의 핀은 관리자만 (이 시험의 a 가 관리자인지에 따라 단추가 정해짐), 내 핀은 지워짐
+  await put('board/comments/pinpost/other', { uid: 'x', name: '누군가', text: '남의 핀', at: Date.now() - 1000, pin: { ph: 'FAKEPHOTO000002', x: 0.7, y: 0.3 } });
+  await a.waitForFunction(() => document.querySelectorAll('button.bd-pin').length === 2);
+  await a.locator('button.bd-pin[data-pin]:not([data-pin="other"])').click(); await a.click('[data-pindel]'); await a.waitForFunction(() => document.querySelectorAll('button.bd-pin').length === 1);
+  log(Object.keys((await get('board/comments/pinpost')) || {}).join() === 'other', '내 핀 삭제');
+  await a.locator('button.bd-pin[data-pin="other"]').click();
+  log((await a.locator('[data-pindel]').count()) === 1, '관리자는 남의 핀에도 삭제 단추');
   await a.click('#dlgPhoto [data-lbx]'); await a.click('#dlgPost [data-close]');
+
+  await b.reload().catch(() => {}); await b.click('#cats button:has-text("전체")');
+  await b.locator('.bd-post', { hasText: '핀 시험 사진' }).locator('.bd-phi').nth(1).click(); await b.locator('button.bd-pin[data-pin="other"]').click();
+  log((await b.locator('.bd-pin.on').count()) === 1 && (await b.locator('[data-pindel]').count()) === 0, '일반 회원은 남의 핀에 삭제 단추 없음');
+  await b.click('#dlgPhoto [data-lbx]');
 
   // ---- 8) 휴대폰 ----
   const m = await user('m@test.com', '박연습', false, { ...devices['iPhone 13'] });

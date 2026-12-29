@@ -245,7 +245,8 @@
     $('#lbPinBtn').classList.toggle('hidden', !pinPost());
     $('#lbPinBtn').textContent = pinning ? '✕ 핀 그만' : '📍 핀 찍기';
     $('#lbPins').classList.toggle('adding', pinning); // 핀을 찍는 중에는 말풍선이 누르기를 가로채지 않음
-    $('#lbNote').textContent = pinning && !pinAt ? '확인할 곳을 눌러 주세요' : '';
+    const sel = L.find((c) => c.id === pinOn), mine = sel && me && (sel.uid === me.uid || me.admin); // 지우기: 쓴 사람 + 관리자 (서버 규칙도 같음)
+    $('#lbNote').innerHTML = pinning && !pinAt ? '확인할 곳을 눌러 주세요' : mine ? `<button type="button" class="bd-pindel" data-pindel>핀 ${L.indexOf(sel) + 1} 삭제</button>` : '';
     $('#lbPinForm').classList.toggle('hidden', !pinAt);
   }
   $('#lbPinBtn').onclick = () => { const on = !pinning; pinReset(); pinning = on; pinOn = null; drawPins(); };
@@ -256,6 +257,15 @@
     drawPins(); $('#lbText').focus();
   });
   $('#lbPins').onclick = (e) => { const b = e.target.closest('[data-pin]'); if (b && !pinning) { pinReset(); pinOn = b.dataset.pin; drawPins(); } };
+  $('#lbNote').onclick = async (e) => {
+    const pid = pinPost(), cid = pinOn; if (!e.target.closest('[data-pindel]') || !pid || !cid || !confirm('이 핀을 삭제할까요?')) return;
+    try { await removeComment(pid, cid); pinOn = null; drawPins(); }
+    catch (er) { alert('삭제하지 못했어요: ' + er.message); }
+  };
+  async function removeComment(id, cid) {
+    await db.ref('board/comments/' + id + '/' + cid).remove();
+    db.ref('board/posts/' + id + '/commentCount').transaction((n) => Math.max(0, (n || 1) - 1));
+  }
   $('#lbPinForm').onsubmit = async (e) => {
     e.preventDefault();
     const text = $('#lbText').value.trim(), pid = pinPost(); if (!text || !pinAt || !pid) return;
