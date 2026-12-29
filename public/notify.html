@@ -82,8 +82,9 @@
     const dev = window.SBPush &&  (SBPush.supported() || SBPush.ios) ? await SBPush.status().catch(() => 'off') : null;
     root.innerHTML = `<h1>알림 설정</h1>
       <div class="master"><span>전체 푸시 알림</span>${sw('dev', dev === 'on', dev === null)}</div>
-      <p class="note">${dev === null ? '이 기기(브라우저)에서는 알림을 받을 수 없어요.' : '이 기기에서 알림을 받을지 정해요. 아래 설정은 내 모든 기기에 똑같이 적용돼요.'}</p>
-      <div id="rest" class="${dev === 'on' ? '' : 'hidden'}">
+      <p class="note">${dev === null ? '이 기기(브라우저)에서는 알림을 받을 수 없어요.' : dev === 'on' ? '이 기기에서 알림을 받을지 정해요. 아래 설정은 내 모든 기기에 똑같이 적용돼요.' : '<b>이 기기는 알림이 꺼져 있어요.</b> 위 스위치를 켜야 이 기기로 알림이 와요. 아래 설정은 내 모든 기기에 똑같이 적용돼요.'}</p>
+      <div class="msg"></div>
+      <div id="rest">
       <h2>방해 금지 설정</h2>
       <div class="group">
         <div class="row"><div><b>알림 차단 시간 설정</b><small>이 시간에 온 알림은 받지 않아요</small></div>${sw('qon', q().on)}</div>
@@ -104,15 +105,15 @@
       <h2>푸시 알림 기본 설정</h2>
       <div class="group">${KINDS.map(([k, name, sub]) => `<div class="row"><div><b>${name}</b><small>${sub}</small></div>${sw('k-' + k, !(P.kinds && P.kinds[k] === false))}</div>`).join('')}</div>
       <p class="note">차단 시간이나 일시 정지 중에 온 알림은 나중에 다시 오지 않아요. 시간은 한국 시간이에요.</p>
-      </div><div class="msg"></div>`;
+      </div>`;
     const $ = (s) => root.querySelector(s);
     $('#dev').onchange = async (e) => {
       const el = e.target; el.disabled = true;
+      if (el.checked) root.querySelector('.msg').textContent = '켜는 중… 알림 허용을 묻는 창이 뜨면 "허용"을 눌러 주세요.';
       try { if (el.checked) await SBPush.enable(db, me.uid); else await SBPush.disable(db, me.uid); }
       catch (er) { if (er.code === 'ios-install') SBPush.iosGuide(); else alert(er.message); }
       draw();
     };
-    if (dev !== 'on') return;
     $('#qon').onchange = (e) => { P.quiet = { ...q(), on: e.target.checked }; $('#qtimes').classList.toggle('hidden', !e.target.checked); save({ 'quiet': P.quiet }); };
     const qt = () => { if (!$('#qf').value || !$('#qt').value) return; P.quiet = { ...q(), from: $('#qf').value, to: $('#qt').value }; save({ 'quiet/from': P.quiet.from, 'quiet/to': P.quiet.to }); };
     $('#qf').onchange = qt; $('#qt').onchange = qt;
