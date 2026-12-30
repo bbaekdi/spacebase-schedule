@@ -233,7 +233,7 @@ body.bd-intrash .bd-head, body.bd-intrash #write, body.bd-intrash .bd-more, body
 .bd-rxsum2 { display: flex; gap: 10px; margin-top: 8px; font-size: 14px; font-weight: 700; }
 .bd-rxnames { margin-top: 4px; font-size: 12px; color: var(--sub); line-height: 1.6; }
 
-/* 엑셀 첨부 (현장 사진 글) */
+/* 파일 첨부 */
 .bd-docs { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 8px; }
 .bd-docs:empty { display: none; }
 .bd-doc { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; text-align: left; min-width: 0; }

@@ -189,5 +189,16 @@ r = await call('/drive/info', 'uidA'); log((await r.json()).dups === 0, '합친 
   const t = await (await call('/drive/trash', 'uidA', { method: 'POST', body: JSON.stringify({ post: 'anonPh' }) })).json();
   log(t.trashed === 1 && files.get(up.id).trashed === true && files.get(other).trashed === false, '익명 글 지우기: 익명 사진만 휴지통 (남의 사진 번호를 적어 둬도 안 지워짐)');
 }
+// ---- 첨부 파일: 종류 상관없이, 받을 때는 항상 내려받기 ----
+r = await call('/drive/upload-doc?site=x&name=' + encodeURIComponent('도면.final.dwg'), 'uidB', { method: 'POST', body: Buffer.from('dwg') });
+const dj = await r.json();
+log(r.status === 200 && dj.name === '도면.final.dwg', '아무 종류나 올림, 이름 그대로: ' + dj.name);
+r = await call('/drive/doc/' + dj.id + '?n=' + encodeURIComponent('a.html'), 'uidB');
+log(r.headers.get('Content-Type') === 'application/octet-stream' && /^attachment/.test(r.headers.get('Content-Disposition')) && r.headers.get('X-Content-Type-Options') === 'nosniff', '받을 때는 화면에서 안 열고 내려받기');
+r = await call('/drive/upload-doc?site=x&name=README', 'uidB', { method: 'POST', body: Buffer.from('a') });
+log((await r.json()).name === 'README', '확장자 없는 파일');
+r = await call('/drive/upload-doc?site=x&name=a.zip', 'uidB', { method: 'POST', body: Buffer.alloc(0) });
+log(r.status === 400, '빈 파일은 안 받음');
+
 console.log(fails ? `\n실패 ${fails}개` : '\n모두 통과');
 process.exit(fails ? 1 : 0);
