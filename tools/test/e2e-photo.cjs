@@ -183,11 +183,12 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   // ---- 7-2) 현장 고르기: Site 에 등록된 현장을 나열 ----
   const crypto = require('crypto'), SPACE = crypto.createHash('sha256').update('spacebase:testcode').digest('hex');
   const dot = (d) => d.replace(/-/g, '.'), plusD = (n) => new Date(Date.now() + n * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);
-  await put(`spaces/${SPACE}/data/groups`, [{ id: 'g1', name: 'PROJECT' }, { id: 'g2', name: '수주 전' }]);
+  await put(`spaces/${SPACE}/data/groups`, [{ id: 'g1', name: 'PROJECT' }, { id: 'g2', name: '수주 전' }, { id: 'g3', name: 'AS/부분' }]);
   await put(`spaces/${SPACE}/data/projects`, [
     { id: 'sp1', groupId: 'g1', name: '테스트 오피스', period: `${dot(plusD(-10))}-${dot(plusD(40))}` },
     { id: 'sp2', groupId: 'g1', name: '지난 현장', period: `${dot(plusD(-90))}-${dot(plusD(-30))}` },
     { id: 'sp3', groupId: 'g1', name: '준비 현장', period: '미정' },
+    { id: 'sp5', groupId: 'g3', name: '부분공사 현장', period: '원상복구 견적' },
     { id: 'sp4', groupId: 'g2', name: '수주 전 현장', period: `${dot(plusD(-5))}-${dot(plusD(5))}` },
   ]);
   await put('board/posts/room1', { cat: 'project', siteName: '테스트 오피스', text: '1. 발주처명 _ 테스트', uid: 'x', name: '박', at: Date.now() - 5000 });
@@ -198,6 +199,7 @@ function jpegSize(b) { let i = 2; while (i < b.length) { if (b[i] !== 0xff) { i+
   await a.evaluate(() => { document.querySelector('#wExtra select[name=site]').size = 9; }); await a.screenshot({ path: SH + '/p6-sites.png' }); await a.evaluate(() => { document.querySelector('#wExtra select[name=site]').removeAttribute('size'); });
   const grp = (l) => (opts.find((g) => g.label.startsWith(l)) || { items: [] }).items;
   log(grp('진행 현장').some((x) => x.t === '테스트 오피스' && x.v === 'sp1'), '현장 고르기: Site 의 진행 현장이 나옴');
+  log(grp('A/S').map((x) => x.v).join() === 'sp5', '현장 고르기: 주간 스케줄 A/S·부분 현장도 나옴');
   log(grp('준비').some((x) => x.t === '준비 현장' && x.v === 'sp3'), '현장 고르기: Site 의 "준비·기간 미정" 현장도 나옴');
   const all = opts.flatMap((g) => g.items.map((x) => x.t));
   log(grp('종료').some((x) => x.t === '지난 현장' && x.v === 'sp2') && !all.includes('수주 전 현장'), '공사기간이 지난 현장은 "종료 현장" 묶음에 나옴 (PROJECT 가 아닌 구분은 안 나옴)');

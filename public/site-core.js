@@ -55,7 +55,10 @@
     const groups = list(data.groups).filter((g) => /PROJECT/i.test(g.name || ''));
     const gids = new Set(groups.map((g) => g.id));
     const bids = new Set(list(data.groups).filter((g) => design && /수주\s*전/.test(g.name || '')).map((g) => g.id));
-    const out = { active: [], undated: [], past: [], all: [], manual: [], bid: [] };
+    const out = { active: [], undated: [], past: [], all: [], manual: [], bid: [], as: [] };
+    // A/S·부분 구분 (Band 현장 고르기에만 씀, all 에는 안 넣음). 공사기간 칸에는 날짜 대신 업무 글이 있어 읽지 않음
+    const asIds = new Set(list(data.groups).filter((g) => /A\s*\/?\s*S|부분/i.test(g.name || '')).map((g) => g.id));
+    for (const p of list(data.projects)) if (asIds.has(p.groupId) && String(p.name || '').trim()) out.as.push({ id: p.id, name: String(p.name).trim() });
     Object.entries(siteData || {}).forEach(([id, v]) => {
       const i = v && v.info;
       if (!/^m-/.test(id) || !i || !String(i.name || '').trim()) return;
