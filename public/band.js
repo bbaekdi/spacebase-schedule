@@ -481,7 +481,7 @@
       $('#openProj').onclick = () => openPost(site);
       return;
     }
-    const sc = window.SBSite && SBSite.sites(sched).all.find((x) => x.id === site), name = sc ? sc.name : (sitePosts[0] && sitePosts[0].siteName) || '';
+    const sc = allSites().find((x) => x.id === site), name = sc ? sc.name : (sitePosts[0] && sitePosts[0].siteName) || '';
     if (!name) { el.innerHTML = '<a class="bd-back" href="#">‹ Band</a><div class="bd-empty">없는 현장이거나 불러오는 중이에요.</div>'; return; }
     const per = sc && (sc.st || sc.en) ? `${SBSite.yy(sc.st) || '?'} ~ ${SBSite.yy(sc.en) || '준공일 미정'}` : '';
     el.innerHTML = `<a class="bd-back" href="#">‹ Band</a>
@@ -722,26 +722,26 @@
       <div class="bd-ownsel">${sel.length ? '고른 사람: ' + sel.map(esc).join(', ') : '아직 고르지 않았어요.'}</div>`;
   }
 
-  // 현장 고르기 목록 = Site 에 등록된 현장 (주간 스케줄 PROJECT 구분: 진행 / 준비·기간 미정 / 공사기간이 지난 종료 현장) + 직접 입력. 프로젝트 게시판과는 따로.
+  // 현장 고르기 목록 = Site 에 등록된 현장 (주간 스케줄 PROJECT 구분: 진행 / 준비·기간 미정 / 공사기간이 지난 종료 현장) + 주간 스케줄 A/S·부분 구분 + 직접 입력. 프로젝트 게시판과는 따로.
   // 글에는 site(Site 현장 id) + siteName 이 저장된다. (예전 글의 site 가 프로젝트 글 id 인 경우도 그대로 둠)
   const nkey = (n) => String(n || '').replace(/[\s_·.\-]+/g, '').toLowerCase();
-  const allSites = () => (window.SBSite ? SBSite.sites(sched).all : []);
+  const allSites = () => { if (!window.SBSite) return []; const L = SBSite.sites(sched); return L.all.concat(L.as); };
   function siteChoices() {
-    const L = window.SBSite ? SBSite.sites(sched) : { active: [], undated: [], past: [] }, mk = (x) => ({ value: x.id, name: x.name });
-    return { active: L.active.map(mk), undated: L.undated.map(mk), past: (L.past || []).map(mk) }; // past = 공사기간이 지난 종료 현장
+    const L = window.SBSite ? SBSite.sites(sched) : { active: [], undated: [], past: [], as: [] }, mk = (x) => ({ value: x.id, name: x.name });
+    return { active: L.active.map(mk), undated: L.undated.map(mk), past: (L.past || []).map(mk), as: L.as.map(mk) }; // past = 공사기간이 지난 종료 현장
   }
   // 프로젝트 게시판 글에서 같은 이름 현장의 발주처 담당자·연락처 (A/S 에서 현장을 고르면 미리 채우는 용도, 읽기만)
   const projFormByName = (name) => { const k = nkey(name); const e = Object.values(projects).find((v) => nkey(v.siteName) === k); return (e && e.form) || {}; };
   // 값 → 이름: Site 현장(끝난 현장 포함) → 예전 프로젝트 글
   const siteNameOf = (val) => { const x = allSites().find((y) => y.id === val); return x ? x.name : projects[val] ? projects[val].siteName : ''; };
   const siteOptions = (cur, direct, extra) => {
-    const c = siteChoices(), all = [...c.active, ...c.undated, ...c.past];
+    const c = siteChoices(), all = [...c.active, ...c.as, ...c.undated, ...c.past];
     const opt = (x) => `<option value="${esc(x.value)}" ${x.value === cur ? 'selected' : ''}>${esc(x.name)}</option>`;
     // 이미 쓴 글의 현장이 지금 목록에 없으면(끝난 현장·예전 방식 등) 그 이름을 그대로 보여 줌
     const stale = cur && !all.some((x) => x.value === cur) && cur !== '__direct' ? siteNameOf(cur) || (cur.startsWith('n:') ? cur.slice(2) : extra || '') : '';
     const keep = stale ? `<option value="${esc(cur)}" selected>${esc(stale)}</option>` : '';
     const grp = (label, l) => (l.length ? `<optgroup label="${label}">${l.map(opt).join('')}</optgroup>` : '');
-    return `<option value="">현장 고르기 (선택)</option>${keep}${grp('진행 현장', c.active)}${grp('준비 · 기간 미정', c.undated)}${grp('종료 현장 (공사기간 지남)', c.past)}${direct ? `<option value="__direct" ${cur === '__direct' ? 'selected' : ''}>✏️ 직접 입력</option>` : ''}`;
+    return `<option value="">현장 고르기 (선택)</option>${keep}${grp('진행 현장', c.active)}${grp('A/S · 부분', c.as)}${grp('준비 · 기간 미정', c.undated)}${grp('종료 현장 (공사기간 지남)', c.past)}${direct ? `<option value="__direct" ${cur === '__direct' ? 'selected' : ''}>✏️ 직접 입력</option>` : ''}`;
   };
   const useForm = (c) => !!FORMS[c] && (!editing || !!editing.form || editing.cat !== c);
   // 날짜 칸: 누르면 달력(일요일·공휴일 빨강, 토요일 파랑). 값은 숨은 칸에 YYYY-MM-DD 로.
