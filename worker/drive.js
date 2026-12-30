@@ -9,9 +9,9 @@
 //   POST /drive/connect           (관리자) 구글 허락 화면 주소 {url}
 //   GET  /drive/callback          구글이 돌려보내는 곳: 열쇠를 받아 Firebase 에 저장 + "Band 사진" 폴더 만들기
 //   POST /drive/upload?site=&day= (회원) 줄인 JPEG 한 장 저장 → {id, size}
-//   POST /drive/upload-doc?site=&name= (회원) 엑셀 파일(.xlsx/.xls, 10MB 이하) 한 개 저장 → "Band 사진/현장이름/문서/" → {id, size, name}
+//   POST /drive/upload-doc?site=&name= (회원) 첨부 파일(종류 상관없이, 10MB 이하) 한 개 저장 → "Band 사진/현장이름/문서/" → {id, size, name}
 //   GET  /drive/photo/<id>        (회원) 사진 보기
-//   GET  /drive/doc/<id>          (회원) 엑셀 파일 받기
+//   GET  /drive/doc/<id>          (회원) 첨부 파일 받기 (항상 내려받기, 화면에서 열지 않음)
 //   POST /drive/trash {post}      (글쓴이·관리자) 그 글의 사진을 드라이브 휴지통으로
 //   POST /drive/trash-files {post, ids}  (글쓴이·관리자) 글 고치기에서 뺀 사진·엑셀만 휴지통으로
 //   POST /drive/tidy              (관리자) 중복 폴더 합치기
@@ -264,26 +264,24 @@ export async function drive(req, env, url, reply) {
   if (p === '/drive/upload-doc') {
     if (req.method !== 'POST') return reply('POST only', 405);
     const raw = String(url.searchParams.get('name') || '').slice(0, 200);
-    const ext = ((raw.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1] || '').toLowerCase();
-    if (!DOC_TYPES[ext]) return reply('엑셀 파일(.xlsx, .xls)만 올릴 수 있어요.', 400);
+    const ext = ((raw.match(/\.([A-Za-z0-9]{1,10})$/) || [])[1] || '').toLowerCase();
     const buf = new Uint8Array(await req.arrayBuffer());
     if (buf.length > MAX_DOC) return reply('파일이 너무 커요 (10MB 이하).', 413);
-    const okMagic = ext === 'xlsx' ? buf[0] === 0x50 && buf[1] === 0x4b : buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0;
-    if (buf.length < 100 || !okMagic) return reply('엑셀 파일이 아니에요.', 400);
+    if (!buf.length) return reply('빈 파일이에요.', 400);
     const day = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const site = safeName(url.searchParams.get('site'), '기타');
-    const base = safeName(raw.replace(/\.[A-Za-z0-9]{1,5}$/, ''), '문서');
-    const name = `${day}_${base}.${ext}`;
+    const base = safeName(ext ? raw.slice(0, -ext.length - 1) : raw, '문서'), full = ext ? `${base}.${ext}` : base;
+    const name = `${day}_${full}`;
     try {
       let docFolder;
       try { docFolder = await ensureFolder(env, '문서', await ensureFolder(env, site, auth.root)); }
       catch (e) { folders.clear(); docFolder = await ensureFolder(env, '문서', await ensureFolder(env, site, auth.root)); }
       const b = 'sbe' + Math.random().toString(36).slice(2);
-      const body = concat(enc.encode(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [docFolder] })}\r\n--${b}\r\nContent-Type: ${DOC_TYPES[ext]}\r\n\r\n`), buf, enc.encode(`\r\n--${b}--`));
+      const body = concat(enc.encode(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [docFolder] })}\r\n--${b}\r\nContent-Type: ${DOC_TYPES[ext] || 'application/octet-stream'}\r\n\r\n`), buf, enc.encode(`\r\n--${b}--`));
       const r = await gfetch(env, '/upload/drive/v3/files?uploadType=multipart&fields=id,size', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body });
       if (!r.ok) { if (r.status === 404) folders.clear(); throw new Error('drive upload ' + r.status); }
       const j = await r.json();
-      return reply(JSON.stringify({ id: j.id, size: buf.length, name: `${base}.${ext}` }), 200, 'application/json');
+      return reply(JSON.stringify({ id: j.id, size: buf.length, name: full }), 200, 'application/json');
     } catch (e) { return fail(e); }
   }
 
@@ -293,7 +291,8 @@ export async function drive(req, env, url, reply) {
       const r = await gfetch(env, '/drive/v3/files/' + md[1] + '?alt=media');
       if (!r.ok) return reply('파일을 찾을 수 없어요.', r.status === 404 ? 404 : 502);
       const nm = safeName(url.searchParams.get('n'), '문서.xlsx');
-      const res = reply(await r.arrayBuffer(), 200, /\.xls$/i.test(nm) ? DOC_TYPES.xls : DOC_TYPES.xlsx);
+      const res = reply(await r.arrayBuffer(), 200, DOC_TYPES[(nm.split('.').pop() || '').toLowerCase()] || 'application/octet-stream');
+      res.headers.set('X-Content-Type-Options', 'nosniff');
       res.headers.set('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(nm));
       res.headers.set('Cache-Control', 'private, max-age=3600');
       return res;

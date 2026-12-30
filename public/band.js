@@ -109,10 +109,10 @@
     const shown = big ? L : L.slice(0, 4);
     return `<div class="bd-ph ${big ? 'big' : 'n' + Math.min(L.length, 4)}">${shown.map((x, i) => `<button type="button" class="bd-phi" data-pi="${i}" aria-label="사진 ${i + 1} 크게 보기" title="${esc((x.w && x.h ? x.w + '×' + x.h : '') + (x.s ? ' · ' + kbs(+x.s) : ''))}"><img data-ph="${esc(x.id)}" alt="">${!big && i === 3 && L.length > 4 ? `<span class="more">+${L.length - 3}</span>` : ''}</button>`).join('')}</div>`;
   }
-  // 첨부한 엑셀 파일: 글 보기에서는 받기 버튼, 카드에서는 개수만
+  // 첨부한 파일: 글 보기에서는 받기 버튼, 카드에서는 개수만
   function docBox(p, big) {
     const L = docList(p); if (!L.length) return '';
-    if (!big) return `<div class="bd-docchip">📎 엑셀 ${L.length}개</div>`;
+    if (!big) return `<div class="bd-docchip">📎 파일 ${L.length}개</div>`;
     return `<div class="bd-docs">${L.map((x) => `<button type="button" class="bd-doc" data-doc="${esc(x.id)}" data-n="${esc(x.n)}" title="눌러서 받기">📎 <span>${esc(x.n)}</span>${x.s ? `<small>${kbs(+x.s)}</small>` : ''}</button>`).join('')}</div>`;
   }
   async function downloadDoc(btn) {
@@ -592,8 +592,8 @@
   function pickDocs(files) {
     const err = [];
     for (const f of [...files]) {
-      if (docs.length >= MAX_DOCS) { err.push(`엑셀 파일은 한 글에 ${MAX_DOCS}개까지예요.`); break; }
-      if (!/\.(xlsx|xls)$/i.test(f.name)) { err.push(`"${f.name}" 은(는) 엑셀 파일이 아니라서 뺐어요.`); continue; }
+      if (docs.length >= MAX_DOCS) { err.push(`파일은 한 글에 ${MAX_DOCS}개까지예요.`); break; }
+      if (!f.size) { err.push(`"${f.name}" 은(는) 빈 파일이라 뺐어요.`); continue; }
       if (f.size > MAX_DOC_BYTES) { err.push(`"${f.name}" 은(는) 10MB보다 커서 뺐어요.`); continue; }
       docs.push({ key: ++pickSeq, file: f, state: 'ready' });
     }
@@ -647,11 +647,11 @@
     if (bad) throw new Error(`사진 ${bad}장을 올리지 못했어요 (${why}). 다시 "올리기"를 누르면 못 올린 사진만 다시 올려요.`);
     return picked.map((x) => ({ id: x.id, w: x.w, h: x.h, s: x.blob ? x.blob.size : x.s }));
   }
-  // 엑셀 파일을 하나씩 올림 (드라이브 "현장이름/문서" 폴더). 올라간 것은 다시 올리지 않음
+  // 첨부 파일을 하나씩 올림 (드라이브 "현장이름/문서" 폴더). 올라간 것은 다시 올리지 않음
   async function uploadDocs(siteName) {
     const todo = docs.filter((x) => x.state !== 'done' && x.state !== 'old'); let done = docs.length - todo.length, why = '';
     for (const it of todo) {
-      $('#wSave').textContent = `엑셀 올리는 중 ${done + 1}/${docs.length}`;
+      $('#wSave').textContent = `파일 올리는 중 ${done + 1}/${docs.length}`;
       for (let t = 0; t < 2 && it.state !== 'done'; t++) {
         try {
           const r = await fetch(`${API}/drive/upload-doc?site=${encodeURIComponent(siteName || '')}&day=${kstDay()}&name=${encodeURIComponent(it.file.name)}`, { method: 'POST', headers: { Authorization: 'Bearer ' + (await idToken()), 'Content-Type': 'application/octet-stream' }, body: it.file });
@@ -659,7 +659,7 @@
           why = (await r.text()).slice(0, 60); if (r.status < 500) break;
         } catch (e) { why = '인터넷 연결을 확인해 주세요'; }
       }
-      if (it.state !== 'done') throw new Error(`엑셀 "${it.file.name}" 을(를) 올리지 못했어요 (${why}). 다시 "올리기"를 누르면 못 올린 파일만 다시 올려요.`);
+      if (it.state !== 'done') throw new Error(`파일 "${it.file.name}" 을(를) 올리지 못했어요 (${why}). 다시 "올리기"를 누르면 못 올린 파일만 다시 올려요.`);
       done++;
     }
     return docs.map((x) => ({ id: x.id, n: x.n, s: x.file ? x.file.size : x.s }));
@@ -831,7 +831,7 @@
     fW.title.value = p ? p.title || '' : '';
     $('#wErr').textContent = '';
     clearPicked(); showPhotoBox(p);
-    if (p) { // 고칠 때: 올려 둔 사진·엑셀을 그대로 보여 주고 ✕ 로 뺄 수 있게
+    if (p) { // 고칠 때: 올려 둔 사진·파일을 그대로 보여 주고 ✕ 로 뺄 수 있게
       picked = phList(p).map((x) => ({ key: ++pickSeq, id: x.id, w: x.w, h: x.h, s: x.s, state: 'old' }));
       docs = docList(p).map((x) => ({ key: ++pickSeq, id: x.id, n: x.n, s: x.s, state: 'old' }));
       drawThumbs(); drawDocs();
@@ -1017,7 +1017,7 @@
     try {
       if (editing) {
         const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
-        // 사진·엑셀: 새로 고른 것을 올리고, 뺀 것은 드라이브 휴지통으로 (글에서 먼저 빼지 않고 올리기부터 해서 실패해도 글은 그대로)
+        // 사진·파일: 새로 고른 것을 올리고, 뺀 것은 드라이브 휴지통으로 (글에서 먼저 빼지 않고 올리기부터 해서 실패해도 글은 그대로)
         const oldPh = phList(editing), oldDc = docList(editing);
         const phNow = picked.some((x) => x.state !== 'old') ? await uploadPicked(v.siteName) : picked.map((x) => ({ id: x.id, w: x.w, h: x.h, s: x.s }));
         const dcNow = docs.some((x) => x.state !== 'old') ? await uploadDocs(v.siteName) : docs.map((x) => ({ id: x.id, n: x.n, s: x.s }));

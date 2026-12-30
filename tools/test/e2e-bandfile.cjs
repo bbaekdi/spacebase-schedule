@@ -31,14 +31,15 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   await p.reload().catch(() => {}); await p.waitForLoadState(); await p.waitForSelector('.bd-empty');
   await p.click('#write'); await p.click('#wCats label:has-text("현장 사진")');
   await p.waitForSelector('#wPhotos:not(.hidden)', { timeout: 8000 });
-  log(await p.locator('label[for=wDoc]').isVisible(), '현장 사진 글쓰기에 "엑셀 첨부" 버튼이 보임');
-  // 엑셀 아닌 파일 / 너무 큰 파일은 걸러냄
+  log(await p.locator('label[for=wDoc]').isVisible(), '현장 사진 글쓰기에 "파일 첨부" 버튼이 보임');
+  // 종류는 상관없이 받고, 너무 큰 파일만 걸러냄
   const xlsx = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.alloc(500, 1)]);
   await p.setInputFiles('#wDoc', [{ name: '견적서.xlsx', mimeType: 'application/octet-stream', buffer: xlsx }, { name: '메모.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }, { name: '큰파일.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.alloc(11 * 1024 * 1024, 1) }]);
   await p.waitForTimeout(300);
   const shown = await p.locator('#wDocs .bd-doc span').allTextContents();
-  log(shown.length === 1 && shown[0] === '견적서.xlsx', '엑셀만 목록에 남음 (txt·10MB 초과는 뺌): ' + shown.join(','));
-  log(/엑셀 파일이 아니라서/.test(await p.textContent('#wErr')) && /10MB보다 커서/.test(await p.textContent('#wErr')), '뺀 이유를 알려 줌');
+  log(shown.join() === '견적서.xlsx,메모.txt', '종류 상관없이 담기고 10MB 초과만 뺌: ' + shown.join(','));
+  log(/10MB보다 커서/.test(await p.textContent('#wErr')), '뺀 이유를 알려 줌');
+  await p.locator('#wDocs .bd-doc').nth(1).locator('[data-rmdoc]').click(); // 메모.txt 빼기
   await p.setInputFiles('#wDoc', [{ name: '공정표.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(500, 2)]) }]);
   await p.locator('#wDocs .bd-doc').nth(1).locator('[data-rmdoc]').click();
   log((await p.locator('#wDocs .bd-doc').count()) === 1, '✕ 로 파일 빼기');
@@ -52,7 +53,7 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log(ups.length === 2 && ups[0].name === '견적서.xlsx' && ups[1].name === '공정표.xls' && /테스트빌딩/.test(ups[0].site), '엑셀 2개가 현장 이름과 함께 중계로 올라감: ' + ups.map((u) => u.name + '→' + u.site).join(', '));
   const posts = Object.values((await get('board/posts')) || {}), post = posts.find((x) => x.text === '견적서 올립니다');
   log(post && post.docs && post.docs.length === 2 && post.docs[0].n === '견적서.xlsx' && /^docid/.test(post.docs[0].id) && post.docs[0].s === xlsx.length, '글에 docs(파일 번호·이름·크기)가 저장됨 — 파일 자체는 드라이브에만');
-  log(await p.locator('.bd-post .bd-docchip', { hasText: '엑셀 2개' }).count() === 1, '목록 카드에 "📎 엑셀 2개"');
+  log(await p.locator('.bd-post .bd-docchip', { hasText: '파일 2개' }).count() === 1, '목록 카드에 "📎 파일 2개"');
   await p.click('.bd-post'); await p.waitForSelector('#pBody .bd-doc');
   log((await p.locator('#pBody button.bd-doc').count()) === 2, '글 보기에 파일 받기 버튼 2개');
   const dl = p.waitForEvent('download', { timeout: 8000 });
