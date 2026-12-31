@@ -49,12 +49,13 @@ const get = async (p) => (await fetch(DB + p + '.json' + NS, { headers: { Author
   log((await get('push/prefs/' + UID + '/until')) === null, '정지 풀기');
   await p.evaluate(() => { window.__devOn = true; });
   // 폰이 답을 안 주면 (진짜 pwa.js, 허용 창이 끝나지 않는 상태)
-  const c2 = await br.newContext();
+  const c2 = await br.newContext({ ...devices['Galaxy S9+'], userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S931N) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0 Mobile Safari/537.36' });
   await c2.addInitScript(() => { window.Notification = class { static permission = 'default'; static requestPermission() { return new Promise(() => {}); } }; window.PushManager = window.PushManager || class {}; });
   const q = await c2.newPage(); await q.clock.install(); await q.goto(B + 'portal.html'); await q.waitForFunction(() => window.SBPush && window.SBPush.enable);
   await q.evaluate(() => { window.SB_VAPID_PUBLIC = window.SB_VAPID_PUBLIC || 'AAAA'; window.__r = ''; SBPush.enable(null, 'x').catch((e) => { window.__r = e.message; }); });
   await q.clock.fastForward(41000); await q.waitForFunction(() => window.__r);
   log(/"알림 허용" 단계에서 멈췄어요/.test(await q.evaluate(() => window.__r)), '폰이 답을 안 주면 어디서 멈췄는지 알려 줌');
+  log(/삼성 인터넷[\s\S]*사이트 및 다운로드/.test(await q.evaluate(() => window.__r)), '삼성 인터넷이면 그 브라우저의 사이트 알림 켜는 법을 알려 줌');
   await c2.close();
   log(errs.length === 0, '화면 오류 없음' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await br.close(); console.log(fails ? `실패 ${fails}개` : '모두 통과'); process.exit(fails ? 1 : 0);
